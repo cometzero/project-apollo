@@ -16,6 +16,7 @@ APOLLO_MACHINE="${MACHINE:-${DEFAULT_APOLLO_MACHINE}}"
 DRY_RUN=0
 KEEP_CONF=0
 BSP_ONLY=0
+XEN_PROFILE=0
 FIRMWARE_ONLY=0
 GEM5_ONLY=0
 GEM5_ZEPHYR=0
@@ -32,6 +33,7 @@ Options:
   --machine apollo-fvp|apollo-qvp
                           Select the Apollo Yocto machine.
   --bsp                   Build only nexios-bsp-initramfs.
+  --xen                   Select the four-core Xen QVP profile and EFI image.
   --firmware-only         Build Apollo firmware and QBox runtime providers.
   --gem5                  Build nexios-gem5-initramfs and gem5 artifacts.
   --gem5-zephyr           Build standalone SI CL1 Zephyr and gem5.
@@ -77,6 +79,10 @@ while (($#)); do
             ;;
         --dry-run)
             DRY_RUN=1
+            shift
+            ;;
+        --xen)
+            XEN_PROFILE=1
             shift
             ;;
         --firmware-only)
@@ -125,6 +131,15 @@ while (($#)); do
 done
 
 APOLLO_MACHINE="$(normalize_machine "${APOLLO_MACHINE}")"
+if [[ "${XEN_PROFILE}" == "1" ]]; then
+    if [[ "${APOLLO_MACHINE}" != "apollo-qvp" || "${BSP_ONLY}${FIRMWARE_ONLY}${GEM5_ONLY}${GEM5_ZEPHYR}" != "0000" ]]; then
+        echo "error: --xen requires apollo-qvp and its own image profile" >&2
+        exit 2
+    fi
+    BUILD_DIR="${BUILD_DIR:-${WORKSPACE_DIR}/build-apollo-qvp-xen}"
+    TEMPLATECONF="${TEMPLATECONF:-${WORKSPACE_DIR}/hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp-xen}"
+    KEEP_CONF=1
+fi
 if [[ "$FIRMWARE_ONLY" == 1 && ( "$BSP_ONLY" == 1 || "$GEM5_ONLY" == 1 || "$GEM5_ZEPHYR" == 1 || ${#REQUESTED_TARGETS[@]} -gt 0 || -n "$BITBAKE_TASK" || "$APOLLO_MACHINE" != apollo-qvp ) ]]; then
     echo "error: --firmware-only requires apollo-qvp and no other targets/selectors" >&2
     exit 2
@@ -234,10 +249,30 @@ set +u
 source "${POKY_DIR}/oe-init-build-env" "${BUILD_DIR}"
 set -u
 
+active_template="$(cat conf/templateconf.cfg 2>/dev/null || true)"
+if [[ "${XEN_PROFILE}" == 1 && "${active_template##*/}" != "apollo-qvp-xen" ]]; then
+    echo "error: --xen needs a build directory initialized with the apollo-qvp-xen template" >&2
+    exit 2
+fi
+if [[ "${active_template##*/}" == "apollo-qvp-xen" && "${DRY_RUN}" == 0 && ! -e xen-dev-keys/recovery.pem ]]; then
+    # One development trust anchor per build; a configured signing key takes precedence in BitBake.
+    (
+        umask 077
+        key_dir="${PWD}/xen-dev-keys"
+        mkdir -p "${key_dir}"
+        candidate="$(mktemp "${key_dir}/recovery.XXXXXXXX")"
+        trap 'rm -f -- "${candidate}"' EXIT
+        openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "${candidate}"
+        ln -T "${candidate}" "${key_dir}/recovery.pem" || [[ -s "${key_dir}/recovery.pem" ]]
+    )
+fi
+
 BITBAKE_ARGS=()
 BITBAKE_TASK_ARGS=()
 if ((${#REQUESTED_TARGETS[@]})); then
     BITBAKE_TARGETS=("${REQUESTED_TARGETS[@]}")
+elif [[ "${XEN_PROFILE}" == "1" ]]; then
+    BITBAKE_TARGETS=("apollo-qvp-xen-image")
 elif [[ "$FIRMWARE_ONLY" == 1 ]]; then
     BITBAKE_TARGETS=("apollo-autosd-platform" "firmware-apollo-qvp" "efi-capsule-update-disk-image-apollo-qvp" "qbox-apollo-qvp-native" "zephyr-vmcu" "qemu-apollo-native" "vmcu-silkit-native")
 elif [[ "${GEM5_ZEPHYR}" == "1" ]]; then
