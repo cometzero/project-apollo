@@ -263,6 +263,26 @@ assert(platform.si_cl0_smcf_ap_cluster_mgi_3.group_id == 4)
 ''')
 
 
+def test_hipc_address_is_local_to_safety_island(sources):
+    evaluate_contract(sources, '''
+dofile("./apollo-qvp-saturn-v.lua")
+local bridge = platform.si_cl1_hipc_bridge
+local address = bridge.target_socket.address
+local dram = platform.host_ap_dram1.target_socket
+assert(address == 0xE0130000 and bridge.mapped_base_addr == 0x00100000)
+assert(bridge.target_socket.bind == "&si_cl1_router.initiator_socket")
+assert(bridge.initiator_socket.bind == "&ap_router.target_socket")
+assert(dram.bind == "&ap_router.initiator_socket")
+assert(address >= dram.address and address + bridge.target_socket.size <= dram.address + dram.size)
+for _, device in pairs(platform) do
+    local target = type(device) == "table" and device.target_socket
+    if type(target) == "table" and target.address == address then
+        assert(target.bind ~= dram.bind, "SI-local HIPC window shadows AP DRAM")
+    end
+end
+''')
+
+
 def test_si_cl1_gic_hipc_and_ordered_reset(sources):
     evaluate_contract(sources, '''
 dofile("./apollo-qvp-saturn-v.lua")

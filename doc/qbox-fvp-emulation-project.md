@@ -79,9 +79,12 @@ consumer-local constants. Power and mailbox definitions stay separate. SI IRQ bi
 are unchanged; firmware loading remains a VP responsibility.
 
 SI CL1 removes `hardware.lua` and consolidates GIC windows and ordered SI
-reset finalization in `system.lua`. PPU ownership remains unchanged. The HIPC
-window query delegates to the interconnect module while preserving the public
-API, four-core topology and existing VP loader.
+reset finalization in `system.lua`. SI CL1's interconnect translates its
+512 KiB HIPC window at `0xe0130000` to the AP SRAM at `0x00100000`.
+AP uses the SRAM directly and decodes `0xe0130000` as DRAM. With this map,
+Xen completed its boot countdown and Zephyr enumerated three domains on
+Apollo QVP. In the Linux bare-metal profile, the SI CL1 RPMsg endpoint
+attached and AP received all three ICMP echo replies over `brsi1`.
 
 SI IRQ values are now local to their consuming device/CPU modules and VP
 extensions. The shared route table and CL0 IRQ helper exports are removed.
