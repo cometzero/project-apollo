@@ -33,6 +33,7 @@ if str(WORKSPACE_DIR) not in sys.path:
     sys.path.insert(0, str(WORKSPACE_DIR))
 from scripts.run import qbox_apollo_runtime as runtime_engine  # noqa: E402
 import qbox_load_stats  # noqa: E402
+from scripts.run.qbox_validation import xen as xen_validation  # noqa: E402
 from scripts.run.qbox_validation.result import (  # noqa: E402
     blocked_profile_result,
     safety_diagnostics_compatibility,
@@ -578,6 +579,13 @@ def keep_running_rse_boot_timing_profile(
     }
 
 
+def required_cl1_markers(args: argparse.Namespace) -> dict[str, str]:
+    if getattr(args, "xen_domains", False):
+        # The Linux driver domain has its own UART and no SI RPMsg device.
+        return {k: v for k, v in SI_CL1_REQUIRED_MARKERS.items() if k != "rpmsg_endpoint"}
+    return SI_CL1_REQUIRED_MARKERS
+
+
 def synthesize_keep_running_child_status(
     args: argparse.Namespace,
     command: list[str],
@@ -599,7 +607,7 @@ def synthesize_keep_running_child_status(
     )
     marker_groups["si_cl1"] = {
         marker: marker in cl1_log
-        for marker in SI_CL1_REQUIRED_MARKERS.values()
+        for marker in required_cl1_markers(args).values()
     }
     cl0_log = runtime_engine.read_required_pass_marker_file(
         args.out_dir / CONSOLE_LOGS["si_cl0"]
@@ -1292,7 +1300,7 @@ def build_marker_groups(
     }
     groups["si_cl1"] = {
         name: marker in cl1_log
-        for name, marker in SI_CL1_REQUIRED_MARKERS.items()
+        for name, marker in required_cl1_markers(args).items()
     }
 
     return groups
@@ -1435,6 +1443,13 @@ def write_result(
         gate_blocker = si_gate_blocker(args, marker_groups, child_status)
     if not blocker and gate_blocker:
         blocker = gate_blocker
+    xen_boot = None
+    if getattr(args, "xen_domains", False) and not check_only and not args.build_only:
+        xen_boot = xen_validation.boot_evidence(
+            runtime_engine.read_required_pass_marker_file(args.out_dir / CONSOLE_LOGS["primary_console"])
+        )
+        if not xen_boot["passed"] and not blocker:
+            blocker = "xen_boot_missing:" + ",".join(xen_boot["missing"])
     gates = gate_status(
         args=args,
         child_status=child_status,
@@ -1475,7 +1490,9 @@ def write_result(
         "pass_mode": (child_status or {}).get("pass_mode"),
         "verdict": "pass" if passed else ("blocked" if blocker else "fail"),
         "boot_mode": "apollo-full-system",
-        "validation_scope": "uboot-only" if args.uboot_only else "full-system",
+        "validation_scope": ("xen-domains" if getattr(args, "xen_domains", False)
+                             else "uboot-only" if args.uboot_only else "full-system"),
+        **({"xen_boot": xen_boot} if xen_boot is not None else {}),
         "safety_island_topology": "full-system",
         "qemu_platform_params": full_system_platform_params(args),
         "si_cl1_boot": getattr(args, "si_cl1_boot", {"status": "NOT_EVALUATED"}),
@@ -2335,8 +2352,12 @@ def child_command(args: argparse.Namespace, artifacts: dict[str, Path]) -> list[
         ])
     if not args.uboot_only:
         cl1_log = (args.out_dir / "qbox-safety-island-cl1.log").resolve()
-        for marker in SI_CL1_REQUIRED_MARKERS.values():
+        for marker in required_cl1_markers(args).values():
             cmd.extend(["--required-pass-marker", str(cl1_log), marker])
+    if getattr(args, "xen_domains", False):
+        primary = (args.out_dir / CONSOLE_LOGS["primary_console"]).resolve()
+        for marker in xen_validation.REQUIRED:
+            cmd.extend(["--required-pass-marker", str(primary), marker])
     if args.keep_running_after_pass:
         cmd.append("--keep-running-after-pass")
     if args.build_only:
@@ -2631,6 +2652,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument("--primary-login-prompt", default=APOLLO_PRIMARY_LOGIN_PROMPT)
+    parser.add_argument("--xen-domains", action="store_true",
+                        help="Verify the three Xen domains, CPU assignments, UARTs, RT timer and VirtIO transfers")
     parser.add_argument("--primary-shell-marker", default=APOLLO_PRIMARY_SHELL_MARKER)
     parser.add_argument(
         "--primary-shell-prompt-re",
@@ -2676,7 +2699,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ),
     )
     parser.set_defaults(
-        post_login_probe=True,
+        post_login_probe=None,
         qbox_performance_preset=True,
         range_limited_flash_dmi=True,
     )
@@ -2900,6 +2923,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         or args.dwc_peripheral_probe
     ):
         args.post_login_probe = True
+    if args.xen_domains and not args.uboot_only:
+        if (args.post_login_probe or args.primary_operation_manifest or
+                validation_spec and Console.PRIMARY in validation_spec.required_consoles):
+            parser.error("the selected probe requires a Linux shell on the Xen management console")
+        args.post_login_probe = False
+        if args.primary_login_prompt == APOLLO_PRIMARY_LOGIN_PROMPT:
+            args.primary_login_prompt = "APOLLO_DOMD ready cpus=2"
+        if args.primary_shell_marker == APOLLO_PRIMARY_SHELL_MARKER:
+            args.primary_shell_marker = "APOLLO_DOMC heartbeat"
+    elif args.post_login_probe is None:
+        args.post_login_probe = True
     if qbox_load_stats.interval_from_args(args) is not None:
         args.monitor = True
     if args.monitor_port is not None:
@@ -2933,6 +2967,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args.qbox_build_dir = args.qbox_build_dir.resolve()
     args.out_dir = args.out_dir.resolve()
     if args.uboot_only:
+        args.xen_domains = False
         args.post_login_probe = False
         args.primary_login_prompt = "FWU: System booting in Regular State"
         args.primary_shell_marker = "FWU: System booting in Regular State"
