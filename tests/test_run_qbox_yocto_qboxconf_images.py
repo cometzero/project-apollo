@@ -292,3 +292,20 @@ def test_dtb_manifest_and_explicit_override_precede_canonical_fallback(tmp_path:
     assert result.returncode == 0, result.stderr
     argv = dry_run_argv(result.stdout)
     assert argv[argv.index("--ap-dtb") + 1] == str(explicit)
+
+
+def test_xen_uses_its_own_provider_and_disk(tmp_path: Path) -> None:
+    build, deploy, _, _ = create_tree(tmp_path)
+    name = "apollo-qvp-xen-image-apollo-qvp"
+    touch_file(deploy / (name + ".wic"))
+    conf = deploy / (name + ".qboxconf")
+    write_qboxconf(conf, build, {"rootfs_wic": name + ".wic"})
+    conf.write_text(conf.read_text().replace("tmp_baremetal", "tmp_xen"))
+    (build / "tmp_baremetal").rename(build / "tmp_xen")
+
+    result = run_script(build, args=["--xen"])
+    assert result.returncode == 0, result.stderr
+    argv = dry_run_argv(result.stdout)
+    assert "--xen-domains" in argv
+    disk = build / "tmp_xen/deploy/images/apollo-qvp" / (name + ".wic")
+    assert argv[argv.index("--rootfs") + 1] == str(disk)

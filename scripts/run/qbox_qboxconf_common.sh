@@ -37,7 +37,7 @@ resolve_qboxconf_default() {
         return 0
     fi
 
-    local imgdeploy_pattern="${YOCTO_BUILD_DIR}/tmp_baremetal/work/${WORK_PREFIX}-poky-linux/${IMAGE_BASENAME}/*/deploy-${IMAGE_BASENAME}-image-complete"
+    local imgdeploy_pattern="${YOCTO_BUILD_DIR}/${YOCTO_TMP_NAME:-tmp_baremetal}/work/${WORK_PREFIX}-poky-linux/${IMAGE_BASENAME}/*/deploy-${IMAGE_BASENAME}-image-complete"
     latest="$(latest_glob "${imgdeploy_pattern}/${IMAGE_BASENAME}-${MACHINE}.qboxconf" || true)"
     if [[ -n "${latest}" ]]; then
         printf '%s\n' "${latest}"
@@ -64,7 +64,7 @@ read_qboxconf_shell_assignments() {
     local qboxconf="$1"
     local current_ld_library_path="${LD_LIBRARY_PATH:-}"
 
-    "${PYTHON:-python3}" - "${qboxconf}" "${current_ld_library_path}" "${YOCTO_BUILD_DIR}" <<'PY'
+    "${PYTHON:-python3}" - "${qboxconf}" "${current_ld_library_path}" "${YOCTO_BUILD_DIR}" "${YOCTO_TMP_NAME:-tmp_baremetal}" <<'PY'
 from __future__ import annotations
 
 import json
@@ -183,7 +183,9 @@ def validate_trusted_paths(
             f"qboxconf trust error: provider.name must be {EXPECTED_PROVIDER}: {provider_name}"
         )
 
-    tmpdir = yocto_build_dir / "tmp_baremetal"
+    if sys.argv[4] not in {"tmp_baremetal", "tmp_xen"}:
+        raise ValueError("Unsupported Yocto provider directory")
+    tmpdir = yocto_build_dir / sys.argv[4]
     expected_components_root = (tmpdir / "sysroots-components").resolve(strict=True)
     expected_work_root = (tmpdir / "work").resolve(strict=True)
     configured_components_root = resolve_existing_dir(

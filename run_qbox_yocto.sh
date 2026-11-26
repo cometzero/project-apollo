@@ -33,6 +33,7 @@ Options:
   --deploy-dir DIR            Yocto deploy image directory
   --work-dir DIR              Yocto machine work directory
   --image-basename NAME       Yocto image recipe basename (default: nexios-image)
+  --xen                       Boot the three-domain Apollo QVP Xen image
   --qboxconf FILE             Yocto-deployed QBox JSON configuration
   --artifact-root DIR         Artifact/provider root override
   --qbox-tool-dir DIR         Yocto QBox provider executable directory
@@ -744,6 +745,8 @@ RSE_STATE_DIR="${QBOX_RSE_STATE_DIR:-}"
 PERSIST_RSE_STATE="${QBOX_PERSIST_RSE_STATE:-1}"
 RESET_RSE_STATE=0
 BSP_MODE=0
+XEN_MODE=0
+YOCTO_TMP_NAME=tmp_baremetal
 VMCU_DISABLED=0
 VMCU_LINK=uart
 VMCU_ENABLED=0
@@ -802,6 +805,10 @@ while (($#)); do
             [[ $# -ge 2 ]] || die "--machine requires a value"
             MACHINE="$2"
             shift 2
+            ;;
+        --xen)
+            XEN_MODE=1
+            shift
             ;;
         --bsp)
             BSP_MODE=1
@@ -1199,8 +1206,17 @@ elif [[ "${DEBUG_MODE_SET}" == "1" ]]; then
     die "--debug-mode requires --debug TARGET"
 fi
 
+if [[ "${XEN_MODE}" == 1 ]]; then
+    [[ "${MACHINE}" == apollo-qvp && "${BSP_MODE}" == 0 ]] || die "--xen requires apollo-qvp and its own image"
+    YOCTO_BUILD_DIR="${YOCTO_BUILD_DIR:-${ROOT_DIR}/build-apollo-qvp-xen}"
+    YOCTO_TMP_NAME=tmp_xen
+    if [[ "${IMAGE_BASENAME_EXPLICIT}" == 0 ]]; then IMAGE_BASENAME=apollo-qvp-xen-image; fi
+    PRIMARY_LOGIN_PROMPT="${PRIMARY_LOGIN_PROMPT:-APOLLO_DOMD ready cpus=2}"
+    PRIMARY_SHELL_MARKER="${PRIMARY_SHELL_MARKER:-APOLLO_DOMC heartbeat}"
+    RSE_STATE_DIR="${RSE_STATE_DIR:-${ROOT_DIR}/build/qbox-apollo-qvp/state/xen-${MACHINE}}"
+fi
 YOCTO_BUILD_DIR="${YOCTO_BUILD_DIR:-${ROOT_DIR}/build}"
-DEPLOY_DIR="${DEPLOY_DIR:-${YOCTO_BUILD_DIR}/tmp_baremetal/deploy/images/${MACHINE}}"
+DEPLOY_DIR="${DEPLOY_DIR:-${YOCTO_BUILD_DIR}/${YOCTO_TMP_NAME}/deploy/images/${MACHINE}}"
 
 if [[ "${BSP_MODE}" == "1" && ( "${HEADLESS}" == "0" || "${DASHBOARD}" == "1" ) &&
       "${MACHINE}" == "apollo-qvp" && "${VMCU_DISABLED}" == "0" &&
@@ -1277,6 +1293,7 @@ if [[ "${DRY_RUN}" == "0" && "${MULTI_SESSION}" == "0" && "${DASHBOARD}" == "0" 
 fi
 
 BOOT_PROFILE="product"
+if [[ "${XEN_MODE}" == 1 ]]; then BOOT_PROFILE="xen-dom0less"; fi
 if [[ "${BSP_MODE}" == "1" ]]; then
     if [[ "${IMAGE_BASENAME_EXPLICIT}" == "1" &&
         "${IMAGE_BASENAME}" != "nexios-bsp-initramfs" ]]; then
@@ -1292,8 +1309,8 @@ if [[ -z "${YOCTO_BUILD_DIR}" ]]; then
     YOCTO_BUILD_DIR="${ROOT_DIR}/build"
 fi
 WORK_PREFIX="$(machine_to_work_prefix "${MACHINE}")"
-DEPLOY_DIR="${DEPLOY_DIR:-${YOCTO_BUILD_DIR}/tmp_baremetal/deploy/images/${MACHINE}}"
-YOCTO_WORK_DIR="${YOCTO_WORK_DIR:-${YOCTO_BUILD_DIR}/tmp_baremetal/work/${WORK_PREFIX}-poky-linux}"
+DEPLOY_DIR="${DEPLOY_DIR:-${YOCTO_BUILD_DIR}/${YOCTO_TMP_NAME}/deploy/images/${MACHINE}}"
+YOCTO_WORK_DIR="${YOCTO_WORK_DIR:-${YOCTO_BUILD_DIR}/${YOCTO_TMP_NAME}/work/${WORK_PREFIX}-poky-linux}"
 if [[ "${MACHINE}" == "apollo-qvp" ]]; then
     QBOX_CONF_FILE="${QBOX_CONF_FILE:-$(resolve_qboxconf_default)}"
     qboxconf_assignments="$(read_qboxconf_shell_assignments "${QBOX_CONF_FILE}")" ||
@@ -1722,6 +1739,9 @@ RUNNER_CMD+=(
     --si-cl1-image "${SI_CL1_IMAGE}"
     --si-cl1-symbols "${SI_CL1_SYMBOLS}"
 )
+if [[ "${XEN_MODE}" == 1 ]]; then
+    RUNNER_CMD+=(--xen-domains)
+fi
 if [[ -n "${RSE_SYMBOLS}" ]]; then
     RUNNER_CMD+=(--rse-symbols "${RSE_SYMBOLS}")
 fi
