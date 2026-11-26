@@ -1,0 +1,2 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+static const unsigned char apollo_recovery_public_key[64] = {@key_bytes@};

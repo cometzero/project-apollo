@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The control domain writes to Xen before Xenstore or DomD is available. */
+&xen_hvc {
+	compatible = "xen,hvc-consoleio";
+};
+
+&{/soc} {
+	#address-cells = <2>;
+	#size-cells = <2>;
+};
