@@ -1,6 +1,6 @@
 # 현재 소스 구조
 
-Updated: 2026-07-04
+2026-11-21 · AP 가상화 소스 경로 갱신
 
 이 문서는 현재 `project-apollo` 체크아웃의 소스 소유권과 생성물 경계를
 정리한다. 현재 루트 디렉터리는 Git 저장소이며, 구현 소스의 대부분은 루트
@@ -36,6 +36,8 @@ Primary Compute 소스는 `hsoc-stack/components/primary_compute/` 아래에 있
 | 경로 | 역할 |
 | --- | --- |
 | `hsoc-stack/components/primary_compute/linux/` | Apollo FVP용 Linux kernel source, DTS, `apollo_fvp_defconfig`, PREEMPT_RT 기준. |
+| `hsoc-stack/components/primary_compute/xen/` | Apollo QVP Xen 프로필의 하이퍼바이저와 도구가 공유하는 upstream Xen 4.21.0 소스 서브모듈. |
+| `hsoc-stack/components/primary_compute/zephyr_hsoc_dom0/` | AP 제어 도메인의 앱·DTS overlay·Kconfig 설정. RTOS 본체는 `system_mgmt/zephyrproject/zephyr/`를 사용한다. |
 | `hsoc-stack/components/primary_compute/u-boot/` | Apollo FVP용 U-Boot source와 local build 대상. |
 | `hsoc-stack/components/primary_compute/trusted-firmware-a/` | Apollo FVP용 TF-A source와 platform 포팅. |
 | `hsoc-stack/components/primary_compute/optee_os/` | Apollo FVP용 OP-TEE OS source. |

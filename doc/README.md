@@ -10,6 +10,7 @@ separate.
 
 ## Documents
 
+- [Apollo QVP Xen Dom0less 가상화 구현과 검증](plan/apollo-qvp-xen-dom0less-ko.md) — 4코어 정적 배정, Xen externalsrc·Zephyr overlay의 Yocto 빌드, 세 도메인 부팅·VM 수명주기·VirtIO 장애 시험 결과.
 - [AP Domain Hardware Emulation KR](hardware_emulation/ap_domain.md) - Saturn
   Apollo QVP의 CPU, DSU, Cache, GIC, Timer/Counter, SRAM/DRAM, CMN 및 SMMU를
   Zena CSS/TRM과 비교한 한국어 문서. 현재 component 연결과 기능·timing 한계를 구분한다.
