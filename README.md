@@ -39,6 +39,10 @@ cd project-apollo
 scripts/setup/bootstrap_project.sh --jobs 8
 ```
 
+Bootstrap applies the Apollo Xen patch series to the Xen 4.21.0 submodule
+in `hsoc-stack/components/primary_compute/xen`. For an existing checkout,
+run `scripts/setup/prepare_xen_source.sh` once before building the Xen profile.
+
 Do not use a blanket `git submodule update --init --recursive` as the default.
 Some optional Zephyr HAL gitlinks have no URL entries and can stop recursive
 initialization before the Apollo dependencies are ready. To repair a partial
@@ -56,6 +60,8 @@ The root entrypoints are the stable user interface:
 | --- | --- |
 | `./yocto_build.sh` | Build the full `nexios-image`. |
 | `./yocto_build.sh --bsp` | Build only the minimal Yocto BSP initramfs image. |
+| `./yocto_build.sh --xen` | Build the four-core Xen QVP EFI image from the local Xen submodule. |
+| `./run_qbox_yocto.sh --xen` | Boot the Xen image with Zephyr DomC, Linux DomD and Zephyr DomU. |
 | `./run_qbox_yocto.sh` | Boot the Yocto full product image on QBox. |
 | `./run_qbox_yocto.sh --bsp` | Boot the BSP initramfs with TC397 Zephyr and its shell pane in tmux. |
 | `./run_qbox_yocto.sh --bsp --sil-kit` | Add the native SIL Kit CAN bridge, local registry and vehicle restbus. |
