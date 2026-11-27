@@ -110,4 +110,6 @@ for path in "${required_recursive_paths[@]}"; do
     run git -C "${ROOT_DIR}" "${recursive_args[@]}"
 done
 
+run "${ROOT_DIR}/scripts/setup/prepare_xen_source.sh"
+
 printf '\nBootstrap complete: %s\n' "${ROOT_DIR}"
