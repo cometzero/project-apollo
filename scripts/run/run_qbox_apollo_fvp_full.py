@@ -2356,7 +2356,7 @@ def child_command(args: argparse.Namespace, artifacts: dict[str, Path]) -> list[
             cmd.extend(["--required-pass-marker", str(cl1_log), marker])
     if getattr(args, "xen_domains", False):
         primary = (args.out_dir / CONSOLE_LOGS["primary_console"]).resolve()
-        for marker in xen_validation.REQUIRED:
+        for marker in xen_validation.CHILD_PASS_MARKERS:
             cmd.extend(["--required-pass-marker", str(primary), marker])
     if args.keep_running_after_pass:
         cmd.append("--keep-running-after-pass")

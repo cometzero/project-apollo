@@ -3,6 +3,7 @@
 import re
 
 
+BLOCK_CRC32 = "cc7c46e9"
 REQUIRED = (
     "Xen dom0less mode detected",
     "Brought up 4 CPUs",
@@ -16,6 +17,8 @@ REQUIRED = (
     "APOLLO_DOMU virtio_complete id=4 ",
     "APOLLO_DOMU virtio_complete id=2 ",
 )
+# Wait for the last field before the child terminates the serial stream.
+CHILD_PASS_MARKERS = (*REQUIRED, f"bytes=512 crc32={BLOCK_CRC32}")
 ROLE_MASKS = {"domc": (1,), "domd": (2, 4), "domu": (8,)}
 
 
@@ -86,7 +89,7 @@ def io_evidence(console, backend, frontend):
             number(row, "id") == device and number(row, "bytes") == length
             and min(number(row, k) for k in ("requests", "irq_count", "used")) > 0
             and re.fullmatch(r"[0-9a-fA-F]{8}", row.get("crc32", ""))
-            and (device == 4 or row["crc32"].lower() == "cc7c46e9")
+            and (device == 4 or row["crc32"].lower() == BLOCK_CRC32)
             for row in completions)
     return result
 

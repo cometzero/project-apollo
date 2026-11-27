@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 import pytest
 
-from scripts.run.qbox_validation.xen import REQUIRED, boot_evidence
+from scripts.run.qbox_validation.xen import CHILD_PASS_MARKERS, REQUIRED, boot_evidence
 
 
 CONSOLE = "\n".join((
@@ -33,6 +33,17 @@ def test_four_pcpu_boot():
     assert result["passed"] and result["rt"]["deadline_misses"] == 1
     assert result["rt"]["samples"] == 100
     assert result["rt"]["pv_dropped"] is None
+
+
+def test_child_waits_for_block_checksum(tmp_path):
+    from scripts.run.qbox_apollo_runtime import missing_required_pass_markers
+
+    console = tmp_path / "console.log"
+    requirements = [[str(console), marker] for marker in CHILD_PASS_MARKERS]
+    console.write_text(CONSOLE[:-1])
+    assert missing_required_pass_markers(requirements)
+    console.write_text(CONSOLE)
+    assert not missing_required_pass_markers(requirements)
 
 
 @pytest.mark.parametrize("old,new", [
