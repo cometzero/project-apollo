@@ -33,7 +33,8 @@ Options:
   --deploy-dir DIR            Yocto deploy image directory
   --work-dir DIR              Yocto machine work directory
   --image-basename NAME       Yocto image recipe basename (default: nexios-image)
-  --xen                       Boot the three-domain Apollo QVP Xen image
+  --xen                       Boot the three-domain Xen image; tmux opens the
+                              xen window with a Linux-only AP UART and domain consoles
   --qboxconf FILE             Yocto-deployed QBox JSON configuration
   --artifact-root DIR         Artifact/provider root override
   --qbox-tool-dir DIR         Yocto QBox provider executable directory

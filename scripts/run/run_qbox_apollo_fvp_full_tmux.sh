@@ -63,6 +63,7 @@ SIL_KIT_ECHO_FIXTURE="${SIL_KIT_ECHO_FIXTURE:-0}"
 NO_ATTACH=0
 DRY_RUN=0
 START_INTERACTIVE_PANE_ID=""
+PRIMARY_CONSOLE_PANE_ID=""
 
 RUNNER_ARGS_FILE="${RUNNER_ARGS_FILE:-}"
 REMOVED_ENV_OVERRIDES=()
@@ -411,7 +412,7 @@ rse:qbox-rse.log:RSE / TF-M
 safety_island_cl0:qbox-safety-island-cl0.log:Safety Island CL0 / SCP-firmware
 safety_island_cl1:qbox-safety-island-cl1.log:Safety Island CL1 / Zephyr
 secure_console:qbox-secure-console.log:TF-A / OP-TEE secure AP
-primary_console:qbox-primary-console.log:U-Boot / Linux
+primary_console:qbox-primary-console.log:Primary Compute / AP UART
 EOF
     if [[ -n "${TC397_QEMU}" ]]; then
         printf '%s\n' 'tc397:tc397-uart.log:TC397 / Zephyr vmcu-cli shell'
@@ -1272,18 +1273,60 @@ start_log_pane()
     local pane_id
     local -a split_args=("$@")
 
-    pane_body="$(log_pane_body "${domain}" "${file}" "${title}")"
+    if [[ "${domain}" == primary_console && "${xen_domains}" == 1 ]]; then
+        pane_body="$(xen_console_body domd)"
+    else
+        pane_body="$(log_pane_body "${domain}" "${file}" "${title}")"
+    fi
 
     if ((${#split_args[@]} == 0)); then
         split_args=(-t "${TMUX_SESSION}:qbox")
     fi
 
     pane_id="$(tmux_cmd split-window -P -F '#{pane_id}' "${split_args[@]}" bash -lc "${pane_body}")"
+    if [[ "${domain}" == primary_console ]]; then
+        PRIMARY_CONSOLE_PANE_ID="${pane_id}"
+    fi
     tmux_cmd select-pane -t "${pane_id}" -T "${domain}"
     if [[ "${TMUX_LAYOUT}" == "tiled" ]]; then
         tmux_cmd select-layout -t "${TMUX_SESSION}:qbox" tiled >/dev/null
     fi
     START_LOG_PANE_ID="${pane_id}"
+}
+
+xen_console_body()
+{
+    printf 'tail -n +1 -F -- %q | %q -u %q %q' \
+        "${OUT_DIR}/qbox-primary-console.log" "${PYTHON_BIN}" \
+        "${SCRIPT_DIR}/xen_console_view.py" "$1"
+    if [[ "${TMUX_UART_INPUT_FIFOS}" == 1 ]]; then
+        printf ' --input-dir %q' "${OUT_DIR}"
+    fi
+}
+
+start_xen_pane()
+{
+    local role="$1"
+    shift
+    local body
+    body="$(xen_console_body "${role}")"
+    START_LOG_PANE_ID="$(tmux_cmd split-window -d -P -F '#{pane_id}' "$@" bash -c "${body}")"
+    tmux_cmd select-pane -t "${START_LOG_PANE_ID}" -T "${role}"
+}
+
+start_xen_window()
+{
+    local window="${TMUX_SESSION}:xen"
+    local xen_pane
+    tmux_cmd break-pane -d -s "${PRIMARY_CONSOLE_PANE_ID}" -t "${TMUX_SESSION}:" -n xen
+    tmux_cmd set-window-option -t "${window}" pane-border-status top
+    tmux_cmd set-window-option -t "${window}" pane-border-format '#{pane_title}'
+    tmux_cmd select-pane -t "${PRIMARY_CONSOLE_PANE_ID}" -T 'primary_compute | AP UART (DomD)'
+    start_xen_pane xen -h -l 50% -t "${PRIMARY_CONSOLE_PANE_ID}"
+    xen_pane="${START_LOG_PANE_ID}"
+    start_xen_pane domc -v -l 50% -t "${PRIMARY_CONSOLE_PANE_ID}"
+    start_xen_pane domu -v -l 50% -t "${xen_pane}"
+    tmux_cmd select-pane -t "${PRIMARY_CONSOLE_PANE_ID}"
 }
 
 log_pane_body()
@@ -1509,8 +1552,10 @@ start_tmux()
     local runner_args_file="${OUT_DIR}/extra-runner-args.txt"
     : >"${runner_args_file}"
     local arg
+    local xen_domains=0
     for arg in "${EXTRA_RUNNER_ARGS[@]}"; do
         printf '%s\n' "${arg}" >>"${runner_args_file}"
+        if [[ "${arg}" == --xen-domains ]]; then xen_domains=1; fi
     done
     RUNNER_ARGS_FILE="${runner_args_file}"
 
@@ -1648,6 +1693,13 @@ start_tmux()
         tmux_cmd select-layout -t "${TMUX_SESSION}:qbox" tiled >/dev/null
     fi
 
+    if ((xen_domains)); then
+        start_xen_window
+        if [[ -z "${DEBUG_COMPONENT}" ]]; then
+            tmux_cmd select-window -t "${TMUX_SESSION}:xen"
+        fi
+    fi
+
     printf 'started tmux session: %s\n' "${TMUX_SESSION}"
     printf 'logs: %s\n' "${OUT_DIR}"
     if [[ "${MONITOR}" == "1" ]]; then
@@ -1661,7 +1713,7 @@ start_tmux()
     fi
 
     if [[ -n "${TMUX:-}" ]]; then
-        tmux_cmd switch-client -t "${TMUX_SESSION}:qbox"
+        tmux_cmd switch-client -t "${TMUX_SESSION}"
     else
         tmux_cmd attach-session -t "${TMUX_SESSION}"
     fi
