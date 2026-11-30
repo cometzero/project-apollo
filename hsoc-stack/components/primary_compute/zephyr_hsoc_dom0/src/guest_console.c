@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include <errno.h>
 #include <stdint.h>
+#include <string.h>
 #include <public/grant_table.h>
 #include <public/hvm/hvm_op.h>
 #include <public/hvm/params.h>
@@ -94,6 +95,40 @@ int guest_console_attach(enum guest_role role, domid_t domain)
 	__atomic_store_n(&r->connection, XENCONSOLE_CONNECTED, __ATOMIC_RELEASE);
 	return 0;
 }
+
+int guest_console_write(enum guest_role role, domid_t domain, const char *hex)
+{
+	struct console *c = &consoles[role];
+	uint8_t bytes[64];
+	size_t len = strlen(hex);
+
+	if (!c->active || c->domain != domain) {
+		return -ENOTCONN;
+	}
+	if (!len || (len & 1) || len > 2 * sizeof(bytes) ||
+	    !hex2bin(hex, len, bytes, sizeof(bytes))) {
+		return -EINVAL;
+	}
+	size_t n = len / 2;
+	struct xencons_interface *r = (void *)pages[role];
+	uint32_t prod = __atomic_load_n(&r->in_prod, __ATOMIC_RELAXED);
+	uint32_t cons = __atomic_load_n(&r->in_cons, __ATOMIC_ACQUIRE);
+	uint32_t used = prod - cons;
+
+	if (used > sizeof(r->in)) {
+		return -EIO;
+	}
+	if (n > sizeof(r->in) - used) {
+		return -EAGAIN;
+	}
+	for (size_t i = 0; i < n; ++i) {
+		r->in[MASK_XENCONS_IDX(prod + i, r->in)] = bytes[i];
+	}
+	__atomic_store_n(&r->in_prod, prod + n, __ATOMIC_RELEASE);
+	struct evtchn_send send = {.port = c->port};
+	return HYPERVISOR_event_channel_op(EVTCHNOP_send, &send);
+}
+
 void guest_console_poll(void)
 {
 	for (unsigned role = 0; role < GUEST_ROLES; role++) {

@@ -499,6 +499,27 @@ int lifecycle_command(char *line)
 	} else {
 		return -EINVAL;
 	}
+	if (!strcmp(line, "console")) {
+		char *hex = identity ? strchr(identity, ' ') : NULL;
+		uint64_t expected = 0;
+		uint16_t state;
+		struct apollo_guest *g = peer(r);
+		int rc = -EINVAL;
+
+		if (hex) {
+			*hex++ = 0;
+			rc = token(identity, &expected);
+			if (!rc) {
+				rc = expected == g->unique ? guest_state(g, &state) : -ESTALE;
+			}
+			if (!rc) {
+				rc = guest_console_write(r, g->id, hex);
+			}
+		}
+		printk("APOLLO_DOMC console_input role=%s unique=%llu rc=%d\n",
+		       role, (unsigned long long)expected, rc);
+		return rc;
+	}
 	bool start = !strcmp(line, "start"), stop = !strcmp(line, "stop"), reboot = !strcmp(line, "reboot");
 	bool recover = !strcmp(line, "recover");
 	if ((!start && !stop && !reboot && !recover) || ((reboot || recover) && !identity) ||

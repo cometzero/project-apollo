@@ -23,6 +23,7 @@ int guest_route_uart(domid_t id, uint32_t irq);
 const void *guest_fdt(void);
 int guest_console_attach(enum guest_role role, domid_t domain);
 int guest_console_detach(enum guest_role role);
+int guest_console_write(enum guest_role role, domid_t domain, const char *hex);
 void guest_console_poll(void);
 void guest_health_poll(int64_t now);
 void lifecycle_init(void);
