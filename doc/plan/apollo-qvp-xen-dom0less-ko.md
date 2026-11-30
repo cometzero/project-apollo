@@ -68,7 +68,7 @@ Apollo QVP Xen 프로필은 루트 gitlink로 고정한 Xen·Zephyr·Linux·펌�
 | DomD · VirtIO BE | Poky **target** `qemu_9.2.0.bb`가 upstream `qemu-9.2.0.tar.xz`와 레시피 패치를 사용한다. `hw/arm/xen-pvh.c`·`hw/xen/xen-pvh-common.c`가 Xen IOREQ와 Arm MMIO 배치를, `hw/virtio` 및 장치별 소스가 BE를 제공한다. | AArch64 `/usr/bin/qemu-system-aarch64`가 **DomD 안에서** DomU용 `xenpvh` 장치 모델을 실행한다. [Poky QEMU 레시피](../../layers/poky/meta/recipes-devtools/qemu/qemu_9.2.0.bb) · [Arm 장치 모델](https://github.com/qemu/qemu/blob/v9.2.0/hw/arm/xen-pvh.c) |
 | QVP 호스트 · 선행 펌웨어 | `hsoc-stack/tools/{qbox-platform,qbox,qemu}`는 `qbox-apollo-qvp-native`·`qbox-libqemu-native`에 들어간다. `trusted-firmware-m`(RSE), `scp-firmware`, SI 펌웨어, `trusted-firmware-a` 및 BL33 `u-boot`는 `firmware-apollo-qvp` 경로로 조립한다. | 호스트의 `platforms-vp`가 Saturn-V Lua, flash·OTP·SI 입력과 WIC를 연다. SI CL1의 `zephyr-demos-cl1.bin`은 펌웨어 입력이고 두 AP Zephyr 바이너리는 Xen의 부팅 모듈이다. [QBox provider](../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-devtools/qbox/qbox-apollo-qvp-native.bb) · [펌웨어 조립](../../arm-zena-css/yocto/meta-zena-css-bsp/recipes-bsp/images/firmware-fvp-rd-aspen.bb) |
 
-**Xen 서브모듈과 패치.** 루트가 `hsoc-stack/components/primary_compute/xen`을 공식 Xen 4.21.0 커밋에 고정한다. 새 checkout에서 `scripts/setup/bootstrap_project.sh`는 서브모듈을 초기화한 뒤 `prepare_xen_source.sh`를 실행한다. 이 스크립트는 패치 8개를 같은 작업 트리에 적용한다. 4개는 ncurses·pygrub·libxl 빌드에, 3개는 Apollo PIO 위임·SILO 장치 모델·stale IOREQ 회수에 필요하다. 나머지 1개는 Xen의 `scmversion`이 서브모듈의 `.git` 파일을 인식하게 해 부팅 콘솔에 커밋 ID를 남긴다. 패치는 Git 작업 트리 변경으로 남는다. 패치가 모두 적용되어 있으면 재실행해도 같은 결과이고 충돌하면 작업 트리와 인덱스를 보존한다. 다른 checkout은 `scripts/setup/prepare_xen_source.sh /absolute/path/to/xen`으로 준비하고 전용 `conf/local.conf`에 `HSOC_APOLLO_XEN_SRC = "/absolute/path/to/xen"`을 지정한다. [서브모듈 등록](../../.gitmodules) · [패치 적용 순서](../../scripts/setup/prepare_xen_source.sh)
+**Xen 서브모듈과 패치.** 루트가 `hsoc-stack/components/primary_compute/xen`을 공식 Xen 4.21.0 커밋에 고정한다. 새 checkout에서 `scripts/setup/bootstrap_project.sh`는 서브모듈을 초기화한 뒤 `prepare_xen_source.sh`를 실행한다. 이 스크립트는 패치 9개를 같은 작업 트리에 적용한다. 4개는 ncurses·pygrub·libxl 빌드에, 3개는 Apollo PIO 위임·SILO 장치 모델·stale IOREQ 회수에 필요하다. `vpl011-prefix` 패치는 입력이 선택된 도메인의 가상 PL011 출력에도 DomID를 붙인다. `scmversion` 패치는 Xen이 서브모듈의 `.git` 파일을 인식하게 해 부팅 콘솔에 커밋 ID를 남긴다. 패치는 Git 작업 트리 변경으로 남는다. 패치가 모두 적용되어 있으면 재실행해도 같은 결과이고 충돌하면 작업 트리와 인덱스를 보존한다. 다른 checkout은 `scripts/setup/prepare_xen_source.sh /absolute/path/to/xen`으로 준비하고 전용 `conf/local.conf`에 `HSOC_APOLLO_XEN_SRC = "/absolute/path/to/xen"`을 지정한다. [서브모듈 등록](../../.gitmodules) · [패치 적용 순서](../../scripts/setup/prepare_xen_source.sh)
 
 **BitBake 컴파일 경로.** `apollo-qvp`의 `apollo-xen` 프로필에서 두 레시피의 `EXTERNALSRC`는 위 checkout이고 `B`는 각각의 `${WORKDIR}/build`다. 하이퍼바이저는 `${S}/xen`을 직접 컴파일하며 설정·오브젝트·EFI를 `${B}/xen`에 쓴다. `xen-tools`는 in-tree Makefile을 사용한다. `do_unpack`이 같은 checkout의 추적 파일, 미커밋 수정 및 무시되지 않은 새 파일을 도구 전용 `B`로 내보낸다. 파일을 삭제하면 다음 빌드의 사본에서도 빠진다. 도구의 OpenEmbedded Makefile 보정과 configure·compile·install은 이 디렉터리에서 실행한다. DomC overlay는 같은 서브모듈의 `xen/include/public/xsm/silo.h`에서 장치 모델 ABI를 읽는다. [하이퍼바이저 레시피](../../hsoc-stack/yocto/meta-hsoc-auto-solutions/dynamic-layers/meta-virtualization/recipes-extended/xen/xen-apollo-hypervisor.inc) · [도구 레시피](../../hsoc-stack/yocto/meta-hsoc-auto-solutions/dynamic-layers/meta-virtualization/recipes-extended/xen/xen-apollo-tools.inc)
 
@@ -222,7 +222,22 @@ QVP 콘솔의 `/chosen/xen,xen-bootargs`는 `console=dtuart dtuart=/soc/serial@1
 
 ### 6.6. 제어 콘솔에서 VM 운용
 
-대화식으로는 `./run_qbox_yocto.sh --xen --copy-disks --multi-session`을 실행해 AP primary UART에 접속한다. Xen의 `Serial input to DOM…`가 `APOLLO_DOMC ready domid=…`와 일치해야 한다. 다른 콘솔이 선택돼 있으면 `Ctrl-A` 세 번을 눌러 Xen의 다음 콘솔로 이동하고 표시된 소유자를 확인한다. `status`에서 `role`, 현재 `domid`와 64비트 `unique`, 각 vCPU의 `hard`, `effective`, `pcpu`, `online`을 읽는다. `unique`는 인스턴스마다 새로 정해지므로 명령을 실행할 때 해당 역할의 최신 십진 값을 사용한다. [콘솔 명령](../../hsoc-stack/components/primary_compute/zephyr_hsoc_dom0/src/monitor.c) · [Xen 인벤토리](../../hsoc-stack/components/primary_compute/zephyr_hsoc_dom0/src/inventory.c)
+`./run_qbox_yocto.sh --xen`을 실행하면 tmux의 `xen` 탭이 열린다. `primary_compute | AP UART (DomD)`에는 Linux 도메인 출력만 표시한다. 펌웨어부터 시작하는 전체 직렬 기록은 실행 디렉터리의 `qbox-primary-console.log`에 보존한다. RSE·Safety Island·보안 콘솔과 플랫폼 로그는 `qbox` 탭에서 확인한다.
+
+| pane | 입력 예 | 응답 |
+|---|---|---|
+| `primary_compute \| AP UART (DomD)` | `uname -sr` | BusyBox ash 개발용 root 셸. `uname -sr`, `cd`, 파이프와 리다이렉션을 사용할 수 있다. |
+| `xen` | `h` | Xen 디버그 키 목록 |
+| `domc` | `status` | Zephyr 셸에서 도메인과 vCPU 상태, 현재 인스턴스 식별자를 조회한다. |
+| `domu` | `status` | Zephyr 셸에서 RT 게스트의 상태를 조회한다. |
+
+Xen 디버그 키는 누르는 즉시 전달한다. 도메인 pane은 명령을 입력하고 Enter를 누르면 공유 UART에 차례로 전달한다. DomC와 DomU에서 `help`로 각 Zephyr 셸에 등록된 명령을 확인하고, `kernel version`으로 커널 버전을 조회한다. DomD에서는 `exit` 후 새 ash 세션이 열리며 VirtIO 백엔드는 계속 실행된다. 이 QVP 이미지의 로컬 Linux 콘솔은 로그인 없이 root 권한을 제공한다. `TMUX_UART_INPUT_FIFOS=0`으로 실행하면 네 pane 모두 출력만 표시한다. 부팅 시에는 Xen이 입력 소유자 전환을 확인한 뒤 해당 게스트로 보내고, DomC가 재생성한 게스트에는 현재 인스턴스를 확인한 뒤 PV 콘솔 링으로 전달한다. DomD의 UART3와 DomU의 UART2는 loopback 시험에 사용한다. 시험 결과는 해당 도메인의 pane에서 읽는다.
+
+2026-11-30 QVP에서 네 pane의 입력과 응답을 확인했다. 부팅 시에는 Xen `h`, DomC `status`, DomD `uname`, DomU `status`를 사용했다. DomU를 DomID 4, DomD를 DomID 5로 재생성한 후에도 같은 pane에서 각 게스트의 `help` 응답을 받았다. [부팅 판정](../../build/qbox-apollo-qvp/xen-console-io-20261130T091241Z/qvp-final/result.json) · [pane별 응답](../../build/qbox-apollo-qvp/xen-console-io-20261130T091241Z/input-replies.json) · [Linux pane 캡처](../../build/qbox-apollo-qvp/xen-console-io-20261130T091241Z/linux-pane.log)
+
+셸 이미지의 QVP 실행에서 DomD의 BusyBox ash가 디렉터리와 변수를 명령 사이에 유지하고 파이프와 제어 터미널을 사용하는지 확인했다. DomC·DomU에서는 기본 `kernel version`과 Apollo `status`를 각각 실행했다. DomU와 DomD를 차례로 재생성한 후에도 같은 pane에서 실제 게스트 프롬프트와 명령 응답을 확인했다. [셸 검증 기록](../../build/qbox-apollo-qvp/xen-domain-shells-20261130T105034Z/shell-checks.log) · [DomD 입력 중 로그·Ctrl-C·셸 재시작](../../build/qbox-apollo-qvp/xen-domain-shells-20261130T105034Z/linux-interactive.log)
+
+`status`에서 `role`, 현재 `domid`와 64비트 `unique`, 각 vCPU의 `hard`, `effective`, `pcpu`, `online`을 읽는다. `unique`는 인스턴스마다 새로 정해지므로 명령을 실행할 때 해당 역할의 최신 십진 값을 사용한다. [콘솔 명령](../../hsoc-stack/components/primary_compute/zephyr_hsoc_dom0/src/monitor.c) · [Xen 인벤토리](../../hsoc-stack/components/primary_compute/zephyr_hsoc_dom0/src/inventory.c)
 
 | 명령 | 운영자가 확인할 결과 |
 |---|---|
