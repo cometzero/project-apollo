@@ -602,6 +602,11 @@ def synthesize_keep_running_child_status(
         args.primary_login_prompt: args.primary_login_prompt in combined,
         args.primary_shell_marker: args.primary_shell_marker in combined,
     }
+    if getattr(args, "xen_domains", False):
+        # DomC can report its first heartbeat before Linux has started VirtIO.
+        marker_groups["xen_boot"] = {
+            "domains_and_io": xen_validation.boot_evidence(logs["primary_console"])["passed"]
+        }
     cl1_log = runtime_engine.read_required_pass_marker_file(
         args.out_dir / CONSOLE_LOGS["si_cl1"]
     )

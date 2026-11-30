@@ -46,6 +46,28 @@ def test_child_waits_for_block_checksum(tmp_path):
     assert not missing_required_pass_markers(requirements)
 
 
+def test_interactive_xen_waits_for_guest_io(tmp_path):
+    from scripts.run import run_qbox_apollo_fvp_full as runner
+
+    args = runner.parse_args(["--xen-domains", "--out-dir", str(tmp_path)])
+    (tmp_path / runner.CONSOLE_LOGS["si_cl0"]).write_text(
+        "\n".join(runner.SI_CL0_REQUIRED_MARKERS.values()))
+    (tmp_path / runner.CONSOLE_LOGS["si_cl1"]).write_text(
+        "\n".join(runner.required_cl1_markers(args).values()))
+    (tmp_path / runner.CONSOLE_LOGS["rse"]).write_text(
+        "\n".join(m for markers in runner.CHILD_REQUIRED_MARKERS.values() for m in markers))
+    primary = tmp_path / runner.CONSOLE_LOGS["primary_console"]
+    for console, passed in [
+        ("APOLLO_DOMC heartbeat", False),
+        (CONSOLE[:-1], False),
+        (CONSOLE, True),
+    ]:
+        primary.write_text(console)
+        status = runner.synthesize_keep_running_child_status(args, [], child_returncode=None)
+        assert status["marker_hits"]["xen_boot"]["domains_and_io"] == passed
+        assert status["passed"] == passed
+
+
 @pytest.mark.parametrize("old,new", [
     ("effective=0x4", "effective=0x2"), ("cpupool=2", "cpupool=0"),
     ("domid=3 role=domu", "domid=2 role=domu"), ("xenstore-ready domid=1", "xenstore-ready domid=2"),
