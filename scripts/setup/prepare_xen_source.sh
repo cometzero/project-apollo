@@ -23,6 +23,7 @@ series=(
     "$apollo/0002-apollo-device-model-silo-ioreq.patch"
     "$apollo/0003-apollo-device-model-reap-stale-ioreq.patch"
     "$apollo/0004-scmversion-recognize-gitfiles.patch"
+    "$apollo/0005-arm-vpl011-prefix-selected-domain.patch"
 )
 
 # Fold overlapping patches in a private index so a conflict changes no files.
