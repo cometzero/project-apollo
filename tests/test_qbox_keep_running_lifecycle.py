@@ -79,6 +79,20 @@ def test_keep_running_timeout_still_terminates_child(tmp_path, monkeypatch):
     assert result.call_args.kwargs["blocker"] == "child_keep_running_timeout"
 
 
+def test_terminal_child_failure_takes_precedence_over_live_markers(tmp_path, monkeypatch):
+    module = load_runner()
+    args = argparse.Namespace(out_dir=tmp_path, timeout=1)
+    result = tmp_path / module.RD_ASPEN_CHILD_RESULT
+    result.write_text(json.dumps({"passed": False, "blocker": "runtime_failed"}))
+    proc = Mock()
+    proc.poll.return_value = 7
+    synthesize = Mock(return_value={"passed": True})
+    monkeypatch.setattr(module, "synthesize_keep_running_child_status", synthesize)
+    assert module.wait_for_keep_running_child_pass(args, proc, ["child"]) == 7
+    synthesize.assert_not_called()
+    assert json.loads(result.read_text())["blocker"] == "runtime_failed"
+
+
 @pytest.mark.parametrize(
     "keep,foreground,build",
     [(True, True, False), (True, False, False), (False, True, False),
@@ -103,7 +117,7 @@ def test_main_reads_the_result_written_by_its_child(
     expected = {"passed": passed, "blocker": None if passed else "probe_failed"}
     filename = (
         module.RD_ASPEN_CHILD_RESULT
-        if keep and foreground and not build else "result.json"
+        if keep and not build else "result.json"
     )
 
     def run_child(*_):

@@ -709,7 +709,7 @@ def write_keep_running_child_result(
     if blocker:
         status["passed"] = False
         status["blocker"] = blocker
-    (args.out_dir / "result.json").write_text(
+    (args.out_dir / RD_ASPEN_CHILD_RESULT).write_text(
         json.dumps(status, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
@@ -1728,23 +1728,10 @@ def wait_for_keep_running_child_pass(
     command: list[str],
 ) -> int:
     start = time.monotonic()
-    result_path = args.out_dir / "result.json"
+    result_path = args.out_dir / RD_ASPEN_CHILD_RESULT
     while True:
         child_status = read_json(result_path)
         if child_status.get("passed"):
-            return 0
-
-        synthesized = synthesize_keep_running_child_status(
-            args,
-            command,
-            child_returncode=proc.poll(),
-        )
-        if synthesized.get("passed"):
-            write_keep_running_child_result(
-                args,
-                command,
-                child_returncode=proc.poll(),
-            )
             return 0
 
         rc = proc.poll()
@@ -1757,6 +1744,15 @@ def wait_for_keep_running_child_pass(
                     blocker=f"child_failed:{rc}",
                 )
             return rc
+
+        if not child_status:
+            synthesized = synthesize_keep_running_child_status(
+                args, command, child_returncode=None,
+            )
+            if synthesized.get("passed"):
+                result_path.write_text(json.dumps(synthesized, indent=2, sort_keys=True) + "\n",
+                                       encoding="utf-8")
+                return 0
 
         if args.timeout > 0 and time.monotonic() - start >= args.timeout:
             proc.terminate()
@@ -3098,12 +3094,9 @@ def main(argv: list[str] | None = None) -> int:
     retained_child_result = args.out_dir / RD_ASPEN_CHILD_RESULT
     if (
         args.keep_running_after_pass
-        and args.foreground_runtime
         and not args.build_only
         and not args.si_cl0_command
     ):
-        # Foreground mode waits for the child to write its dedicated result;
-        # it does not synthesize result.json while the runtime is still alive.
         child_result = retained_child_result
     child_status = read_json(child_result)
     if child_status and child_result != retained_child_result:
