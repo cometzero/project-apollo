@@ -9,7 +9,7 @@ target_include_directories(app PRIVATE "${APOLLO_XEN_SOURCE}/xen/include")
 target_compile_definitions(app PRIVATE __XEN_TOOLS__)
 set(APOLLO_LIBFDT_SOURCE "" CACHE PATH "libfdt directory from pinned zephyr-xenlib")
 target_include_directories(app PRIVATE "${APOLLO_LIBFDT_SOURCE}")
-target_sources(app PRIVATE src/main.c src/entry.S src/inventory.c src/boot.c src/monitor.c
+target_sources(app PRIVATE src/main.c src/entry.S src/inventory.c src/boot.c src/monitor.c src/shell.c
   "${APOLLO_LIBFDT_SOURCE}/fdt.c" "${APOLLO_LIBFDT_SOURCE}/fdt_ro.c"
   "${APOLLO_LIBFDT_SOURCE}/fdt_check.c")
 target_link_options(app PUBLIC -Wl,--wrap=__start)

@@ -9,3 +9,10 @@
 	#address-cells = <2>;
 	#size-cells = <2>;
 };
+
+/ {
+	chosen { zephyr,shell-uart = &domc_shell_uart; };
+	domc_shell_uart: shell-uart {
+		compatible = "apollo,domc-shell-uart";
+	};
+};

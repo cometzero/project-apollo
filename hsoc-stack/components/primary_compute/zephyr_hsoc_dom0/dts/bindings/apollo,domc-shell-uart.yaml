@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+description: DomC shell with virtual PL011 input and Xen console_io output
+compatible: "apollo,domc-shell-uart"
+include: uart-controller.yaml

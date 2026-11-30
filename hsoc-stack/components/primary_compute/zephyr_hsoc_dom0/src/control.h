@@ -15,5 +15,7 @@ struct apollo_boot_info {
 int apollo_sysctl(struct xen_sysctl *op);
 int apollo_inventory(domid_t self);
 int apollo_boot_info(struct apollo_boot_info *boot, uint64_t pages);
+void apollo_shell_start(uintptr_t rx);
+void apollo_shell_poll(domid_t self);
 void apollo_monitor(domid_t self, const struct apollo_boot_info *boot);
 #endif
