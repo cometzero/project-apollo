@@ -60,7 +60,7 @@ The root entrypoints are the stable user interface:
 | --- | --- |
 | `./yocto_build.sh` | Build the full `nexios-image`. |
 | `./yocto_build.sh --bsp` | Build only the minimal Yocto BSP initramfs image. |
-| `./yocto_build.sh --xen` | Build the four-core Xen QVP EFI image from the local Xen submodule. |
+| `./yocto_build.sh --xen` | Build Xen from the local submodule and assemble its EFI image from the DomC, DomD and DomU multiconfig builds. See [guest targets and configuration sources](doc/plan/apollo-qvp-xen-dom0less-ko.md#게스트별-bitbake-multiconfig). |
 | `./run_qbox_yocto.sh --xen` | Boot the Xen image with Zephyr DomC, Linux DomD and Zephyr DomU. |
 | `./run_qbox_yocto.sh` | Boot the Yocto full product image on QBox. |
 | `./run_qbox_yocto.sh --bsp` | Boot the BSP initramfs with TC397 Zephyr and its shell pane in tmux. |
