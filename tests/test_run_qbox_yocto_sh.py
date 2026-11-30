@@ -1087,8 +1087,11 @@ def test_run_qbox_yocto_passes_child_args_after_separator(tmp_path: Path) -> Non
     assert "--check-only" in result.stdout
 
 
-@pytest.mark.parametrize("with_tc397", [False, True])
-def test_run_qbox_yocto_uses_fvp_like_tmux_splits(tmp_path: Path, with_tc397: bool) -> None:
+@pytest.mark.parametrize(("with_tc397", "endpoint"), [
+    (False, None), (False, ""), (False, "127.0.0.1:23456"), (True, None),
+])
+def test_run_qbox_yocto_uses_fvp_like_tmux_splits(tmp_path: Path, with_tc397: bool,
+                                                  endpoint: str | None) -> None:
     yocto_build, deploy, _work, local_build, conf = create_yocto_tree(tmp_path)
     out_dir = tmp_path / "out"
     fake_bin_dir = tmp_path / "bin"
@@ -1133,6 +1136,10 @@ def test_run_qbox_yocto_uses_fvp_like_tmux_splits(tmp_path: Path, with_tc397: bo
         }
     )
 
+    endpoint_key = "QBOX_APOLLO_VMCU_UART_ENDPOINT"
+    env.pop(endpoint_key, None)
+    if endpoint is not None:
+        env[endpoint_key] = endpoint
     companion_args = []
     if with_tc397:
         qemu = tmp_path / "qemu-system-tricore"
@@ -1155,6 +1162,16 @@ def test_run_qbox_yocto_uses_fvp_like_tmux_splits(tmp_path: Path, with_tc397: bo
 
     assert result.returncode == 0, result.stderr
     tmux_lines = tmux_log.read_text(encoding="utf-8").splitlines()
+    # Run the supervisor environment setup as if the tmux server had an old endpoint.
+    supervisor = next(line.removeprefix("run-shell -b ") for line in tmux_lines
+                      if line.startswith("run-shell -b ") and "--supervise" in line)
+    child_env = subprocess.check_output(
+        ["bash", "-c", supervisor.rsplit(" exec ", 1)[0] + " env"],
+        env={**env, endpoint_key: "127.0.0.1:19999"}, text=True,
+    ).splitlines()
+    assert [line for line in child_env if line.startswith(endpoint_key + "=")] == (
+        [f"{endpoint_key}={endpoint}"] if endpoint else []
+    )
     split_lines = [line for line in tmux_lines if line.startswith("split-window ")]
     assert len(split_lines) == (7 if with_tc397 else 6)
     assert any(" -v -b -l 70% -t %0 " in f" {line} " for line in split_lines)

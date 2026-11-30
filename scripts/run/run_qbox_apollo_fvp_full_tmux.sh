@@ -1531,6 +1531,12 @@ start_tmux()
     local supervisor_body
     supervisor_body=$(
         printf 'cd %q || exit 1; ' "${ROOT_DIR}"
+        # The tmux server may have inherited a different session's endpoint.
+        if [[ -n "${QBOX_APOLLO_VMCU_UART_ENDPOINT:-}" ]]; then
+            printf 'export QBOX_APOLLO_VMCU_UART_ENDPOINT=%q; ' "${QBOX_APOLLO_VMCU_UART_ENDPOINT}"
+        else
+            printf 'unset QBOX_APOLLO_VMCU_UART_ENDPOINT; '
+        fi
         printf 'ROOT_DIR=%q SCRIPT_PATH=%q PYTHON_BIN=%q QBOX_CONF=%q ' \
             "${ROOT_DIR}" "${SCRIPT_PATH}" "${PYTHON_BIN}" "${QBOX_CONF}"
         printf 'TC397_QEMU=%q TC397_FIRMWARE=%q ' "${TC397_QEMU}" "${TC397_FIRMWARE}"
@@ -1540,7 +1546,6 @@ start_tmux()
             "${SIL_KIT}" "${SIL_KIT_REGISTRY}" "${SIL_KIT_ALLOW_ACTUATION}" "${SIL_KIT_ECHO_FIXTURE}"
         printf 'QBOX_SILKIT_BINARY=%q QBOX_SILKIT_REGISTRY_BINARY=%q QBOX_SILKIT_LIBRARY_PATH=%q ' \
             "${QBOX_SILKIT_BINARY:-}" "${QBOX_SILKIT_REGISTRY_BINARY:-}" "${QBOX_SILKIT_LIBRARY_PATH:-}"
-        printf 'QBOX_APOLLO_VMCU_UART_ENDPOINT=%q ' "${QBOX_APOLLO_VMCU_UART_ENDPOINT:-}"
         printf 'QBOX_MANAGED_SESSION=1 QBOX_SESSION_OWNER_UID=%q ' \
             "${CURRENT_UID}"
         printf 'QBOX_SESSION_OUT_DIR=%q ' "${OUT_DIR}"
