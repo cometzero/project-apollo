@@ -6,7 +6,7 @@ description: Implement or debug Apollo SystemC/TLM component timing, reset, tran
 # SystemC models
 
 Reusable models belong in `hsoc-stack/tools/qbox`; Apollo-specific models in
-`hsoc-stack/tools/qbox-platform`. Follow nearby C++14, CCI and socket patterns.
+`hsoc-stack/tools/qbox-platform`. Follow nearby C++17, CCI and socket patterns.
 
 Inspect the affected process, binding and caller before changing behavior.
 Preserve simulation-time/delta-cycle ordering; SC_METHOD cannot block.

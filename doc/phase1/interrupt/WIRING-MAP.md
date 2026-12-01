@@ -30,7 +30,7 @@ AP 4 CPU·CL0 1 CPU·CL1 4 CPU, runner 기본 native CC3XX 및 VP audio backend�
 | AP ITS | `ap_gic_its` | 0x20840000; `ap_qemu_inst`, `ap_gic`에 귀속 |
 | CL0 | `si_cl0_gic` → `si_cl0_cpu_0` | 0x30100000 / 0x30140000; alias 0x30000000 / 0x30040000; SPI384 |
 | CL1 | `si_cl1_gic` → `si_cl1_cpu_0..3` | 0x30200000 / 0x30260000, R stride0x20000; SPI128 |
-| RSE | `rse_cpu_pass.cpu_0.cpu.nvic` | M55 local NVIC, external IRQ160; GIC distributor 없음 |
+| RSE | `rse_cpu_pass.cpu_0.nvic` | M55 local NVIC, external IRQ160; GIC distributor 없음 |
 
 근거: [AP system](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/system.lua) 205–302행, [CL0 system](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl0/system.lua) 58–97행, [CL1 system](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl1/system.lua) 17–43행, [RSE CPU](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/rse/cpu.lua).
 
@@ -115,7 +115,7 @@ SGI0–15는 각 GIC 내부의 CPU 요청 경로다. 외부 IP→SGI Lua wire나
 
 근거: [RSE IO](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/rse/io_peri.lua), [RSE system](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/rse/system.lua), [RSE CPU](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/rse/cpu.lua), [RSE interconnect](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/rse/interconnect.lua).
 
-외부 source는 `rse_cpu_pass.target_signal_socket_N` → LocalPass `initiator_signal_socket_N` → `cpu_0.cpu.nvic.irq_in_N`으로 중계한다. Local SSE timer는 같은 CPU instance의 NVIC에 직접 연결된다. 중계 포트160개는 활성 source160개를 뜻하지 않는다.
+외부 source는 `rse_cpu_pass.target_signal_socket_N` → LocalPass `initiator_signal_socket_N` → `cpu_0.nvic.irq_in_N`으로 중계한다. Local SSE timer는 같은 CPU instance의 NVIC에 직접 연결된다. 중계 포트160개는 활성 source160개를 뜻하지 않는다.
 
 **공유 IRQ0 주의:** UART와 watchdog WS1은 OR 없이 같은 sink에 직접 bind된다. [Container/LocalPass](../../../hsoc-stack/tools/qbox/systemc-components/common/include/module_factory_container.h) 1114–1117·1168–1172행은 값을 그대로 전달하고, [TargetSignalSocket](../../../hsoc-stack/tools/qbox/systemc-components/common/include/ports/target-signal-socket.h) 143–151행은 단일 값을 덮어쓴다. 한 source의 deassert가 다른 source의 assert를 가릴 가능성이 있다(정적 추론; 동시 발생 runtime 미검증).
 

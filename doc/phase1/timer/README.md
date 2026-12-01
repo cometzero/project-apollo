@@ -614,7 +614,7 @@ LSC는 **64-bit up-counter와 scaling logic**으로 timestamp를 생성한다. �
 | `rse_lsc_clock` | `qemu_clock_source`; snapshot의 effective rate를 QEMU clock으로 전달 |
 | `rse_timer_0`–`_3` | `qemu_sse_timer`; 같은 QOM counter를 link, 독립 CVAL·AIVAL·IRQ |
 | `rse_timer_N_ppc` | S/NS alias·privilege 검사 → Container → LocalPass → Timer MMIO wrapper |
-| `cpu_0.cpu.nvic` | TIMER0–3 IRQn3/4/5/27과 S/NS SysTick exception 처리 |
+| `cpu_0.nvic` | TIMER0–3 IRQn3/4/5/27과 S/NS SysTick exception 처리 |
 
 1. **시간 전달:** 초기화·Counter 변경 → `snapshot_at(sc_time_stamp())` → clock frequency와 count/running을 libqemu API로 전달.
 2. **Timer 접근:** M55 load/store → `rse_router` → PPC / LocalPass → QEMU SSE timer register.

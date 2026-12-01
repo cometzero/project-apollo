@@ -387,7 +387,7 @@ RSE는 **Cortex-M55 ×1과 NVIC**를 사용한다. 외부 peripheral IRQ와 CPU 
 
 | 구성 | 모델 / 경로 | 의미 |
 |---|---|---|
-| CPU / NVIC | `rse_cpu_pass.cpu_0.cpu.nvic` | M55 내부 NVIC, external IRQ 160개 구성 |
+| CPU / NVIC | `rse_cpu_pass.cpu_0.nvic` | ApolloRseCPU가 M55에 연결하는 NVIC, external IRQ 160개 구성 |
 | 외부 SystemC IP | `rse_cpu_pass → plugin_pass → irq_in_N` | QBox signal 중계 후 NVIC 입력 |
 | Local Timestamp Timer | 같은 QemuInstance → NVIC | TIMER0–3의 직접 IRQ 연결 |
 | SysTick | CPU-local Secure / NS SysTick | 외부 signal socket 없이 exception 발생 |

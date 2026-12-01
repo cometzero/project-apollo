@@ -245,11 +245,13 @@ dofile("./apollo-qvp-saturn-v.lua")
 assert(platform.si_cl0_cpu_0.mem.bind ==
        "&si_cl0_ni710ae_primary_nci.protected_target_socket")
 local gic = platform.si_cl0_gic
-assert(gic.dist_iface.address == 0x30100000)
-assert(gic.dist_iface.aliases.view0_functional.address == 0x30000000)
-assert(gic.dist_iface.priority == 10)
-assert(platform.si_gic_multiview.view0_dist_iviewr.priority == 0)
-assert(platform.si_gic_multiview.view0_redist_1.priority == 20)
+local views = platform.si_gic_multiview
+assert(views.view0_dist.address == 0x30000000 and views.view1_dist.address == 0x30100000)
+assert(views.view0_dist.bind == "&si_cl0_router.initiator_socket")
+assert(views.view1_dist.bind == "&si_cl0_router.initiator_socket")
+assert(views.backend_socket.bind == "&si_gic_backend_router.target_socket")
+assert(gic.dist_iface.address == views.backend_dist_base)
+assert(gic.dist_iface.bind == "&si_gic_backend_router.initiator_socket")
 local cl0 = platform.host_si_cl0_core0_ppu
 assert(cl0.power_on_load.bind == "&si_cl0_loader.reset")
 assert(cl0.power_on_reset.bind == "&si_cl0_cpu_0.reset")
@@ -288,9 +290,13 @@ def test_si_cl1_gic_hipc_and_ordered_reset(sources):
 dofile("./apollo-qvp-saturn-v.lua")
 local gic = platform.si_cl1_gic
 assert(gic.num_cpus == 4 and gic.num_spi == 128)
+local views = platform.si_gic_multiview
+assert(views.view2_redists.address == 0x30260000 and views.view2_redists.size == 4 * 0x20000)
+assert(views.view2_redists.bind == "&si_cl1_router.initiator_socket")
 for i = 0, 3 do
-    assert(gic["redist_iface_" .. i].address == 0x30260000 + i * 0x20000)
-    assert(gic["redist_iface_" .. i].size == 0x20000)
+    local window = gic["redist_iface_" .. i]
+    assert(window.address == views.backend_redist_base + (views.view2_redist_first + i) * 0x20000)
+    assert(window.size == 0x20000 and window.bind == "&si_gic_backend_router.initiator_socket")
     assert(platform["si_cl1_cpu_" .. i].mp_affinity == 0x10000 + i * 0x100)
     assert(platform["si_cl1_cpu_" .. i].irq_timer_phys_out.bind ==
            "&si_cl1_gic.ppi_in_cpu_" .. i .. "_20")
@@ -322,7 +328,11 @@ def test_rse_memory_and_reset_domains(sources, vm_width, backend, mirror):
     evaluate_contract(sources, '''
 dofile("./apollo-qvp-saturn-v.lua")
 local cpu = platform.rse_cpu_pass
-assert(cpu.rse_nvic_cold_reset.args[1] == "&cpu_0.cpu.nvic")
+local nvic = cpu.cpu_0.nvic
+assert(nvic.mem.address == 0xE000E000 and nvic.mem.size == 0x21000)
+assert(nvic.num_irq == 160 and cpu.target_signals_num == nvic.num_irq)
+assert(nvic.systick_cpuclk_hz == 100000000)
+assert(cpu.rse_nvic_cold_reset.args[1] == "&cpu_0.nvic")
 assert(platform.rse_nvic_cold_reset == nil)
 local rss = platform.rse_sys_rss_reset_fanout.reset_out.bind
 local aon = platform.rse_aon_reset_fanout.reset_out.bind
@@ -353,11 +363,14 @@ def test_ap_interrupt_geometry_and_dma_routing(sources, cpus, backend):
 dofile("./apollo-qvp-saturn-v.lua")
 local count = tonumber(os.getenv("QBOX_APOLLO_NUM_CPUS"))
 local gic = platform.ap_gic
+local views = platform.ap_gic_multiview
 assert(gic.num_cpus == count)
+assert(views.view1_redists.address == 0x20880000 and views.view1_redists.size == count * 0x40000)
+assert(views.view1_redists.bind == "&ap_router.initiator_socket")
 for i = 0, count - 1 do
     local window = gic["redist_iface_" .. i]
-    assert(window.address == 0x20880000 + i * 0x40000)
-    assert(window.bind == "&ap_router.initiator_socket")
+    assert(window.address == views.backend_redist_base + i * 0x40000)
+    assert(window.bind == "&ap_gic_backend_router.initiator_socket")
     assert(platform["ap_cpu_" .. i].mem.bind == "&ap_router.target_socket")
 end
 assert(gic["redist_iface_" .. count] == nil)

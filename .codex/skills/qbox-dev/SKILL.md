@@ -9,7 +9,7 @@ Own reusable components in `hsoc-stack/tools/qbox`, platform wiring in
 `hsoc-stack/tools/qbox-platform`, and QEMU devices in `hsoc-stack/tools/qemu`.
 Archived `patch-qbox/` files are not automatically applied.
 
-Preserve C++14, CCI/Lua contracts, socket direction, QemuInstance ownership,
+Use C++17. Preserve CCI/Lua contracts, socket direction, QemuInstance ownership,
 address decode, reset and IRQ behavior. Use actual SystemC/TLM or libqemu
 behavior, and document remaining fidelity limits.
 

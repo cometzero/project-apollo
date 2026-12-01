@@ -55,7 +55,7 @@ def contracts(source_root: Path) -> dict[str, bool]:
             re.search(r"(?m)^\s*(?:local\s+)?[A-Z][A-Z0-9_]*(?:BASE|SIZE|IRQ|OFFSET|ADDRESS|STRIDE|CHANNELS|REGIONS)(?:_[A-Z0-9]+)*\s*=", text)
             for name, text in sources.items() if name.startswith("vp/options/")),
         "platform:ap-map-locals": eq("ap_timer_mem.irq_0.bind", "&ap_gic.spi_in_49"),
-        "platform:rse-map-locals": eq("rse_cpu_pass.rse_timer_0.irq.bind", "&cpu_0.cpu.nvic.irq_in_3"),
+        "platform:rse-map-locals": eq("rse_cpu_pass.rse_timer_0.irq.bind", "&cpu_0.nvic.irq_in_3"),
         "platform:system-mgmt-map-locals": bind("host_ap_si_ns_scmi_mhu_pbx", "irq", "&ap_gic.spi_in_112"),
         "platform:fabric-block": exists("system_router", "router"),
         "platform:smd-router": exists("smd_router", "router"),
@@ -110,7 +110,7 @@ def contracts(source_root: Path) -> dict[str, bool]:
         "timer:ap-refclk-ns-spi49": eq("ap_timer_mem.irq_0.bind", "&ap_gic.spi_in_49"),
         "timer:ap-refclk-secure-spi48": eq("ap_timer_mem.irq_1.bind", "&ap_gic.spi_in_48"),
         "timer:rse-no-legacy-39-through-42": all(value(f"rse_cpu_pass.rse_timer_{i}.irq.bind") not in
-                                                {f"&cpu_0.cpu.nvic.irq_in_{irq}" for irq in range(39,43)} for i in range(4)),
+                                                {f"&cpu_0.nvic.irq_in_{irq}" for irq in range(39,43)} for i in range(4)),
         "gpio:rse-combined-irq34": bind("rse_gpio_irq_or", "signal_out", "&rse_cpu_pass.target_signal_socket_34"),
         "gpio:smd-ap-spi193": bind("host_smd_gpio", "irq", "&ap_gic.spi_in_193"),
         "timer:css-single-provider": exists("css_system_counter", "arm_system_counter") and
@@ -140,7 +140,7 @@ def contracts(source_root: Path) -> dict[str, bool]:
     checks["map:system-ap-flash"] = checks["platform:system-to-ap-flash"]
     checks["map:ap-rse-carveout"] = checks["platform:ap-to-system-rse-carveout"]
     for i, irq in enumerate((3, 4, 5, 27)):
-        checks[f"timer:rse-timer{i}-irq{irq}"] = eq(f"rse_cpu_pass.rse_timer_{i}.irq.bind", f"&cpu_0.cpu.nvic.irq_in_{irq}")
+        checks[f"timer:rse-timer{i}-irq{irq}"] = eq(f"rse_cpu_pass.rse_timer_{i}.irq.bind", f"&cpu_0.nvic.irq_in_{irq}")
     entry = "apollo-qvp-saturn-v.lua"
     monitor = plain_descriptor(evaluate_modules(sources, entrypoint=entry,
         environment={"QBOX_APOLLO_MONITOR": "true"})["descriptor"])

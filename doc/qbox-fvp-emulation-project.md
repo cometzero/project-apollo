@@ -73,6 +73,11 @@ SoC boot devices are separate from VP firmware loading. Shared constants are
 temporarily duplicated; runtime CCI paths and configurable memory sizes remain
 unchanged. This is a structural refactor, not runtime qualification.
 
+With QBox `1dd01f4b1fbf` and libqemu `libqemu-v11.0-v0.21`,
+`ApolloRseCPU` creates the NVIC and passes it to the Cortex-M55. The RSE
+interrupt inputs and cold-reset adapter bind to `rse_cpu_pass.cpu_0.nvic`.
+Firmware accesses the local SCS at `0xe000e000`.
+
 SI CL0 consolidates GIC/multiview and system devices in `system.lua`, moves
 SMCF monitor definitions to `safety.lua`, and replaces `hardware.lua` with
 consumer-local constants. Power and mailbox definitions stay separate. SI IRQ bindings, protected routing, view priorities and PPU reset sequencing
@@ -964,7 +969,7 @@ For each IP:
    - Linux, firmware, or Zephyr observable behavior
 3. Implement the narrowest useful model:
    - prefer existing QBox/libqemu patterns
-   - preserve C++14 and SystemC/TLM conventions
+   - use the QBox C++17 build standard and SystemC/TLM conventions
    - keep Lua platform object names and bindings stable when possible
 4. Validate in layers:
    - compile target
