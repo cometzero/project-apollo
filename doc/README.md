@@ -10,6 +10,8 @@ separate.
 
 ## Documents
 
+- [Arm Zena CSS v2.3 Apollo 이식 계획](plan/arm-zena-css-v2.3-migration-ko.md) — 공식 Cfg2 11.32.5의 4코어·16코어 빌드와 부팅, 종료 중 PFDI 관측 결과, Wrynose 전환 및 컴포넌트별 이식 기준.
+- [Arm Zena CSS v2.3 Cfg4 FVP 검증](validation/zena-css-v2.3-cfg4/README.md) — 4코어·16코어 부팅, TMEx GPU, Mali-C720AE ISP, 펌웨어 업데이트의 기술 및 시험 기록.
 - [Apollo QVP Xen Dom0less 가상화 구현과 검증](plan/apollo-qvp-xen-dom0less-ko.md) — 4코어 정적 배정, Xen externalsrc·Zephyr overlay의 Yocto 빌드, 세 도메인 부팅·VM 수명주기·VirtIO 장애 시험 결과.
 - [AP Domain Hardware Emulation KR](hardware_emulation/ap_domain.md) - Saturn
   Apollo QVP의 CPU, DSU, Cache, GIC, Timer/Counter, SRAM/DRAM, CMN 및 SMMU를
