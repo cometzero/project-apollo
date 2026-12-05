@@ -1,0 +1,139 @@
+# Arm Zena CSS v2.3의 Apollo 이식 계획
+
+참조 워크스페이스는 `/srv/arm/arm-auto-solutions`, 제품 워크스페이스는 `/build/arm/arm-auto-solutions`다. 제품의 첫 이식 기준은 **RD-Aspen Cfg2, Baremetal, AP 4코어, Arm Automotive Solutions Demo**로 정한다. 이 구성은 이전 참조 환경과 같고 Safety Island CL1을 포함한다. 같은 Cfg2의 AP 16코어 구성도 별도 이미지로 검증했다. 제품에서는 `apollo-fvp`, `apollo-qvp` 순서로 같은 펌웨어 계약을 확인한다.
+
+## Cfg2 참조 빌드와 부팅 검증
+
+2026-12-02에 **v2.3의 공식 Cfg2 FVP 11.32.5에서 참조 이미지를 콜드 부팅하고 `PC Console`에 root로 로그인했다.** Linux가 AP CPU 4개를 온라인으로 표시했고 SI CL1에 remoteproc으로 연결됐다. 이 실행을 아래 Apollo 이식의 비교 기준으로 사용한다.
+
+기존 `/srv/arm/arm-auto-solutions/build` 전체를 삭제했다. 이 범위에는 `downloads`, `sstate-cache`, 기존 `tmp_baremetal`과 Apollo의 `apollo-qvp-xen-multiconfig`가 포함됐다. 참조 소스 두 개를 공식 `v2.3` 태그로 맞추고 외부 레이어와 kas 메뉴를 다시 생성했다. 호스트는 Ubuntu 24.04.3과 kas 4.8.1이다. 13.5 GiB RAM에 맞춰 이번 `build/conf/site.conf`에서 `BB_NUMBER_THREADS=6`, `PARALLEL_MAKE=-j4`, `BB_PRESSURE_MAX_MEMORY=1000`을 사용했다. [정리 기록](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/clean.log) · [선택한 kas 구성](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/menu-config.yaml) · [실제 BitBake 설정](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/effective-env.log)
+
+| 검증 대상 | 결과 | 실제로 확인한 내용 |
+|---|---|---|
+| `virtual/kernel`, `firmware-fvp-rd-aspen` | PASS | 2,400개 태스크 성공. RSE ROM에 배치된 BL1 loader, BL1 main, DMA ICS가 원본과 일치한다. TF-A FIP 안에 BL2·BL31·BL32·BL33이 있다. SCP, Zephyr SI CL1, U-Boot, OP-TEE 및 서명 이미지를 배포했다. [펌웨어 레이아웃](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/firmware-layout.json) · [배포 파일 해시](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/core-deploy.json) |
+| `aas-image:do_rootfs` | PASS | 6,777개 태스크 성공. `arm-auto-solutions` Wrynose, `fvp-rd-aspen`, `6.18.24-rt3-yocto-preempt-rt`와 패키지 726개를 조립된 rootfs에서 확인했다. [rootfs 검증](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/rootfs-result.json) |
+| `aas-image` 배포 디스크 | PASS | 부팅에 사용한 최종 WIC는 1,903,671,296바이트, SHA-256은 `a18a6897f1476ef43affbbc61d476c43235e342a8fe2561cecbcc0ffb244852f`다. GPT의 256 MiB ESP에서 읽은 `EFI/BOOT/bootaa64.efi`와 `Image`가 각각 배포 EFI 부트로더 및 커널과 일치하며 두 번째 파티션은 ext4다. [부팅에 사용한 WIC 검증](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/deployed-wic.json) |
+| 가이드의 `kas build .config.yaml` | PASS | Cfg2 11.32.5 설치 후 `fvp-rd-aspen-native:do_check_fvp`가 실행 파일과 `Crypto.so`를 검증했다. 8,830개 태스크가 모두 성공했다. 이 중 8,792개는 앞선 단계에서 완료되어 재실행할 필요가 없었다. [설치본 해시](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/installation.json) · [최종 빌드 로그](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/image.log) |
+| 지정 FVP 11.32.5의 콜드 부팅 | PASS | RSE가 SCP를 통해 AP를 기동했고, SI CL1은 Zephyr 4.4.0을 실행했다. AP는 TF-A BL31과 OP-TEE 4.10.0, U-Boot 2026.07-rc1, EFI를 거쳐 Linux에 진입했다. [AP Secure 콘솔](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/pc-secure-console.txt) · [SI CL1 콘솔](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/si-c1-console.txt) |
+| `PC Console` root 로그인 | PASS | 게스트에서 `id -u`는 `0`, 호스트는 `fvp-rd-aspen`, 커널은 `6.18.24-rt3-yocto-preempt-rt`, 배포판은 `arm-auto-solutions/wrynose`, 온라인 CPU는 `0-3`이었다. [로그인과 명령 출력](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/pc-console-login.txt) |
+| 게스트와 플랫폼 종료 | PASS | root 셸의 `sync && poweroff` 후 Linux가 `reboot: Power down`을, RSE가 `System shutdown complete`를 출력했다. `runfvp`는 종료 코드 0을 반환했다. [AP UART](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/runfvp_log_nsec_uart.txt) · [RSE UART](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/runfvp_log_smd.rse_pl011_uart.txt) · [실행 결과](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/official-boot-result.json) |
+| PFDI 모니터 | FAIL | SI CL1의 PFDI 서비스와 Linux의 진단 앱은 시작했으나 SCP 시간 약 10.423초에 AP 클러스터 0의 코어 0–3 각각에서 `PFDI monitor timeout`이 발생했다. 원인은 미확인이다. 제품 이식 시 heartbeat를 독립 시험 항목으로 둔다. [SCP UART](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/runfvp_log_si.cluster0_pl011_uart.txt) |
+| 설치된 FVP 11.31.25의 호환 부팅 | FAIL | 수정 없는 v2.3 이미지 복사본으로 두 번 콜드 부팅했다. SCP 초기화와 SI CL1의 Zephyr 4.4.0 기동을 확인했다. 기본 실행 333초 동안 AP의 Secure·Non-secure UART는 모두 0바이트였고 Linux 로그인에 도달하지 못했다. [호환 부팅 결과](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/boot-20261202-rkvjcoto/compatibility-result.json) |
+
+11.31.25의 두 번째 실행에서 Iris로 RSE Cortex-M 상태를 세 번 읽었다. RSE BL2가 DSU Cluster0 NI-710AE `PIDR0`을 읽는 명령 `0x3102d2b0`에서 precise BusFault가 발생했다. `BFAR=0x72000fe0`, `CFSR=0x8200`, `HFSR=0x40000000`이었고, RSE는 HardFault 처리기 `0x3102670c`에서 루프를 돌았다. v2.3 소스에서 이 레지스터에 매핑한 물리 주소는 `0x140e20fe0`이다. 11.32.5에서는 같은 RSE BL2가 DSU Cluster0의 탐색을 완료하고 SCMI를 통해 AP를 기동했다. [11.31.25 Iris 예외 스택](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/boot-20261202-rkvjcoto/attempt-02-iris/rse-iris.json) · [실제 BL2 ELF의 명령](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/boot-20261202-rkvjcoto/attempt-02-iris/fault-instruction.txt) · [11.32.5 RSE UART](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/runfvp_log_smd.rse_pl011_uart.txt)
+
+공식 모델을 `~/.local/opt/arm/fvp-zena-css/11.32.5`에 설치하고 빌드 셸의 `FVP_CSS_ZENA_CFG2`를 그 아래 `bin/FVP_Zena_CSS_Cfg2`로 설정했다. `kas build .config.yaml`이 배포한 `.fvpconf`와 가이드의 `runfvp -t tmux --verbose`를 사용했다. 실행용 설정에서 일곱 입력 파일의 경로를 SHA-256이 같은 독립 복사본으로 바꿨다. 별도 tmux 세션에서 UART를 실행별 로그로 수집했다. 모델 공급자, 플러그인, 하드웨어 설정값과 provisioning 주소는 배포 설정을 따랐다. [실행 명령](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/launch.sh) · [실행 입력과 해시](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/official-11.32.5-ipht9bvs/launch-inputs.json) · [v2.3 부팅 및 종료 가이드](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/documentation/topics/user_guide/reproduce.md)
+
+### Cfg2 AP 16코어 추가 검증
+
+`/srv/arm/arm-auto-solutions/build-cfg2-16cpu`에서 `PC_CPUS_COUNT_DEFAULT=16`으로 같은 v2.3 데모를 빌드했다. 8,830개 태스크가 성공했고, SCP의 `SCP_PC_CONFIGURED_CORES_COUNT`와 TF-A의 `PLATFORM_CORE_COUNT`는 모두 16이었다. 최종 WIC의 EFI 부팅 항목과 실행 중인 Linux의 `/proc/cmdline`에서 각각 `maxcpus=16`을 확인했다. [빌드 결과](../../build/fvp-boot/zena-css-v2.3-cfg2-16cpu-20261202-9tdpal6k/build-evidence.json) · [부팅 입력과 EFI 항목](../../build/fvp-boot/zena-css-v2.3-cfg2-16cpu-20261202-9tdpal6k/launch-inputs.json)
+
+공식 모델 11.32.5에서 Linux가 MPIDR 기준 4개 클러스터의 코어 4개씩을 기동했다. `PC Console`의 root 셸에서 `online`과 `present`는 모두 `0-15`, `/proc/cpuinfo`의 프로세서 수는 16이었다. 게스트 검사 프로세스가 `sched_setaffinity`로 코어를 하나씩 선택한 뒤 `/proc/self/stat` 필드 39를 읽었고, 실제 실행 CPU가 0부터 15까지 모두 요청값과 일치했다. [게스트 명령 출력](../../build/fvp-boot/zena-css-v2.3-cfg2-16cpu-20261202-9tdpal6k/pc-16cpu-proof.txt)
+
+`sync && poweroff` 후 Linux가 `reboot: Power down`을, RSE가 `System shutdown complete`를 출력했고 `runfvp`는 종료 코드 0을 반환했다. PFDI 타임아웃은 `poweroff` 직전 SCP 콘솔에 0건이었고 종료 과정에서 AP 16코어에 각각 1건씩 기록됐다. SCP 시간은 29.625350–29.625890초였다. 타임아웃 원인은 미확인이다. [종료 직전 SCP 콘솔](../../build/fvp-boot/zena-css-v2.3-cfg2-16cpu-20261202-9tdpal6k/scp-before-poweroff.txt) · [최종 SCP UART](../../build/fvp-boot/zena-css-v2.3-cfg2-16cpu-20261202-9tdpal6k/runfvp_log_si.cluster0_pl011_uart.txt) · [16코어 검증 결과](../../build/fvp-boot/zena-css-v2.3-cfg2-16cpu-20261202-9tdpal6k/result.json)
+
+## 참조 릴리스
+
+| 항목 | 출시 소스와 적용 시 주의점 |
+|---|---|
+| 기준 태그 | 제품에 고정된 v2.2는 `arm-zena-css bf34d9e71f67`, `sw-ref-stack a42c7d9dee23`이다. v2.3은 각각 `aaaf6037cfc14133b34c08fe9422916bc475eea7`, `13cdb120e04aae2277cb072362b9eb0bd02352a9`이다. 두 저장소 모두 v2.2와 v2.3의 이력이 갈라진다. |
+| Yocto | Walnascar에서 Wrynose로 전환한다. BitBake 2.18, OE-Core, meta-yocto가 독립 저장소다. `arm-auto-solutions` 배포판과 `meta-arm-bsp-extras`가 EWAOL/Cassini 기반 조합을 대체한다. 데모 대상은 `aas-image`, 일반 BSP 대상은 `core-image-minimal`이다. 데모는 RT 커널, 기본 BSP는 일반 커널을 선택한다. |
+| 빌드와 모델 | kas 4.8.1과 Ubuntu 24.04를 사용한다. baremetal 배포 위치는 `build/tmp`, virtualization은 `build/tmp_virtualization`이다. FVP는 별도 설치한 `11.32.zena_public_5`이며 레시피가 변형·호스트 아키텍처·버전·실행 파일 및 `Crypto.so` SHA-256을 검사한다. |
+| 부트와 보안 | SCP, RSE, TF-A, OP-TEE 및 OP-TEE용 Trusted Services 파티션이 ATfE 22.1.0을 사용한다. DICE/DPE가 기존 PSA Initial Attestation을 대체한다. 암호화된 BL31/32/33, 연속 및 부분 FWU, RSE·SI 이미지의 서명·배치를 기존 부트 플로에 대조한다. |
+| 안전·통신·가상화 | CMN-S3AE/GIC-720AE/Cortex-R82AE RAS, AP GIC FMU, Linux 결함 코어 격리, SCMI Performance v4.1/QoS 및 System Telemetry가 추가됐다. Cfg2에서는 CAM, 가상화 HIPC, Xen FF-A/PSA 및 MPAM이 기존 Apollo 기능과 겹친다. |
+| 변형별 범위 | Cfg4는 TMEx GPU와 Mali-C720AE ISP를 갖는 Vision Complex이며 baremetal을 지원한다. Cfg1의 PMC100 MBIST는 별도 라이선스 입력을 쓰는 선택 기능이다. FVP의 MPAM 검증은 레지스터 설정과 읽기까지다. 캐시 점유율·성능 격리는 해당 모델로 판정할 수 없다. DSU NI-710AE의 SI/DSU 접근 주체 구분, FVP의 MTE에도 릴리스 제한이 있다. |
+
+공식 기능과 알려진 제약은 태그의 릴리스 노트를 따른다. 소스 재현에는 실행한 프로파일의 레시피와 kas lock을 사용한다. 특히 RSE와 SCP의 릴리스 노트 표에 적힌 SHA가 실제 레시피와 다르다. 아래 두 저장소는 레시피의 SHA와 각 upstream의 `aas_v2.3^{}`가 일치한다. [Zena 릴리스 노트](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/documentation/topics/releasenotes.md) · [공통 릴리스 노트](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/blob/v2.3/documentation/topics/release_notes/v2_3.md) · [공식 재현 가이드](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/documentation/topics/user_guide/reproduce.md) · [MPAM 검증 범위](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/documentation/topics/design/mpam.md)
+
+## 브랜치를 시작할 리비전
+
+`이전 기준..HEAD`는 현재 저장소에서 검토할 first-parent 커밋 범위다. 숫자는 다시 적용할 후보 수이며, 실제 반영 여부는 새 릴리스 패치를 올린 뒤 판단한다. 전체 SHA, 기존 브랜치와 미커밋 파일은 [제품 저장소 인벤토리](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/apollo-replay-inventory.json)에 있다.
+
+| 저장소 또는 공급자 | v2.3의 원 소스 | Apollo에서 검토할 범위와 작업 |
+|---|---|---|
+| Linux RT | `61009d487b66b56d967a7d05e9ef15a05be8ca66`, kernel-cache `f94e250f9bd55d855b1a41e3cd72beebb3849ae3` | `878f4a23dbbd..c318c0c5f089` 72개와 미커밋 in-tree 모듈. RT 6.18.5 제품 변경을 RT 6.18.24 위에서 선별한다. 일반 커널을 쓰는 BSP는 `b1ba5428513b52c2bd6acfd3ad0a910f699bc395`에서 별도로 검증한다. |
+| U-Boot | `57460fde4ba84d67de4066ee1141e89e8139ed23` | `5020ac6ca336..312634600420` 8개. 선택된 공급자는 `devupstream:target`, PV는 `2026.04+git`이며 부팅 배너는 `U-Boot 2026.07-rc1`이다. 이식 기준은 왼쪽 소스 리비전과 공식 패치 19개다. |
+| TF-A | `df543358efd1e2274c3424dcb28ad069d42013d5` | `a3c2fa3bb639..b79b52d05c2e` 12개. RD-Aspen 새 보드의 DICE, 전원 및 부트 코드를 먼저 받아 FVP/QVP의 차이를 재작성한다. |
+| OP-TEE / Trusted Services | OP-TEE `4d0b6a60dabc7df0fd49d21e22cb38ce0046e10b`, TS `a5db25bc3f2892781a07620af5d6625900988281` | OP-TEE `61cb3c23a1e1..a2a275865d65` 1개는 `.gitignore` 변경이다. TS는 Yocto 레시피가 소유한다. 새 SP 구성, RAS·FWU·FF-A 통신과 UEFI capsule을 함께 확인한다. |
+| RSE 펌웨어 | 새 `rse_fw`의 `278175cc0cf51d2bdd6aa42b68acb2e1545ad915` | 이전 `trusted-firmware-m`의 `d6ed990bb5f2..94c5d43ae48c` 17개에서 제품별 provisioning, 플래시 배치와 QBox 시작 조건을 추린다. 새 저장소에서 브랜치를 시작하고 `rse-fw`, `rse-fw-scripts-native`, TF-PSA-Crypto·MCUboot 등 recipe-pinned 의존성에 맞춘다. |
+| SCP-firmware | 새 Arm automotive SCP 저장소의 `dd5219afc95f22b2c9aa09db84e9e05bc3e4fbaf` | `d8d435e792fd..f8c34b962598` 51개. RD-Aspen의 CMN, 클록, SCMI v4.1, 전원 도메인 초기화 위에 Apollo 플랫폼 등록과 QVP 전원 제어 차이를 옮긴다. |
+| Zephyr / SI CL1 | 4.4.0 `684c9e8f32e4373a21098559f748f06915f950c9`, CAM v1.1.1 `967d8478cf8f01b1703f29c1f927ef106d78f48c` | Zephyr `69df4c76c5bb..992228a26f3f` 1개. 2.3의 SI용 Zephyr 패치 5개를 먼저 적용한다. `zephyr-cam.inc`가 정하는 CAM 앱 루트와 새 CMSIS 구성에서 보드·OpenAMP·gPTP·IRQ를 연결한다. 제품 앱 `zephyr_hsoc_src`는 해당 앱의 이력을 유지한다. |
+| Xen / xen-tools | 둘 다 4.21 `1c72306b1f0b4dc533954f678361044f8083dccc` | `06af9ef22996..7b12c6964b53` 9개. release OE/Arm 패치 위에 제품 고유 5개를 재적용한다. `scripts/setup/prepare_xen_source.sh`의 구 리비전·패치 목록과 중복되는 적용 경로를 정리한다. |
+| PFDI 사용자 공간 및 AutoSD | v1.2.1 `46021f2fb98d77115e8e2294afd00275f7c716d3` | 현재 `autosd/pfdi`는 v1.1 `ff9b4e4e73bf`다. `arm64_payload_build.sh`와 RPM 입력을 새 태그·커널 ABI에 맞추고 CLI/라이브러리와 드라이버 쌍을 시험한다. |
+
+RSE와 SCP는 Arm Automotive Solutions 그룹의 `rse_fw.git`와 `scp-firmware.git`에서 각각 `aas_v2.3` 태그를 가져온다. SCP는 `gitsm` 레시피이므로 해당 커밋의 하위 모듈도 초기화한다. RSE의 TF-PSA-Crypto·MCUboot 등은 `rse-fw-src.inc`가 각 SHA를 별도로 고정한다. [RSE 릴리스 소스](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/rse_fw/-/tree/278175cc0cf51d2bdd6aa42b68acb2e1545ad915) · [SCP 릴리스 소스](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/scp-firmware/-/tree/dd5219afc95f22b2c9aa09db84e9e05bc3e4fbaf) · [RSE 의존성 lock](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/yocto/meta-zena-css-bsp/recipes-bsp/rse-fw/rse-fw-src.inc)
+
+QBox `c9d8055cdb4e`, libqemu `f24544a55636`, qbox-platform `4eb5bed63b92`, meta-hsoc-bsp `84c2807d8ada`, meta-hsoc-auto-solutions `e1e53c551056` 및 `zephyr_hsoc_src c4ca6ebf3719`는 제품 고유 이력이다. 이 저장소들은 각각 현재 제품 HEAD에서 이식 브랜치를 만들고, 위의 릴리스 변경 중 자신이 소유한 인터페이스를 적용한다. Buildroot, gem5, vMCU 및 나머지 AutoSD 도구는 이 릴리스가 소스 리비전을 지정하지 않는다.
+
+실제 Cfg2 참조 빌드에서 Linux RT의 `do_patch` 직후 원 SHA 위에 45개 커밋이 쌓였다. 이식용 브랜치에서 제품 변경을 얹기 전 대조할 tree는 `0a95b79627ba1c4531aab30bedc4c215f851ed84`다. 이 Linux 기준은 데모 프로파일에 해당한다. [커널 patch tree 검증](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/kernel-patch-tree.json)
+
+BitBake가 실제 적용한 U-Boot 19개 패치의 소스 tree는 `efaf927aea5b`, TF-A 본체 82개는 `ca4f4b2619db`, mbedTLS 하위 모듈 1개는 `22eb569398e2`였다. 세 값 모두 아래 이식 시험의 출발점과 일치한다. [참조 빌드와 패치 대조](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/firmware-patch-tree.json)
+
+### 실제 패치 대조 결과
+
+| 대상 | 임시 Git 인덱스에서 확인한 내용 | 제품 이식 때 필요한 판단 |
+|---|---|---|
+| U-Boot | 릴리스 패치 19개 후 제품 커밋 8개 중 7개 자동 적용. `2e160407e1d8`은 `board/armltd/vexpress64/Makefile`에서 충돌한다. | 새 RTL/FPGA 플래그와 Apollo Cfg2 capsule 선택을 함께 유지한다. 중복 capsule C 구현은 식별자 세 개를 치환하면 릴리스와 동일하므로 양쪽 defconfig의 선택을 확인하고 공통 구현을 사용한다. |
+| TF-A | 릴리스 본체 82개와 mbedTLS 하위 모듈 패치 1개 후 12개 중 11개 자동 적용. `059ccacc6471`의 `.gitignore`를 수동 병합했다. | 충돌 없이 옮겨지는 Apollo 보드 복사본에서 `dice.mk`가 누락된다. Cfg2 DICE, FVP suspend 후 RAS 복원, `system_reset2`, QVP SCMI shutdown을 각각 확인한다. |
+| Xen | OE 패치 6개와 Arm 패치 61개를 적용한 source tree는 `07566df6c6bc`다. 기존 ncurses·pygrub·NOCPUID 관련 4개가 릴리스에 포함됐고, 남은 5개는 순서대로 적용되어 tree `3a3c3374f27c`가 됐다. | `758eeaaaed42`, `33f5446b17e9`, `228e2d532dc2`, `132c8ee451a3`, `7b12c6964b53` 순으로 도메인 권한/수명주기·vPL011 요구를 검증한다. |
+
+위 검사는 소스와 패치 순서에 대한 결과다. 제품 펌웨어 실행과 Xen 세 도메인 부팅은 후속 검증 항목이다. [U-Boot·TF-A 재현 기록](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/firmware-dry-port.json) · [Xen 패치와 트리 비교](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/xen-dry-port.json)
+
+## 제품 저장소에 반영할 순서
+
+1. **기존 제품 변경을 고정한다.** 제품 루트 `396f17b24074`와 각 submodule의 실제 HEAD를 함께 기록한다. Xen은 루트 gitlink `06af9ef22996`와 실제 브랜치 `7b12c6964b53`가 다르다. Linux의 신규 드라이버, 양쪽 Yocto 레이어, 루트의 AutoSD 스크립트·테스트·문서는 미커밋 상태이므로 추적되지 않은 파일까지 소유 저장소별로 보존한다. 이식은 별도 worktree에서 진행한다.
+2. **Wrynose에서 참조와 같은 공급자 조합을 만든다.** 두 참조 gitlink를 v2.3에 고정하고 10개 외부 레이어는 `sw-ref-stack/yocto/kas/repos.pinned.yml`에서 가져온다. `meta-arm` 4개와 `meta-secure-core` 1개는 이번 kas 구성이 적용한 레이어 패치다. 종전 `meta-arm`에 누적된 레이어 패치 37개를 개별 이식 대상으로 잡으면 동일 변경이 다시 들어간다. `yocto_build.sh`와 양쪽 템플릿에서 `layers/poky`를 OE-Core의 `oe-init-build-env`, 독립 BitBake 및 meta-yocto 경로로 전환한다. 제품 레이어의 `LAYERSERIES_COMPAT`와 실제 override·class·unpack 경로를 함께 수정한다. [릴리스 레이어 lock](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/blob/v2.3/yocto/kas/repos.pinned.yml) · [실제 적용된 SHA·패치](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/release-pins.json)
+3. **컴포넌트마다 릴리스에서 새 브랜치를 만든다.** 위 표의 원 SHA에서 `apollo/zena-v2.3` 같은 새 분기를 생성한다. 같은 프로파일의 `bitbake -e <recipe>`에서 다중 `SRCREV`, `SRC_URI`, 패치 순서와 하위 저장소를 확정하고, 제품 변경 전 tree를 참조 빌드의 `do_patch` 결과와 대조한다. BitBake가 레이어 패치를 적용하는 fetch 모드와 `externalsrc` 모드에서 패치 적용 주체를 하나로 정한다. 그 위에 표의 후보를 기능 단위로 옮기고 `git range-diff <old-base>..<old-tip> <release-patched>..HEAD`로 누락·흡수·재작성을 기록한다. 이후 `git merge-base --is-ancestor <release-raw> HEAD`와 빌드·기능 검사를 통과한 HEAD를 제품 gitlink로 고정한다.
+4. **펌웨어 인계 지점부터 연결한다.** `meta-hsoc-bsp/recipes-bsp`의 TF-M 작업 디렉터리 참조를 `rse-fw`의 sysroot와 `rse-fw-scripts-native`로 옮긴다. Cfg2에서 RSE의 ROM·OTP/flash, SCP, TF-A BL2/31, OP-TEE/TS, U-Boot 및 SI CL1 이미지를 새 레시피의 주소·크기·서명 규칙으로 묶는다. 각 도메인의 UART로 RSE provisioning/ready, SCP의 AP release, TF-A/OP-TEE 인계, U-Boot의 UEFI 슬롯 선택, SI CL1 CAM 준비를 순서대로 확인한다. [참조 펌웨어 조립 레시피](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/yocto/meta-zena-css-bsp/recipes-bsp/images/firmware-fvp-rd-aspen.bb)
+5. **제품 커널·이미지를 이식한다.** `auto-ad-nexios.conf`와 `nexios-image.bb`의 EWAOL/Cassini 의존을 새 distro·이미지 feature에 매핑하고 A/B UKI, dm-verity/rootrw, 계정·서비스, capsule·롤백 및 BSP initramfs 동작을 유지한다. QVP/FVP defconfig와 Linux/OOT 이력은 아래 표대로 합친다. `run_fvp.sh`, `run_qbox_yocto.sh`, QBox provider와 AutoSD 도구는 실제 `DEPLOY_DIR_IMAGE`·provider 산출물을 사용하도록 정리한다. 기존 제품이 별도 `TMPDIR`을 유지할 경우에도 그 값은 실제 BitBake 설정에서 확인한다.
+6. **FVP를 기준으로 QBox와 Xen을 검증한다.** 먼저 제품 `apollo-fvp`에서 BSP와 제품 이미지의 부트를 재현한다. QBox, libqemu, qbox-platform은 새 펌웨어가 실제 사용하는 MMIO·IRQ·SCMI 메시지 차이를 추적해 모델·Lua·테스트를 함께 갱신한다. 이후 `apollo-qvp`의 같은 부트 체인, Xen DomC/DomD/DomU, AutoSD RPM 및 부팅을 확인한다. Cfg4 Vision이나 라이선스가 필요한 MBIST는 각각 별도의 변형·입력·시험 증거를 붙인다.
+
+### RSE·SCP의 첫 부팅 조건
+
+- **ROM과 OTP.** v2.3 RSE ROM에는 `bl1_loader`가 `0x0`, `bl1_main`이 `0x5800`, DMA ICS가 `0x1f000`에 들어간다. Apollo의 `provision_rse_otp_image.py`와 `firmware-apollo-qvp.bb`는 기존 `bl1_2`와 TF-M 산출물을 사용한다. 참조 FVP는 최초 OTP 파일을 0바이트로 배포한다. 64 KiB QVP OTP에서 `bl1_patch.bl1_main_hash`를 새 이미지와 함께 생성하고 첫 provisioning 로그로 검증한다. 과거 서명 수정 3개는 새 CMake 규칙에 이미 있다.
+- **RSE에서 SCP로 AP 기동.** Cfg2 양쪽의 MHU·공유 SRAM 주소는 일치한다. QVP는 SCMI 요청 하나를 10초까지 기다리고 SCP가 메일박스 초기화 후 소유권을 공개한다. 새 `scmi_comms_plat.c`와 SCP 모듈에 이 순서를 반영해 지연 응답과 AP release를 검증한다.
+- **전원과 IRQ.** 비동기 PSCI 응답 전에 QVP PPU가 전환을 받을 수 있는지, SYS0 인가 전에 TPS6594가 I²C 주소 `0x48`에서 초기화되는지 확인한다. SCMI Performance v4.1, MHU fast channel, SMCF의 SYSTOP 구독은 v2.3 구현을 사용한다. 선택형 vMCU의 UART·GPIO·SPI는 별도 프로파일에서 검증한다.
+
+RSE 17개와 SCP 51개 커밋의 대응 소스, 상쇄되는 커밋 쌍, 새 파일명과 주소를 함께 기록했다. [RSE·SCP 이식 검토](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/rse-scp-port-review.json)
+
+### Linux와 기존 in-tree 전환의 결합
+
+기존 Linux 커밋 72개에서 v2.2의 공식 RAS 패치 14개를 하나로 묶은 `a48dfa0c9545`를 제외한다. 이 커밋이 바꾼 16개 파일은 기존 Arm 패치와 바이트 단위로 일치했고, v2.3 참조 커널에는 후속 RAS 패치가 이미 반영됐다. 정확히 서로 취소되는 5쌍(10개)도 생략한다. 남은 **61개**를 v2.3의 실제 `do_patch` 트리에 순서대로 3-way 적용했다. 61개 모두 내용이 있는 변경으로 적용됐고, 최종 tree `8c4261363e04fba5bdf96cae18c8840536f8679b`는 RAS 커밋만 생략하고 나머지 71개를 적용한 결과와 같다. 두 릴리스 사이에 같은 파일이 바뀐 SPI `8589c991a5fb`와 FF-A `71dda144e299`는 기능 시험에서 우선 확인한다. [72개 커밋·상쇄 쌍·트리 검증](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/linux-replay-review.json)
+
+생략할 상쇄 쌍은 `466319da8d03`/`835b6096553b`, `87efb293d6b8`/`ca13373f75ee`, `927bee1972e2`/`b52cd43090c3`, `b3fbe31b59fc`/`c5926c30b6ad`, `780ad6e9f146`/`a5fa6c837539`다.
+
+Linux 이식 브랜치는 다음과 같이 원 SHA에서 만들고 공식 패치까지 fast-forward한다. `port`에는 새 worktree 경로를 지정한다. 이후 `878f4a23dbbd..c318c0c5f089`의 first-parent 순서에서 위 11개 SHA를 제외해 제품 커밋을 적용한다.
+
+```bash
+set -eu
+linux=/build/arm/arm-auto-solutions/hsoc-stack/components/primary_compute/linux
+stock=/srv/arm/arm-auto-solutions/build/tmp/work-shared/fvp-rd-aspen/kernel-source
+port=/srv/arm/apollo-linux-rt-v2.3
+raw=61009d487b66b56d967a7d05e9ef15a05be8ca66
+patched=$(git -C "$stock" rev-parse HEAD)
+test "$(git -C "$stock" rev-parse "$patched^{tree}")" = 0a95b79627ba1c4531aab30bedc4c215f851ed84
+git -C "$linux" fetch --no-tags "$stock" "$patched"
+git -C "$linux" merge-base --is-ancestor "$raw" "$patched"
+git -C "$linux" worktree add -b apollo/zena-v2.3-rt "$port" "$raw"
+git -C "$port" merge --ff-only "$patched"
+```
+
+이 결과는 커밋된 소스 기준이다. Linux의 미커밋 21개 경로(추적 15개, 신규 6개)를 별도 포팅한 뒤 아래 동작까지 검증한다.
+
+| 대상 | v2.3에서 가져올 동작 | 검증 |
+|---|---|---|
+| `arm_si_rproc` | 공통 스택 커밋 `76cdd761c2f8`의 mailbox 오류 반환 보존 | SI CL1 attach, 올바른 probe errno, remoteproc 재개 |
+| `rpmsg_net` | `b5a426c48fe4`의 소프트웨어 타임스탬프·ethtool 지원 | `ethtool -T ethsi1`, HIPC VLAN 양방향 패킷, gPTP의 타임스탬프 |
+| `pfdi_misc` | `9c7171c36a78`, `afea622c1556`의 CPU hotplug 수명 관리와 장치 이름 | CPU별 결과를 조회하고 CPU offline/online 전후 기존 fd와 새 fd의 동작을 확인 |
+| `arm-ffa-user`, `gic720ae_test` | FF-A 5.0.2 원본 SHA는 동일하다. 헤더 ABI·선택 설치와 GIC 시험 프로파일을 유지 | `libts`와 실제 FF-A 세션, 선택형 GIC의 SGI/PPI/SPI 및 CPU hotplug |
+
+새 커널이 이 다섯 모듈의 소스 소유자다. 해당 프로파일의 `modinfo`에서 `intree=Y`, 서명, vermagic를 확인하고 이미지에서 중복된 `updates/` 사본과 중복 provider가 없는지 검사한다. 새 Cfg4 ISP의 경우 릴리스가 `do_patch`에서 추가 커밋과 UAPI를 가져오므로 `externalsrc`에서 이를 명시적으로 재현한다. [v2.3 공통 드라이버](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/tree/v2.3/components/primary_compute/linux_drivers)
+
+### 단계별 완료 판정
+
+| 단계 | 통과를 판단할 산출물·동작 |
+|---|---|
+| 공급자와 소스 | 고정 SHA 및 patch tree, `bitbake-layers show-layers/show-appends`, QVP/FVP의 `bitbake -e`, 새 worktree에서 `virtual/kernel`·개별 펌웨어·BSP 이미지 빌드 |
+| FVP 제품 | 같은 머신의 WIC·FVP 설정·서명된 펌웨어를 사용해 root 로그인, AP 4개, SI CL1 attach, HIPC 송수신, PFDI CPU별 진단, 정상 종료를 확인한다. A/B 부팅과 FWU의 update/accept/reboot는 별도 실행으로 확인한다. |
+| QVP 제품 | QBox provider 선언과 libqemu 리비전을 대조하고 해당 플랫폼으로 BSP 및 제품을 부팅한다. 신규 RAS/FMU·SCMI telemetry·DICE·MPAM 기능은 실제 응답·IRQ·오류 보고나 지원 한계를 기능별로 남긴다. |
+| Xen / AutoSD | Xen과 tools를 동일한 소스로 빌드한다. DomC/DomD/DomU의 CPU 배치·콘솔·VirtIO, 도메인 간 HIPC, FF-A/PSA·MPAM을 시험한다. 재시작과 DMA 격리는 전용 시험이 필요하다. AutoSD는 서명된 커널 모듈 RPM, ABI와 실제 게스트 부팅을 확인한다. |
