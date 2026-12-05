@@ -13,17 +13,37 @@ def test_module_architecture_and_signature(tmp_path, monkeypatch):
     data[:5] = b'\x7fELF\x02'
     data[18:20] = b'\xb7\x00'
     path.write_bytes(data)
-    monkeypatch.setattr(module.subprocess, 'check_output', lambda args, **kw: '6.18.5-test SMP' if args[2] == 'vermagic' else 'Apollo key')
+    fields = {'vermagic': '6.18.5-test SMP', 'signer': 'Apollo key', 'intree': 'Y'}
+    monkeypatch.setattr(module.subprocess, 'check_output', lambda args, **kw: fields[args[2]])
     module.verify_module(path, '6.18.5-test')
     with pytest.raises(ValueError, match='vermagic'):
         module.verify_module(path, 'other')
-    monkeypatch.setattr(module.subprocess, 'check_output', lambda args, **kw: '6.18.5-test SMP' if args[2] == 'vermagic' else '')
+    fields['intree'] = ''
+    with pytest.raises(ValueError, match='intree'):
+        module.verify_module(path, '6.18.5-test')
+    fields['signer'] = ''
     with pytest.raises(ValueError, match='signer'):
         module.verify_module(path, '6.18.5-test')
     data[18:20] = b'\x3e\x00'
     path.write_bytes(data)
     with pytest.raises(ValueError, match='AArch64'):
         module.verify_module(path, '6.18.5-test')
+
+
+def test_mandatory_modules_come_from_kernel_archive(tmp_path, monkeypatch):
+    required = [tmp_path/'kernel/drivers'/driver for driver in (
+        'remoteproc/arm_si_rproc.ko', 'net/rpmsg_net.ko', 'misc/pfdi_misc.ko')]
+    for path in required:
+        path.parent.mkdir(parents=True)
+        path.touch()
+    checked = []
+    monkeypatch.setattr(module, 'verify_module', lambda path, release: checked.append(path))
+    assert module.verify_modules(tmp_path, 'test') == sorted(required)
+    assert checked == sorted(required)
+    (tmp_path/'updates').mkdir()
+    required[-1].rename(tmp_path/'updates/pfdi_misc.ko')
+    with pytest.raises(ValueError, match='Missing kernel module.*pfdi_misc'):
+        module.verify_modules(tmp_path, 'test')
 
 
 def test_prepare_only_does_not_compile(tmp_path):

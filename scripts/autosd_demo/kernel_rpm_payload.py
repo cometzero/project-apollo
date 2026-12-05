@@ -38,13 +38,31 @@ def audit_payload(rpm, payload):
 
 
 def verify_module(path, release):
-    header = path.read_bytes()[:20]
+    with path.open('rb') as stream:
+        header = stream.read(20)
     if header[:5] != b'\x7fELF\x02' or header[18:20] != b'\xb7\x00':
         raise ValueError(f'Not an AArch64 module: {path}')
-    for field in ('vermagic', 'signer'):
-        value = subprocess.check_output(['modinfo', '-F', field, str(path)], text=True).strip()
-        if not value or (field == 'vermagic' and not value.startswith(release + ' ')):
-            raise ValueError(f'Module {field} mismatch: {path}')
+    def modinfo(field):
+        return subprocess.check_output(['modinfo', '-F', field, str(path)], text=True).strip()
+
+    if not modinfo('vermagic').startswith(release + ' '):
+        raise ValueError(f'Module vermagic mismatch: {path}')
+    if not modinfo('signer'):
+        raise ValueError(f'Missing module signer: {path}')
+    if modinfo('intree') != 'Y':
+        raise ValueError(f'Missing module intree flag: {path}')
+
+
+def verify_modules(modules, release):
+    for driver in ('remoteproc/arm_si_rproc.ko', 'net/rpmsg_net.ko', 'misc/pfdi_misc.ko'):
+        if not (modules / 'kernel/drivers' / driver).is_file():
+            raise ValueError(f'Missing kernel module in archive: {driver}')
+    files = sorted(modules.rglob('*.ko'))
+    for path in files:
+        if not path.is_relative_to(modules / 'kernel'):
+            raise ValueError(f'Unexpected external module in archive: {path}')
+        verify_module(path, release)
+    return files
 
 
 def package_files(name, release):
@@ -108,17 +126,7 @@ def main():
                 with archive.extractfile(member) as source, destination.open("xb") as target:
                     shutil.copyfileobj(source, target)
                 destination.chmod(0o644)
-    external = sorted((OUT/'external').glob('*.ko'))
-    if {p.name for p in external} != {'arm_si_rproc.ko', 'rpmsg_net.ko', 'pfdi_misc.ko'}:
-        raise ValueError('Missing mandatory HIPC/PFDI external modules')
-    (modules/'updates').mkdir(exist_ok=True)
-    for path in external:
-        shutil.copyfile(path, modules/'updates'/path.name)
-    module_files = sorted(modules.rglob("*.ko"))
-    if not module_files:
-        raise ValueError("Empty module archive")
-    for path in module_files:
-        verify_module(path, RELEASE)
+    module_files = verify_modules(modules, RELEASE)
     for name in ("modules.builtin", "modules.builtin.modinfo", "modules.order"):
         if not (modules / name).is_file():
             raise ValueError(f"Missing module metadata: {name}")

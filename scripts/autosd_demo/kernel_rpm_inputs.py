@@ -46,14 +46,6 @@ def main():
     if mismatches:
         raise ValueError(f'Yocto Image does not match canonical defconfig: {mismatches}; rebuild virtual/kernel')
     inputs['canonical_defconfig'] = digest(canonical)
-    external = {}
-    work = artifacts.parents[2]/'work/apollo_qvp-poky-linux'
-    for recipe, module in [('arm-si-rproc-mod','arm_si_rproc'),('rpmsg-net-mod','rpmsg_net'),('pfdi-misc-mod','pfdi_misc')]:
-        candidates = list((work/recipe).glob(f'*/image/usr/lib/modules/{kernel_version}/updates/{module}.ko'))
-        if len(candidates) != 1:
-            raise ValueError(f'Expected one installed Yocto module: {recipe}, got {candidates}')
-        external[module+'.ko'] = candidates[0]
-        inputs[module] = {'path':str(candidates[0].resolve()),'sha256':digest(candidates[0])}
     for name in ('scripts/autosd_demo/kernel_rpm_payload.py','scripts/autosd_demo/arm64_payload_build.sh',
                  'autosd/rpm/apollo.spec.in','autosd/customization/apps/workload.c','autosd/customization/apps/latency-probe.c'):
         inputs[name] = digest(root/name)
@@ -77,9 +69,6 @@ def main():
     for name in ('kernel-stage','rpmbuild','repo'):
         if (out/name).exists():
             shutil.rmtree(out/name)
-    (out/'external').mkdir(exist_ok=True)
-    for name,path in external.items():
-        shutil.copyfile(path,out/'external'/name)
 
 
 if __name__ == '__main__':
