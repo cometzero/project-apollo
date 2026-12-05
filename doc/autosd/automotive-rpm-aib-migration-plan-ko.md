@@ -6,7 +6,7 @@
 ## 현재 결정: 커널은 Yocto 바이너리 RPM 패키징
 
 2026-11-05 실제 qemu-user 커널 컴파일 시간이 길어 사용자 요청으로 방향을 변경했다.
-커널·in-tree/외부 모듈·DTB는 Yocto에서 준비하고 native RPM 도구로 패키징한다.
+커널·HIPC/PFDI를 포함한 모듈·DTB는 Yocto에서 준비하고 native RPM 도구로 패키징한다.
 `Image`의 release/IKCONFIG와 모듈 ABI·서명을 검증하며 서명된 모듈은 수정하지 않는다.
 작은 PFDI/workload/latency-probe의 ARM64 빌드와 Native AIB 이미지 조립은 유지한다.
 `build_autosd.sh` 기본 Automotive와 옵션 minimal QM, 빌드 시 UKI/ESP 생성,
@@ -15,7 +15,7 @@
 커널 입력 준비 명령:
 
 ```bash
-./yocto_build.sh virtual/kernel arm-si-rproc-mod rpmsg-net-mod pfdi-misc-mod
+./yocto_build.sh virtual/kernel
 ./build_autosd.sh --build-only
 ```
 
@@ -28,7 +28,7 @@ Yocto 커널 산출물에도 의존한다. `--deploy-dir`/`--kernel-artifacts`�
 독립성, source RPM 관련 목표는 위 결정으로 대체된다. 현재 실행 명령은
 [통합 Quick Guide](../autosd-minimal-qm-build-ko.md)를 따른다.
 
-구현 중 확정한 사항: 외부 모듈은 ABI가 같은 `kernel-apollo` RPM에 함께 넣는다.
+HIPC/PFDI 모듈은 Yocto 커널의 모듈 아카이브에서 가져와 `kernel-apollo` RPM에 함께 넣는다.
 아래 `kmod-apollo` 별도 패키지 제안은 적용하지 않는다. 개발용 모듈 서명은 기존
 공개 개발 키를 사용하며 제품용 키 관리 기능이나 제품 서명 검증은 포함하지 않는다.
 

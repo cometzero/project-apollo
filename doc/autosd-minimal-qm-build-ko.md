@@ -13,7 +13,7 @@ Yocto 커널 RPM 기반 Automotive/minimal QM 이미지 빌드와 QBox full 부�
 | 단계 | 실행 환경 | 결과 |
 |---|---|---|
 | 플랫폼 준비 | Yocto | RSE/SI/AP 펌웨어, QBox/provider, 플랫폼 manifest |
-| 커널·모듈 준비 | Yocto | matching Image, modules, 외부 모듈, DTB |
+| 커널·모듈 준비 | Yocto | 같은 빌드의 Image, 모듈 아카이브, DTB |
 | 커널 RPM 패키징 | 호스트 native Podman | Yocto 바이너리를 보존한 kernel-apollo RPM |
 | PFDI·workload·probe | AArch64 Podman + qemu-user | 작은 사용자 공간 바이너리·RPM |
 | 이미지 조립 | 호스트 native AIB/OSBuild | Automotive 또는 minimal QM 완성 디스크 |
@@ -54,10 +54,10 @@ CentOS CRB의 glibc-static을 사용해 scratch workload 컨테이너용 정적 
 
 ```bash
 ./yocto_build.sh --machine apollo-qvp --firmware-only
-./yocto_build.sh --machine apollo-qvp virtual/kernel arm-si-rproc-mod rpmsg-net-mod pfdi-misc-mod
+./yocto_build.sh --machine apollo-qvp virtual/kernel
 ```
 
-첫 명령은 펌웨어·플랫폼만 준비한다. 두 번째 명령은 커널·외부 모듈을 준비하며
+첫 명령은 펌웨어·플랫폼을 준비한다. 두 번째 명령은 커널과 HIPC·PFDI 모듈을 함께 빌드하며
 변경 없는 입력은 Yocto 캐시를 재사용한다. AutoSD rootfs는 AIB가 생성한다. 입력은
 `build/tmp_baremetal/deploy/images/apollo-qvp/`에 생성한다.
 `apollo-autosd-platform-apollo-qvp.qboxconf`와

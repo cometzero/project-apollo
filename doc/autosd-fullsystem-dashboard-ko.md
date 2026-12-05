@@ -165,8 +165,8 @@ private guest에 배포되는 ESP 권한/`ethsi1` 자동 DHCP 제외 정책은 �
 - AutoSD initrd/cmdline으로 Yocto BSP UKI를 구성해 private 디스크의 UKIBoot slot에 기록한다.
   GPT/rootfs/bootctl은 보존하며, slot 선택·부팅 결과 갱신은 실제 EFI loader/guest가 수행한다.
 - RSE flash는 실행별 상태를 사용한다. AP-only loader나 domain mock으로 대체하지 않는다.
-- `arm_si_rproc`와 `rpmsg_net`은 out-of-tree 모듈이다. 일반 kernel modules archive에는 없으므로
-  현재 Yocto recipe의 install 산출물을 별도로 사용한다.
+- Apollo 커널은 `arm_si_rproc`, `rpmsg_net`, `pfdi_misc`를 모듈로 빌드한다.
+  Yocto의 `modules-apollo-qvp.tgz`에는 세 모듈과 해당 커널의 의존성 정보가 함께 들어 있다.
 - 최초 AP 로그인 후 소유 guest의 loopback SSH로 module을 배포한다. SHA-256, AutoSD/root,
   실행 커널 release를 확인하고 `depmod`, `restorecon`, `modprobe`를 수행한다.
   `/etc/modules-load.d/apollo-fullsystem.conf`로 이후 부팅도 유지한다.
