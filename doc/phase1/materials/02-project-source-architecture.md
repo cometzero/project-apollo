@@ -30,7 +30,7 @@
 
 | 순서 | Subchapter | 중심 질문 | 끝나면 설명할 수 있는 것 |
 |---|---|---|---|
-| 1 | [Ownership과 domain dependency](02-source/01-ownership-and-dependencies.md) | 어느 CPU와 repository가 책임지는가? | Guest/host 구분, framework/product binding, 외부 kernel module |
+| 1 | [Ownership과 domain dependency](02-source/01-ownership-and-dependencies.md) | 어느 CPU와 repository가 책임지는가? | Guest/host 구분, framework/product binding, kernel module |
 | 2 | [Source·configuration·artifact contract](02-source/02-build-source-contracts.md) | 그 source가 어떤 조건으로 build에 들어가는가? | externalsrc, CL1 composition, task checksum, secure payload dependency |
 | 3 | [Change trace와 실패 진단](02-source/03-change-tracing-and-diagnosis.md) | 변경이 실제 consumer까지 전달됐는가? | HIPC attach/reattach, address view, source→artifact→traffic 추적 |
 
@@ -49,7 +49,7 @@
 
 ## 발표에 사용할 실제 질문
 
-- **“Linux driver인데 Linux repository에 없다면?”** HIPC의 `arm-si-rproc-mod`는 `sw-ref-stack` source를 외부 module recipe로 build한다.
+- **“HIPC 커널 모듈은 어디서 빌드하는가?”** Apollo Linux의 `drivers/remoteproc/arm_si_rproc.c`와 `CONFIG_ARM_SI_RPROC`에서 추적한다.
 - **“Defconfig를 수정했는데 왜 이전 설정인가?”** Source path와 함께 `do_kernel_configme`의 checksum 및 generated `.config`를 확인한다.
 - **“Lua를 수정했는데 왜 실행이 그대로인가?”** Yocto launcher가 provider에 설치된 Lua를 읽으므로 install/sysroot와 `.qboxconf`를 추적한다.
 - **“AP reset 후 HIPC만 실패한다면?”** CL1 retained state와 resource publication-before-ACK를 cold boot와 별도로 조사한다.

@@ -72,12 +72,12 @@ Runtime PASS, FVP parity 또는 hardware qualification을 새로 주장하지 �
 
 | 단계 | 실제 source·symbol | 수행하는 일 | 다음 단계가 요구하는 결과 |
 |---|---|---|---|
-| Module 공급 | [arm-si-rproc-mod.bb](../../../../sw-ref-stack/yocto/meta-arm-auto-solutions/recipes-kernel/hipc-mod/arm-si-rproc-mod.bb), `SRC_URI`, `inherit module` | `sw-ref-stack`의 외부 driver source를 kernel module로 build | 같은 kernel에 맞는 `.ko`와 package |
-| Device 발견 | [arm_si_rproc.c](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c), `arm_si_rproc_probe()` / `arm_si_rproc_init()` | DT의 available SI channel을 열거 | Channel별 remoteproc instance |
+| Module 공급 | [remoteproc/Makefile](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/Makefile), `CONFIG_ARM_SI_RPROC` | Apollo 커널의 remoteproc 드라이버 빌드 | 같은 kernel에 맞는 `.ko`와 package |
+| Device 발견 | [arm_si_rproc.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c), `arm_si_rproc_probe()` / `arm_si_rproc_init()` | DT의 available SI channel을 열거 | Channel별 remoteproc instance |
 | Attach handshake | 같은 파일, `arm_si_add_rproc_core()` | `RPROC_DETACHED` 설정, mailbox 확보, attach 송신, ACK 대기 | CL1이 resource를 준비했다는 ACK |
 | Resource 해석 | `arm_si_rproc_prepare()`, `arm_si_rproc_get_loaded_rsc_table()` | Reserved memory와 이미 적재된 resource table 사용 | Virtio/RPMsg가 사용할 memory·vring |
 | Data notification | `arm_si_rproc_kick()` | vqid에 대응하는 mailbox로 알림 | CL1 OpenAMP가 새 queue entry 처리 |
-| Network consumer | [rpmsg-net-mod.bb](../../../../sw-ref-stack/yocto/meta-arm-auto-solutions/recipes-kernel/hipc-mod/rpmsg-net-mod.bb) | RPMsg transport 위 network driver 공급 | Endpoint와 packet 왕복 |
+| Network consumer | [net/Makefile](../../../../hsoc-stack/components/primary_compute/linux/drivers/net/Makefile)의 `CONFIG_RPMSG_NET` | RPMsg transport 위 network driver 공급 | Endpoint와 packet 왕복 |
 
 `arm_si_rproc_attach()` 자체는 성공을 반환하는 작은 callback이다. 실제 attach message와 ACK 대기는 `arm_si_add_rproc_core()`에 있으므로 함수 이름만 보고 전체 handshake가 없다고 판단하면 안 된다. 이 driver의 `rproc_ops`에는 일반 firmware download/start 대신 `attach`, `get_loaded_rsc_table`이 연결된다.
 
@@ -127,7 +127,7 @@ MHU callback: event 기록, k_work_submit
 | 기록 항목 | HIPC 예시 |
 |---|---|
 | Trigger와 기대 동작 | AP reset 후 retained CL1에 다시 attach하고 packet 왕복 |
-| 입력 source | 외부 Linux module, HSOC patch, CL1 board, Lua map |
+| 입력 source | Apollo Linux module, HSOC patch, CL1 board, Lua map |
 | 변경 책임 | Lifecycle은 CL1 patch, mapping은 DTS/Lua, package는 metadata |
 | 재생성 대상 | CL1 generated module → ELF/bin → firmware/loader input; 필요 시 AP module/rootfs |
 | 실제 실행 identity | `.qboxconf`, installed provider, 선택 ELF/bin/WIC의 hash |

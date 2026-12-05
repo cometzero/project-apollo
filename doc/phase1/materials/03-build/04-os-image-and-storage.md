@@ -89,7 +89,7 @@ Arm reference의 [Boot process / UEFI Secure Boot](../../../../arm-zena-css/docu
 
 ### Kernel module도 OS image의 ABI 일부다
 
-BSP의 `PACKAGE_INSTALL`에는 `arm-si-rproc-mod`, `rpmsg-net-mod`, `kernel-module-virtio-rpmsg-bus`, PFDI 관련 module/application이 포함된다. Driver source가 compile됐다는 사실과 image에 package가 포함된 사실은 별도다. Kernel을 바꾸면 해당 kernel의 generated headers/config/symbols로 외부 module을 만들고 같은 rootfs/initramfs에 배포해야 한다.
+BSP의 `PACKAGE_INSTALL`에는 `kernel-module-arm-si-rproc`, `kernel-module-rpmsg-net`, `kernel-module-virtio-rpmsg-bus`, PFDI 관련 module/application이 포함된다. Driver source가 compile됐다는 사실과 image에 package가 포함된 사실은 별도다. 커널과 함께 빌드한 모듈을 같은 release의 rootfs/initramfs에 배포한다.
 
 `NO_RECOMMENDATIONS=1`인 BSP에서는 추천 package를 자동 포함한다고 가정할 수 없다. 실제 `PACKAGE_INSTALL`과 generated manifest를 확인해야 한다. Product의 package policy는 `ewaol-image`와 image feature/class 쪽도 함께 읽는다.
 

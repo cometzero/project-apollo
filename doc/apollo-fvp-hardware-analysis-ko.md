@@ -25,7 +25,7 @@
 | Safety Island CL0/SCP | `hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-fvp/si0_ramfw/` |
 | Safety Island CL1/Zephyr | `hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_fvp_safety_island_c1/`, `hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/overlays/`, `arm-zena-css/components/safety_island/zephyr/src/` |
 | Primary Compute DT | `hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dts`, `hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi`, `hsoc-stack/components/primary_compute/trusted-firmware-a/fdts/apollo_fvp.dtsi`, `hsoc-stack/components/primary_compute/trusted-firmware-a/fdts/apollo_fvp-defs.dtsi` |
-| Linux 드라이버 | `sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c`, `sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c`, `sw-ref-stack/components/primary_compute/linux_drivers/pfdi_misc_mod/src/pfdi_misc.c`, `hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c` |
+| Linux 드라이버 | `hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c`, `hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c`, `hsoc-stack/components/primary_compute/linux/drivers/misc/pfdi_misc.c`, `hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c` |
 
 ## 전체 하드웨어 구성
 

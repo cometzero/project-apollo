@@ -18,12 +18,13 @@ requires it.
 
 | Area | Review target |
 | --- | --- |
-| `sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src` | Safety Island remoteproc module. |
-| `sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src` | RPMsg network module. |
-| `sw-ref-stack/components/primary_compute/linux_drivers/pfdi_misc_mod/src` | PFDI misc driver and ioctl/SMC ABI. |
+| `hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c` | Safety Island remoteproc module. |
+| `hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c` | RPMsg network module. |
+| `hsoc-stack/components/primary_compute/linux/drivers/misc/pfdi_misc.c` | PFDI misc driver and ioctl/SMC ABI. |
+| `hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_ffa/arm-ffa-user.c` | FF-A userspace access module. |
+| `hsoc-stack/components/primary_compute/linux/drivers/irqchip/gic720ae_test.c` | Optional GIC-720AE interrupt selftest. |
 | `sw-ref-stack/yocto/meta-arm-auto-solutions/recipes-kernel/linux` | Linux patches, kernel features, cfg/scc fragments. |
-| `sw-ref-stack/yocto/meta-arm-auto-solutions/recipes-kernel/hipc-mod` | HIPC kernel module recipes. |
-| `sw-ref-stack/yocto/meta-arm-auto-solutions/recipes-kernel/pfdi-misc-mod` | PFDI kernel module recipe. |
+| `hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux` | Apollo kernel provider, module packages and machine configuration. |
 | `arm-zena-css/yocto/meta-zena-css-bsp/recipes-kernel/linux` | RD-Aspen kernel recipes and BSP kernel metadata. |
 
 ## Static Review
@@ -82,8 +83,7 @@ Use the active kas environment:
 ```bash
 kas shell .config.yaml -c 'bitbake virtual/kernel -c kernel_configcheck'
 kas shell .config.yaml -c 'bitbake virtual/kernel -c compile'
-kas shell .config.yaml -c 'bitbake <module-recipe> -c compile'
-kas shell .config.yaml -c 'bitbake <module-recipe> -c package_qa'
+kas shell .config.yaml -c 'bitbake virtual/kernel -c package_qa'
 ```
 
 Use kernel source tooling when a prepared kernel tree is available:

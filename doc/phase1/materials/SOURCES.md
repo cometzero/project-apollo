@@ -54,7 +54,7 @@ Root `HEAD`: `c3f91677a416b2c52bb41cffcc7623fcb4435e44`, branch `feature/qbox-re
 | Zephyr board contract | [CL1 DTS](../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/apollo_qvp_safety_island_c1.dts), board defconfig | [06](06-component-software-architecture.md) |
 | Interrupt / Timer / WDT binding | [soc/hw-block/](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/)의 domain별 `system.lua`, `cpu.lua`, mailbox와 reset modules | [07](07-system-software-core.md) |
 | SCMI response condition | [SCP transport](../../../hsoc-stack/components/system_mgmt/scp-firmware/module/transport/src/mod_transport.c), `IENABLED` | [07](07-system-software-core.md) |
-| HIPC ownership | [arm_si_rproc](../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c), `RPROC_DETACHED`, attach/kick | [06](06-component-software-architecture.md), [07](07-system-software-core.md) |
+| HIPC ownership | [arm_si_rproc](../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c), `RPROC_DETACHED`, attach/kick | [06](06-component-software-architecture.md), [07](07-system-software-core.md) |
 | Firmware signing / flash assembly | [firmware-apollo-common.inc](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/images/firmware-apollo-common.inc), [QVP firmware recipe](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/images/firmware-apollo-qvp.bb), `do_sign_images`, `do_generate_rse_otp_image` | [03](03-project-build-architecture.md) |
 | UKI / WIC / rootfs | [UKI class](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/classes/auto-ad-nexios-uki-ab.bbclass), kernel·initramfs·cmdline·OS DTB 조립과 Secure Boot 선택 | [03](03-project-build-architecture.md) |
 | RSE FWU / encryption | [Apollo TF-M configuration](../../../hsoc-stack/components/system_mgmt/trusted-firmware-m/platform/ext/target/arm/rse/automotive_rd/apollo-qvp/config.cmake), [image key handle](../../../hsoc-stack/components/system_mgmt/trusted-firmware-m/platform/ext/target/arm/rse/automotive_rd/apollo-qvp/bl2/rse_bl2_rotkw.c), `NR_OF_FW_BANKS`, `MCUBOOT_ENC_IMAGES`, `get_enc_key_id_for_image()` | [06](06-component-software-architecture.md) |
@@ -215,7 +215,7 @@ Mailbox sequence는 lifeline의 native invisible port에 message를 연결하여
 
 ### Source 설명의 정확도를 보완한 사례
 
-- **HIPC source owner:** AP `arm_si_rproc`은 `sw-ref-stack`의 외부 kernel module이며 CL1 reattach는 Yocto integration patch까지 따라간다. [Source tracing](02-source/03-change-tracing-and-diagnosis.md)과 [Zephyr HIPC](06-software/06-zephyr-and-hipc.md)에 양쪽 publication·attach 경계를 연결했다.
+- **HIPC source owner:** AP `arm_si_rproc`은 Apollo Linux의 remoteproc 드라이버이며 CL1 reattach는 Yocto integration patch까지 따라간다. [Source tracing](02-source/03-change-tracing-and-diagnosis.md)과 [Zephyr HIPC](06-software/06-zephyr-and-hipc.md)에 양쪽 publication·attach 경계를 연결했다.
 - **Validation policy:** 현재 allowlist의 11개 named QBox profile은 standalone 실행을 허용한다. Reference를 제공하면 별도 strict gate를 적용한다. [비교 evidence](05-comparison/03-evidence-and-diagnosis.md)는 실행 policy와 runtime PASS, FVP/QVP WIC 동일성 여부를 구분한다.
 - **TF-M partition:** Global IPC SPM 선택과 개별 service manifest의 SFN/IPC model은 다른 설정이다. [RSE runtime](06-software/03-rse-and-psa-runtime.md)과 [FWU](06-software/04-secure-firmware-update.md)에서 실제 manifest와 state machine을 따라간다.
 - **PFDI restart:** generation 전환은 모든 power notification의 자동 효과가 아니다. 현재 AP watchdog recovery의 명시적 `prepare_restart()`와 일반 OFF/ON 처리를 [PFDI monitor](07-system/06-pfdi-and-monitoring.md)에 나누어 적었다.

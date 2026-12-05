@@ -87,7 +87,7 @@
 | 관찰한 현상 | 먼저 볼 계약 | 다음 자료 |
 |---|---|---|
 | RSE가 SCP readiness에서 중단 | RSE SCMI, CL0 boot/IRQ, shared SRAM | [System SW Core](07-system-software-core.md) |
-| Linux boot 후 `ethsi1`이 없음 | 외부 module 설치·remoteproc attach·RPMsg ready | [Mailbox 상세](../mailbox/README.md) |
+| Linux boot 후 `ethsi1`이 없음 | 커널 모듈 설치·remoteproc attach·RPMsg ready | [Mailbox 상세](../mailbox/README.md) |
 | CL1 timeout/uptime 이상 | selected image, timer frequency, virtual PPI | [Timer 상세](../timer/README.md) |
 | AP watchdog IRQ 후 OS 미복귀 | SCP recovery, RSE reload ACK, AP boot | [Watchdog 상세](../watchdog/README.md) |
 | secure service 실패 | FF-A dispatch, OP-TEE/SP 구성, RSE endpoint | [TF-M 상세](../tfm/README.md) |

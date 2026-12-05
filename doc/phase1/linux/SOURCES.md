@@ -39,8 +39,8 @@
 | SBSA watchdog driver | [hsoc-stack/components/primary_compute/linux/drivers/watchdog/sbsa_gwdt.c](../../../hsoc-stack/components/primary_compute/linux/drivers/watchdog/sbsa_gwdt.c) |
 | MHUv3 mailbox driver | [hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c](../../../hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c) |
 | SCMI stack | [hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi](../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi) |
-| HIPC remoteproc attach | [sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c](../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c) |
-| RPMsg netdev | [sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c](../../../sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c) |
+| HIPC remoteproc attach | [hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c](../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c) |
+| RPMsg netdev | [hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c](../../../hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c) |
 
 ## Yocto build / boot integration
 
@@ -49,7 +49,7 @@
 | Kernel provider / rootfs policy | [hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro/auto-ad-nexios.conf](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro/auto-ad-nexios.conf) |
 | Kernel externalsrc / config | [hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc) |
 | Kernel machine integration | [hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-qvp.inc](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-qvp.inc) |
-| External module signing | [hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/module-signing/apollo-external-module-signing.inc](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/module-signing/apollo-external-module-signing.inc) |
+| Kernel module signing | [scripts/Makefile.modinst](../../../hsoc-stack/components/primary_compute/linux/scripts/Makefile.modinst) |
 | U-Boot boot command | [hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/u-boot/files/apollo-qvp-auto-ad-nexios.cfg](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/u-boot/files/apollo-qvp-auto-ad-nexios.cfg) |
 | U-Boot systemd-boot script | [hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/u-boot/files/auto-ad-nexios-systemd-boot.cmd](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/u-boot/files/auto-ad-nexios-systemd-boot.cmd) |
 | UKI A/B composition | [hsoc-stack/yocto/meta-hsoc-auto-solutions/classes/auto-ad-nexios-uki-ab.bbclass](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/classes/auto-ad-nexios-uki-ab.bbclass) |

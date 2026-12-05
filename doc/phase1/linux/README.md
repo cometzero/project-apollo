@@ -150,7 +150,7 @@ DT include 구조는 `apollo-qvp-saturn-v.dts → apollo-qvp.dtsi → apollo.dts
 - **공통 SoC:** CPU topology·GIC·Timer·MHU·peripheral 주소와 interrupt.
 - **Machine 설정:** Memory·reserved-memory·device status·idle policy.
 - **Board 설정:** Saturn-V의 활성 device, chosen·console·boot 기본값.
-- **외부 모듈:** HIPC·PFDI의 일부 Linux consumer는 `sw-ref-stack` source와 별도 module recipe를 사용한다.
+- HIPC·PFDI 드라이버는 Apollo 커널의 `drivers/remoteproc`, `drivers/net`, `drivers/misc`에서 모듈로 빌드된다.
 
 `CONFIG_NR_CPUS=512`는 compile-time 최대값이다. DT의 16 CPU node, command line의 `nr_cpus`, firmware가 기동한 CPU와 실제 online CPU 수는 각각 구분한다.
 
@@ -168,7 +168,7 @@ DT include 구조는 `apollo-qvp-saturn-v.dts → apollo-qvp.dtsi → apollo.dts
 
 Defconfig는 입력이다. Kconfig 의존성·선택 fragment가 반영된 `${B}/.config`가 compile 설정이며, 실행 중 Kernel과는 image revision을 맞춰 확인한다.
 
-### 3.6 Yocto Recipe·Patch·External Module 통합
+### 3.6 Yocto Recipe·Patch·Kernel Module 통합
 
 ![Kernel source config build module packaging](diagrams/04-build.drawio.svg)
 
@@ -493,7 +493,7 @@ VirtIO device는 Linux에서 표준 device driver로 다룬다. QVP host model �
 | `BLK_DEV_NVME`, `SATA_AHCI`, `SND_DESIGNWARE_I2S` | `y` | Storage·audio |
 | `RTC_DRV_PL031`, `OPTEE`, `ARM_TSTEE`, `ARM_FFA_TRANSPORT` | `y` | RTC·secure service |
 | `RPMSG_VIRTIO`, `DMATEST` | `m` | RPMsg transport·DMA test module |
-| `arm_si_rproc`, `rpmsg_net` | External `.ko` | `sw-ref-stack` source·별도 recipe |
+| `arm_si_rproc`, `rpmsg_net` | In-tree `.ko` | Apollo Linux source·kernel recipe |
 
 선택값은 native defconfig와 기존 build config 기준이다. AP의 활성 watchdog node는 SBSA GWDT다. SP805·TPS6594 driver의 build 설정만으로 AP에 해당 장치가 연결됐다고 판단하지 않는다.
 

@@ -65,7 +65,7 @@ QVP의 ATU/`addrtr`가 여러 view를 같은 backing으로 연결한다. 이 연
 | VirtIO/RPMsg 준비 | vring/endpoint negotiation | RPMsg endpoint/netdev 준비 |
 | `ethsi1` 통신 | packet TX/RX와 peer response | workload별 throughput·오류 확인 |
 
-Attach ACK만 확인한 결과를 network PASS로 부르지 않는다. [arm_si_rproc](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c)의 `arm_si_add_rproc_core()`·`arm_si_rproc_prepare()`·`arm_si_rproc_kick()`을 따른다. `.attach` callback 자체는 성공을 반환하는 작은 hook이며 최초 firmware loader가 아니다.
+Attach ACK만 확인한 결과를 network PASS로 부르지 않는다. [arm_si_rproc](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c)의 `arm_si_add_rproc_core()`·`arm_si_rproc_prepare()`·`arm_si_rproc_kick()`을 따른다. `.attach` callback 자체는 성공을 반환하는 작은 hook이며 최초 firmware loader가 아니다.
 
 ### 1.5 현재 MHU FCE / AE 지원 범위
 
@@ -124,7 +124,7 @@ RPMsg sender는 빈 buffer를 얻어 header/payload를 채우고 descriptor를 p
 
 두 vring의 진행 방향은 CL1→AP와 AP→CL1이며 MHU flag0/1이 각각 queue kick을 구분한다. **512 KiB backing**은 무제한 queue가 아니다. Buffer pool이 소진되면 send 실패/대기/drop이 생길 수 있고 Linux network stack으로 옮기는 `skb` copy 이후에도 별도 congestion/drop이 가능하다.
 
-**Apollo 연결:** [arm_si_rproc](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c)의 `.prepare`/`.kick`, [Linux rpmsg_net](../../../../sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c), [Zephyr veth_rpmsg](../../../../arm-zena-css/components/safety_island/zephyr/src/drivers/ethernet/veth_rpmsg.c). AP reset 후에는 shared backing 보존 여부와 ring/endpoint 재협상을 함께 보아야 한다.
+**Apollo 연결:** [arm_si_rproc](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c)의 `.prepare`/`.kick`, [Linux rpmsg_net](../../../../hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c), [Zephyr veth_rpmsg](../../../../arm-zena-css/components/safety_island/zephyr/src/drivers/ethernet/veth_rpmsg.c). AP reset 후에는 shared backing 보존 여부와 ring/endpoint 재협상을 함께 보아야 한다.
 
 ### 1.8 PSA proxy, SCMI, RPMsg가 공유하지 않는 것
 

@@ -15,7 +15,7 @@
 
 | draw.io 페이지 | 컴포넌트 | SW Architecture의 초점 | Source Architecture의 초점 |
 |---|---|---|---|
-| C01 | [Linux](primary-compute.md#1-linux--ap-실행-환경과-도메인-간-드라이버) | RT kernel, PSCI/SCMI/FF-A, HIPC | DT/defconfig, firmware transport, 외부 HIPC/PFDI modules |
+| C01 | [Linux](primary-compute.md#1-linux--ap-실행-환경과-도메인-간-드라이버) | RT kernel, PSCI/SCMI/FF-A, HIPC | DT/defconfig, firmware transport, HIPC/PFDI modules |
 | C02 | [U-Boot](primary-compute.md#2-u-boot--슬롯-선택과-uefi-실행서비스) | slot 선택, UEFI, 보안 변수, FWU client | board, cmd, EFI/FWU library, 제품 fragment |
 | C03 | [TF-A](primary-compute.md#3-tf-a--ap-인증-부트와-el3-runtime) | BL2, BL31, PSCI/SPMD, PFDI/RAS | Apollo platform, image descriptor, EL3 service |
 | C04 | [OP-TEE](primary-compute.md#4-op-tee--s-el1-spmc와-secure-partition-실행) | SPMC, SP lifecycle, memory sharing | 재사용 platform, SP 생성기, FF-A dispatcher |

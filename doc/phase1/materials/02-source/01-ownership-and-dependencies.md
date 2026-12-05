@@ -160,11 +160,11 @@ SCMI service / agent
 |---|---|---|
 | `hsoc-stack/`에서 수정했는데 root diff가 gitlink만 보임 | Nested repository source와 root pin | `git -C <component> rev-parse --show-toplevel`, 해당 repo diff |
 | Generic module은 있는데 기능이 동작하지 않음 | Module 존재와 product 포함·binding | `Firmware.cmake`, `config_*.c`, generated module list |
-| Linux tree에서 `arm,si-rproc` driver를 찾지 못함 | In-tree driver와 외부 kernel module | [arm-si-rproc-mod.bb](../../../../sw-ref-stack/yocto/meta-arm-auto-solutions/recipes-kernel/hipc-mod/arm-si-rproc-mod.bb)의 `file://src` |
+| DT에서 `arm,si-rproc` 노드가 보이지만 장치가 없음 | 커널 설정과 드라이버 바인딩 | [arm_si_rproc.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c)의 OF match와 `CONFIG_ARM_SI_RPROC` |
 | QBox model 수정 후 실행이 그대로임 | Checkout과 native provider install | Provider `.env`, installed module/Lua 경로 |
 | Reference 그림에 있는 IP의 source가 없음 | Reference hardware와 QVP 구현 범위 | Apollo Lua instance와 model registration |
 
-`sw-ref-stack/components/primary_compute/linux_drivers/`는 마지막 사례와 함께 기억할 예외다. `arm_si_rproc_mod`와 `rpmsg_net_mod`는 AP Linux에서 실행되지만 local Linux repository 밖의 source를 `inherit module` recipe로 build한다. Guest domain만 보고 Git owner를 결정할 수 없다는 실제 예다.
+`arm_si_rproc`와 `rpmsg_net` 소스는 Apollo Linux가 소유한다. 이미지에서 설치되는 패키지는 Yocto 커널 레시피가 생성한다.
 
 ## 7. Source 읽기 순서
 

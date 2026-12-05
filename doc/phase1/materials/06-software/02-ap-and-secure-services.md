@@ -48,6 +48,8 @@ OP-TEE의 source상 지원 CPU 수 16은 현재 QVP AP4 실행 구성과 다르�
 
 ![Linux driver와 domain 통신 구조](../diagrams/phase1/build-component-linux.drawio.svg)
 
+그림의 외부 HIPC/PFDI 블록은 통합 전 구조를 나타낸다. 현재 Apollo 커널이 세 드라이버를 함께 빌드한다.
+
 [draw.io 편집 원본](../diagrams/phase1/build-component-linux.drawio)
 
 | 요청 | Linux 측 경로 | 실제 처리 주체 | 세미나에서 강조할 구분 |
@@ -59,7 +61,7 @@ OP-TEE의 source상 지원 CPU 수 16은 현재 QVP AP4 실행 구성과 다르�
 
 `arm_si_rproc`는 `RPROC_DETACHED`로 시작하고 `.attach`를 제공한다. `kick()`은 MHU doorbell을 울리며 packet payload는 shared-memory vring/buffer에 있다.
 
-근거: [Linux SCMI transport](../../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/transports/mailbox.c), [CPUFreq](../../../../hsoc-stack/components/primary_compute/linux/drivers/cpufreq/scmi-cpufreq.c), [외부 arm_si_rproc module](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c), [rpmsg_net module](../../../../sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c).
+근거: [Linux SCMI transport](../../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/transports/mailbox.c), [CPUFreq](../../../../hsoc-stack/components/primary_compute/linux/drivers/cpufreq/scmi-cpufreq.c), [arm_si_rproc module](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c), [rpmsg_net module](../../../../hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c).
 
 <a id="ap-secure-service"></a>
 
@@ -94,7 +96,7 @@ OP-TEE의 source상 지원 CPU 수 16은 현재 QVP AP4 실행 구성과 다르�
 | OS DT | AP4: `apollo-qvp-saturn-v-4cpus.dts`; AP16: `apollo-qvp-saturn-v.dts` | machine의 `APOLLO_QVP_DTB` 선택, DTS include, matching Lua |
 | U-Boot boot | `virtio scan` → `aanxbootselect` → UKI load → `bootefi` → fallback | image의 partition/UKI layout와 U-Boot 환경 |
 | TPS6594/PMIC | SI CL0 firmware ownership | SCP PMIC module 및 QVP board peripheral 구성 |
-| HIPC/PFDI 외부 module | `sw-ref-stack` source + Yocto module recipe | kernel ABI, Module.symvers, package 포함 여부 |
+| HIPC/PFDI module | Apollo Linux Kconfig·Kbuild | kernel ABI, Module.symvers, package 포함 여부 |
 
 근거: [AP4 board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v-4cpus.dts), [AP16 board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts), [machine DTB 선택](../../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf), [U-Boot boot command](../../../../hsoc-stack/components/primary_compute/u-boot/configs/apollo_qvp_defconfig). Board 파일명 자체는 Saturn-V schematic parity의 증거가 아니다.
 

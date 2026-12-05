@@ -18,7 +18,7 @@
 
 OoR(Out-of-Reset) test와 Online test는 시점과 실패 처리 목적이 다르다. Reference AP primary OoR failure는 boot를 중단하고, secondary OoR failure는 이후 CPU_ON 허용 여부에 영향을 준다. Online test는 이미 실행 중인 core를 대상으로 주기적인 검사를 수행한다. Firmware library version, test count, 실행 result를 구분해야 “interface 호출 성공”과 “test 통과”를 혼동하지 않는다.
 
-현재 통합의 kernel entry는 외부 module인 [pfdi_misc.c](../../../../sw-ref-stack/components/primary_compute/linux_drivers/pfdi_misc_mod/src/pfdi_misc.c)다. Reference 문서는 기본 backend가 실제 fault detection을 수행하지 않는 example implementation임을 명시한다. 따라서 PFDI API·agent 통신 검증을 licensed Arm STL의 test coverage나 hardware diagnostic coverage로 확대해서 설명하지 않는다.
+현재 통합의 커널 진입점은 [pfdi_misc.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/misc/pfdi_misc.c)다. Reference 문서는 기본 backend가 실제 fault detection을 수행하지 않는 example implementation임을 명시한다. 따라서 PFDI API·agent 통신 검증을 licensed Arm STL의 test coverage나 hardware diagnostic coverage로 확대해서 설명하지 않는다.
 
 ## 2. CL1 PFDI: Secure Monitor 없이 Zephyr 안에서 실행
 

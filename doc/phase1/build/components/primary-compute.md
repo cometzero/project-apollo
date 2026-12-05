@@ -2,7 +2,7 @@
 
 [Build Architecture](../README.md) · [컴포넌트 색인·경로 표기](README.md) · [구현 연결표](../ENGINEERING-MAP.md)
 
-AP의 Linux·U-Boot·TF-A·OP-TEE를 실제 함수와 소스 경계로 연결한다. 아래 경로 표는 각 컴포넌트 소스 루트를 기준으로 하며, 외부 모듈·Yocto 설정은 별도 표시한다. 구조와 설정의 정적 분석이며 실행 검증 결과를 뜻하지 않는다.
+AP의 Linux·U-Boot·TF-A·OP-TEE를 실제 함수와 소스 경계로 연결한다. 아래 경로 표는 각 컴포넌트 소스 루트를 기준으로 하며, Yocto 설정은 별도 표시한다. 구조와 설정의 정적 분석이며 실행 검증 결과를 뜻하지 않는다.
 
 ## 1. Linux — AP 실행 환경과 도메인 간 드라이버
 
@@ -12,6 +12,8 @@ Linux는 PREEMPT_RT 커널에서 제품 사용자 공간을 실행하고, PSCI·
 
 ![Linux SW 및 Source Architecture](../diagrams/components/linux.drawio.svg)
 
+그림의 외부 HIPC/PFDI 블록은 통합 전 구조를 나타낸다. 현재 세 드라이버의 소스는 아래 표의 Apollo Linux 경로에 있다.
+
 | SW subsystem | 책임 | 실제 연결 |
 |---|---|---|
 | arm64 / PREEMPT_RT | AP CPU 기동·스케줄링·메모리 관리 | `cpu_psci_cpu_boot()` → `psci_ops.cpu_on()` → TF-A |
@@ -19,7 +21,7 @@ Linux는 PREEMPT_RT 커널에서 제품 사용자 공간을 실행하고, PSCI·
 | FF-A transport | 보안 endpoint 검색·직접 메시지·공유 메모리 | `ffa_sync_send_receive()` → `ffa_msg_send_direct_req()` → SMCCC |
 | HIPC | 실행 중인 CL1에 attach하고 RPMsg 네트워크 제공 | `arm_si_rproc_attach()`; `arm_si_rproc_kick()` → MHUv3; payload는 vring |
 | DMA / I/O | DMA-350, PCI endpoint, DW I2S 등 장치 노출 | DMAengine·PCI EPC·ASoC 공통 API → QVP 장치 모델 |
-| PFDI client | CPU별 시험 요청을 EL3 서비스에 전달 | 외부 `pfdi_misc`의 `arm_pfdi_ioctl()` → CPU worker → SMC |
+| PFDI client | CPU별 시험 요청을 EL3 서비스에 전달 | `pfdi_misc`의 `arm_pfdi_ioctl()` → CPU worker → SMC |
 
 **도메인 연결:** CPUFreq는 SCMI mailbox로 CL0에 요청하고, CPU on/off는 PSCI를 통해 TF-A에 요청한다. 두 경로를 하나의 전원 드라이버로 합치지 않는다.
 HIPC에서는 `RPROC_DETACHED` 상태의 CL1에 연결한다. Linux가 CL1 부트 이미지를 처음 적재하는 구조가 아니다.
@@ -32,7 +34,7 @@ HIPC에서는 `RPROC_DETACHED` 상태의 CL1에 연결한다. Linux가 CL1 부�
 | CPU / 성능 | [arch/arm64/kernel/psci.c](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/kernel/psci.c), [drivers/cpufreq/scmi-cpufreq.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/cpufreq/scmi-cpufreq.c) | 표준 PSCI/SCMI core에 플랫폼 DT를 결합 |
 | 펌웨어 transport | [arm_ffa/driver.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_ffa/driver.c), [arm_scmi/transports/mailbox.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/transports/mailbox.c), [arm_mhuv3.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c) | FF-A ABI와 SCMI mailbox/doorbell 구현 |
 | QVP 장치 접점 | [arm-dma350.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/dma/arm-dma350.c), [pcie-qbox-ep.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/pci/controller/pcie-qbox-ep.c) | DMAengine 및 QBox EPC의 MMIO·IRQ 경계 |
-| 외부 Linux modules | [arm_si_rproc.c](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c), [rpmsg_net.c](../../../../sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c), [pfdi_misc.c](../../../../sw-ref-stack/components/primary_compute/linux_drivers/pfdi_misc_mod/src/pfdi_misc.c) | **`sw-ref-stack` 소유**; HSOC kernel 내부 소스가 아니며 별도 module recipe가 빌드 |
+| HIPC/PFDI Linux modules | [arm_si_rproc.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c), [rpmsg_net.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c), [pfdi_misc.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/misc/pfdi_misc.c) | Apollo Linux의 Kconfig·Kbuild로 빌드 |
 
 ### Build Architecture
 
@@ -42,7 +44,7 @@ HIPC에서는 `RPROC_DETACHED` 상태의 CL1에 연결한다. Linux가 CL1 부�
 | Source / build | [common include](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc)의 `externalsrc`: `${S}=hsoc-stack/components/primary_compute/linux`, `${B}=${WORKDIR}/build` |
 | 구성 task | `do_kernel_configme()`가 `apollo_qvp_defconfig` 및 선택 fragment를 적용; `KCONFIG_MODE=alldefconfig`. OS DTB는 `hsoc/apollo-qvp-saturn-v.dtb` |
 | Toolchain / 선행 입력 | AArch64 kernel ABI; [kernel-arch](../../../../layers/poky/meta/classes-recipe/kernel-arch.bbclass)의 `KERNEL_CC/KERNEL_LD`, `CROSS_COMPILE=${TARGET_PREFIX}`. cross compiler/binutils·`bc/bison-native`; BTF 구성 전 `pahole-native:do_populate_sysroot` |
-| Task / 후속 빌드 | [kernel class](../../../../layers/poky/meta/classes-recipe/kernel.bbclass): `do_compile → do_shared_workdir → do_compile_kernelmodules`; `do_install` 뒤 package/sysroot를 만들고 `do_deploy`. 외부 HIPC/PFDI 모듈은 이 kernel staging을 쓰는 별도 recipe |
+| Task / 후속 빌드 | [kernel class](../../../../layers/poky/meta/classes-recipe/kernel.bbclass): `do_compile → do_shared_workdir → do_compile_kernelmodules`; `do_install` 뒤 package/sysroot를 만들고 `do_deploy`. HIPC/PFDI 모듈도 `do_compile_kernelmodules`에서 빌드 |
 
 ### Deploy artifacts
 

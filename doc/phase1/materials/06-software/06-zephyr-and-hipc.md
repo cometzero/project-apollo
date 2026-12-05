@@ -88,7 +88,7 @@ Shell thread는 사용자 명령을, network worker는 packet 처리를, PFDI CP
 
 ### 3.1 Attach와 packet event를 분리하기
 
-[Linux arm_si_rproc](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c)는 `RPROC_DETACHED` 상태에서 attach mailbox를 보내 ACK를 기다린다. Resource table과 reserved-memory를 준비한 뒤 VirtIO/RPMsg가 endpoint를 구성한다. `arm_si_rproc_kick()`은 vqid에 맞는 mailbox를 선택하며 packet bytes를 MHU에 복사하지 않는다.
+[Linux arm_si_rproc](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c)는 `RPROC_DETACHED` 상태에서 attach mailbox를 보내 ACK를 기다린다. Resource table과 reserved-memory를 준비한 뒤 VirtIO/RPMsg가 endpoint를 구성한다. `arm_si_rproc_kick()`은 vqid에 맞는 mailbox를 선택하며 packet bytes를 MHU에 복사하지 않는다.
 
 실제 handshake는 `arm_si_add_rproc_core()`에서 `devm_rproc_add()` 전에 수행한다. `rproc_ops.attach`의 `arm_si_rproc_attach()` 자체는 0을 반환하며, memory-region 준비는 `.prepare`, 게시된 table 획득은 `.get_loaded_rsc_table`의 책임이다. Callback 이름만 보고 attach ACK가 `.attach` 안에서 송신된다고 해석하지 않는다.
 
@@ -136,7 +136,7 @@ Source 진단에서는 `ZEPHYR_SRC_DIR`와 `ZEPHYR_MODULES`의 선택을 먼저 
 2. [board DTS](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/apollo_qvp_safety_island_c1.dts)와 [defconfig](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/apollo_qvp_safety_island_c1_defconfig): address·IRQ·SMP·timer·shell.
 3. [si_net_init.c](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/si_net_init.c): application init의 interface/VLAN/IP 선택.
 4. [reference veth_rpmsg](../../../../arm-zena-css/components/safety_island/zephyr/src/drivers/ethernet/veth_rpmsg.c)와 [active recipe patch](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/zephyr-kernel/files/0001-veth-restore-resource-table-on-reattach.patch): init·callback·worker·reattach 수명.
-5. [AP remoteproc](../../../../sw-ref-stack/components/primary_compute/linux_drivers/arm_si_rproc_mod/src/arm_si_rproc.c) → [RPMsg netdev](../../../../sw-ref-stack/components/primary_compute/linux_drivers/rpmsg_net_mod/src/rpmsg_net.c): 반대 peer의 handshake/packet 경로.
+5. [AP remoteproc](../../../../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c) → [RPMsg netdev](../../../../hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c): 반대 peer의 handshake/packet 경로.
 6. [Mailbox와 IPC의 buffer ownership](../07-system/02-mailbox-and-ipc.md#mailbox-worked-example)으로 address alias와 ordering을 연결한다.
 
 ---
