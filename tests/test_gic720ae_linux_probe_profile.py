@@ -23,16 +23,17 @@ def load_helper():
     return module
 
 
-def test_operation_manifest_serializes_only_literal_guest_commands() -> None:
+@pytest.mark.parametrize("module_dir", ["kernel/drivers/irqchip", "extra"])
+def test_operation_manifest_serializes_only_literal_guest_commands(module_dir: str) -> None:
     helper = load_helper()
     operations = helper.load_operations(MANIFEST, SCHEMA)
-    module = Path("/lib/modules/6.12.0/extra/gic720ae_test.ko")
+    module = Path("/lib/modules/6.12.0") / module_dir / "gic720ae_test.ko"
     serialized = [
         helper.serialize_operation(operation, module_path=module)
         for operation in operations
     ]
     assert serialized[0] == [
-        b"insmod /lib/modules/6.12.0/extra/gic720ae_test.ko target_cpu=1\n"
+        f"insmod {module} target_cpu=1\n".encode()
     ]
     assert serialized[1] == [
         b"tee /sys/kernel/debug/gic720ae_test/control\n", b"ipi 1\n", b"\x04"

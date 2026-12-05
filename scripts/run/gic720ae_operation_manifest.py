@@ -16,7 +16,7 @@ class ManifestError(ValueError):
 
 
 GUEST_MODULE_PATH = re.compile(
-    r"^/lib/modules/[^/]+/extra/gic720ae_test\.ko$"
+    r"^/lib/modules/[A-Za-z0-9][A-Za-z0-9._+~-]*/(?:kernel/drivers/irqchip|extra)/gic720ae_test\.ko$"
 )
 
 

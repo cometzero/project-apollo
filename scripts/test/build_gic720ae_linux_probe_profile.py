@@ -185,7 +185,8 @@ def write_override(
         + '"'
     )
     lines.append('INSANE_SKIP:openvswitch-src += "buildpaths"')
-    lines.append(f'IMAGE_INSTALL:append = " {args.package}"')
+    lines.append('APOLLO_KERNEL_CONFIG_FRAGMENT = "gic720ae-linux-probe.cfg"')
+    lines.append(f'PACKAGE_INSTALL:append:pn-{args.image} = " {args.package}"')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -457,17 +458,14 @@ def main() -> int:
             args.deploy_dir_image / "nexios-bsp-initramfs-apollo-qvp.manifest",
             output_packages,
         )
+        rootfs = Path(bitbake_value(
+            args.image, "IMAGE_ROOTFS", include, workspace, environment, logs,
+        ))
+        module_dir = rootfs / "lib/modules"
         module_source = one(
-            list(args.tmpdir.glob(
-                "work/*/nexios-bsp-initramfs/*/rootfs/lib/modules/"
-                "*/extra/gic720ae_test.ko"
-            )),
-            "module",
+            list(module_dir.glob("*/kernel/drivers/irqchip/gic720ae_test.ko")), "module",
         )
-        kernel_release = module_source.parents[2].name
-        output_module = (
-            deploy / "lib/modules" / kernel_release / "extra/gic720ae_test.ko"
-        )
+        output_module = deploy / "lib/modules" / module_source.relative_to(module_dir)
         copy_artifact(module_source, output_module)
 
         source_qboxconf = args.deploy_dir_image / (
@@ -496,8 +494,8 @@ def main() -> int:
             args.output_root / "default-deploy-after.json",
         )
         source_paths = [
-            workspace / "hsoc-stack/components/primary_compute/linux/tools/"
-            "testing/selftests/irq/gic720ae/gic720ae_test.c",
+            workspace / "hsoc-stack/components/primary_compute/linux/"
+            "drivers/irqchip/gic720ae_test.c",
             args.overlay,
             provider,
         ]

@@ -87,6 +87,8 @@ def test_probe_uses_kernel_selected_cpu_population(tmp_path, monkeypatch, name):
     include = tmp_path / "override.conf"
     builder.write_override(args, include, ROOT)
     assert "KERNEL_DEVICETREE" not in include.read_text()
+    assert 'APOLLO_KERNEL_CONFIG_FRAGMENT = "gic720ae-linux-probe.cfg"' in include.read_text()
+    assert 'PACKAGE_INSTALL:append:pn-nexios-bsp-initramfs = " gic720ae-selftest"' in include.read_text()
 
     def selected(recipe, variable, *unused):
         assert (recipe, variable) == ("linux-yocto-rt", "KERNEL_DEVICETREE")
