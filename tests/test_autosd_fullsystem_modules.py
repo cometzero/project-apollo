@@ -12,29 +12,37 @@ spec.loader.exec_module(module)
 
 
 def fixture_modules(tmp_path, releases=("test-rt", "test-rt")):
-    for (name, recipe), release in zip(module.MODULES.items(), releases):
-        path = tmp_path / f"tmp_baremetal/work/apollo_qvp-poky-linux/{recipe}/1.0/image/usr/lib/modules/{release}/updates/{name}.ko"
+    for driver, release in zip(module.MODULES.values(), releases):
+        path = tmp_path / f"tmp_baremetal/work/apollo_qvp-poky-linux/linux-yocto-rt/6.18/image/usr/lib/modules/{release}/kernel/drivers/{driver}"
         path.parent.mkdir(parents=True)
         path.write_bytes(b"trusted-test-module")
 
 
+@pytest.fixture(autouse=True)
+def module_metadata(monkeypatch):
+    def modinfo(args, **kwargs):
+        return "Y" if args[2] == "intree" else Path(args[-1]).parents[3].name + " SMP preempt_rt aarch64"
+    monkeypatch.setattr(module.subprocess, "check_output", modinfo)
+
+
 def test_inputs_require_both_unambiguous_builds(tmp_path):
+    stale = tmp_path / "tmp_baremetal/work/apollo_qvp-poky-linux/arm-si-rproc-mod/1.0/image/usr/lib/modules/test-rt/updates/arm_si_rproc.ko"
+    stale.parent.mkdir(parents=True)
+    stale.touch()
     with pytest.raises(ValueError, match="Expected one built"):
         module.module_inputs(tmp_path)
 
 
-def test_inputs_record_actual_hash_and_vermagic(tmp_path, monkeypatch):
+def test_inputs_record_actual_hash_and_vermagic(tmp_path):
     fixture_modules(tmp_path)
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "test-rt SMP preempt_rt aarch64")
     modules = module.module_inputs(tmp_path)
     assert len(modules) == 2
     assert all(len(item["sha256"]) == 64 for item in modules.values())
     assert all(item["release"] == "test-rt" for item in modules.values())
 
 
-def test_mixed_module_vermagic_rejected(tmp_path, monkeypatch):
+def test_mixed_module_vermagic_rejected(tmp_path):
     fixture_modules(tmp_path, ("one", "two"))
-    monkeypatch.setattr(module.subprocess, "check_output", lambda args, **k: Path(args[-1]).parent.parent.name + " SMP aarch64")
     with pytest.raises(ValueError, match="different kernels"):
         module.module_inputs(tmp_path)
 
@@ -46,30 +54,31 @@ def test_module_path_must_match_vermagic(tmp_path, monkeypatch):
         module.module_inputs(tmp_path)
 
 
-def test_install_is_guarded_and_preserves_usr_merge(tmp_path, monkeypatch):
+def test_install_is_guarded_and_preserves_usr_merge(tmp_path):
     fixture_modules(tmp_path)
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "test-rt SMP")
     command = module.install_command(module.module_inputs(tmp_path), "/var/tmp/owned")
     for required in ('uname -r', 'test "$ID" = autosd', "sha256sum -c", "restorecon", "depmod", "modprobe virtio_rpmsg_bus", "modprobe arm_si_rproc", "modprobe rpmsg_net"):
         assert required in command
-    assert "/usr/lib/modules/test-rt/updates" in command
+    for name, driver in module.MODULES.items():
+        assert f"/usr/lib/modules/test-rt/kernel/drivers/{driver}" in command
+        assert f"rm -f -- /usr/lib/modules/test-rt/updates/{name}.ko" in command
     assert "apollo-fullsystem.conf" in command
     assert "timeout -k 5s 120s" in command
-    assert "rm " not in command
+    assert command.count("rm ") == 2
 
 
 def test_failure_persists_evidence_without_ssh(tmp_path, monkeypatch):
+    import paramiko
     monkeypatch.setattr(module, "module_inputs", lambda _: (_ for _ in ()).throw(ValueError("missing artifact")))
-    monkeypatch.setattr(module.paramiko, "SSHClient", lambda: pytest.fail("must not connect"))
+    monkeypatch.setattr(paramiko, "SSHClient", lambda: pytest.fail("must not connect"))
     result = module.provision(2244, tmp_path, tmp_path)
     assert result["status"] == "FAIL"
     assert json.loads((tmp_path / "modules.json").read_text())["error"] == "missing artifact"
 
 
-def test_endpoint_gate_and_prepare_only(tmp_path, monkeypatch):
+def test_endpoint_gate_and_prepare_only(tmp_path):
     import subprocess
     fixture_modules(tmp_path)
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "test-rt SMP")
     modules = module.module_inputs(tmp_path)
     normal = module.install_command(modules, "/var/tmp/owned")
     prepared = module.install_command(modules, "/var/tmp/owned", prepare_only=True)

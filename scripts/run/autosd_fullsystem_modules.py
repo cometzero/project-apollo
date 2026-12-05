@@ -8,28 +8,35 @@ import subprocess
 import time
 import uuid
 
-import paramiko
+MODULES = {"arm_si_rproc": "remoteproc/arm_si_rproc.ko", "rpmsg_net": "net/rpmsg_net.ko"}
 
-MODULES = {"arm_si_rproc": "arm-si-rproc-mod", "rpmsg_net": "rpmsg-net-mod"}
+
+def kernel_module_input(build_dir, driver):
+    work = Path(build_dir) / "tmp_baremetal/work/apollo_qvp-poky-linux/linux-yocto-rt"
+    relative = Path("kernel/drivers") / driver
+    roots = [root for root in work.glob("*/image/usr/lib/modules/*") if (root / relative).is_file()]
+    if len(roots) != 1:
+        raise ValueError(f"Expected one built {relative} under {work}; found {len(roots)}")
+    root, = roots
+    path = (root / relative).resolve()
+    vermagic = subprocess.check_output(["modinfo", "-F", "vermagic", str(path)], text=True).strip()
+    release = vermagic.partition(" ")[0]
+    if not re.fullmatch(r"[A-Za-z0-9_.+-]+", release) or root.name != release:
+        raise ValueError("Module path and vermagic release disagree")
+    if subprocess.check_output(["modinfo", "-F", "intree", str(path)], text=True).strip() != "Y":
+        raise ValueError(f"Expected in-tree kernel module: {path}")
+    return {"path": str(path), "release": release, "vermagic": vermagic,
+            "target": str(Path("/usr/lib/modules") / release / relative),
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def legacy_module_path(entry):
+    return f"/usr/lib/modules/{entry['release']}/updates/{Path(entry['target']).name}"
 
 
 def module_inputs(build_dir):
     """Fail closed on ambiguous builds or mixed kernel releases."""
-    work = Path(build_dir) / "tmp_baremetal/work/apollo_qvp-poky-linux"
-    modules = {}
-    for name, recipe in MODULES.items():
-        paths = list((work / recipe).glob(f"*/image/usr/lib/modules/*/updates/{name}.ko"))
-        if len(paths) != 1:
-            raise ValueError(f"Expected one built {name}.ko under {work / recipe}; found {len(paths)}")
-        path = paths[0].resolve()
-        vermagic = subprocess.check_output(["modinfo", "-F", "vermagic", str(path)], text=True).strip()
-        release = vermagic.split()[0]
-        if not re.fullmatch(r"[A-Za-z0-9_.+-]+", release):
-            raise ValueError("Invalid module kernel release")
-        if path.parent.parent.name != release:
-            raise ValueError("Module path and vermagic release disagree")
-        modules[name] = {"path": str(path), "release": release, "vermagic": vermagic,
-                         "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    modules = {name: kernel_module_input(build_dir, driver) for name, driver in MODULES.items()}
     if len({m["vermagic"] for m in modules.values()}) != 1:
         raise ValueError("Full-system modules were built for different kernels")
     return modules
@@ -56,15 +63,16 @@ done
 
 def install_command(modules, remote, prepare_only=False):
     release = modules["arm_si_rproc"]["release"]
-    destination = "/usr/lib/modules/" + release + "/updates"
     q = shlex.quote
     commands = ["set -eu", 'test "$(id -u)" = 0', '. /etc/os-release; test "$ID" = autosd',
-                'test "$(uname -r)" = ' + q(release), "install -d " + q(destination)]
+                'test "$(uname -r)" = ' + q(release)]
     for name, entry in modules.items():
         source = remote + "/" + name + ".ko"
         commands += ["printf '%s\\n' " + q(entry["sha256"] + "  " + source) + " | sha256sum -c -",
-                     "install -m 0644 " + q(source) + " " + q(destination + "/" + name + ".ko")]
-    commands += ["restorecon -R " + q(destination), "depmod -a " + q(release),
+                     "install -D -m 0644 " + q(source) + " " + q(entry["target"]),
+                     "restorecon " + q(entry["target"]),
+                     "rm -f -- " + q(legacy_module_path(entry))]
+    commands += ["depmod -a " + q(release),
                  "printf '%s\\n' virtio_rpmsg_bus arm_si_rproc rpmsg_net > /etc/modules-load.d/apollo-fullsystem.conf",
                  "restorecon /etc/modules-load.d/apollo-fullsystem.conf",
                  "modprobe virtio_rpmsg_bus", "modprobe arm_si_rproc", "modprobe rpmsg_net",
@@ -78,6 +86,8 @@ def install_command(modules, remote, prepare_only=False):
 
 def provision(port, build_dir, out, prepare_only=False):
     """Bounded SSH provisioning; firmware readiness remains a separate check."""
+    import paramiko
+
     out = Path(out)
     result = {"status": "FAIL", "prepare_only": prepare_only,
               "qualification": "payload installation; endpoint not qualified" if prepare_only else
@@ -91,6 +101,8 @@ def provision(port, build_dir, out, prepare_only=False):
         from autosd_fullsystem_pfdi import pfdi_inputs, service_files, install_commands
         from autosd_fullsystem_boot_policy import service_files as boot_files, install_commands as boot_commands
         pfdi = pfdi_inputs(build_dir)
+        if pfdi["pfdi_misc.ko"]["vermagic"] != modules["arm_si_rproc"]["vermagic"]:
+            raise ValueError("PFDI and HIPC module vermagic disagree")
         result["pfdi_assets"] = pfdi
         deadline = time.monotonic() + 180
         last_error = "SSH unavailable"
