@@ -1,5 +1,6 @@
 """Install matching modules and PFDI before the first private full-system boot."""
 from pathlib import Path
+import hashlib
 import shutil
 import re
 import ctypes
@@ -8,16 +9,18 @@ import subprocess
 import tarfile
 import tempfile
 
-from autosd_fullsystem_modules import module_inputs
+from autosd_fullsystem_modules import legacy_module_path, module_inputs
 from autosd_fullsystem_pfdi import pfdi_inputs, service_files
 
 
 def prepare(disk, archive, build_dir, guestfish="guestfish"):
     modules = module_inputs(build_dir)
     pfdi = pfdi_inputs(build_dir)
-    release = pfdi["pfdi_misc.ko"]["release"]
-    if any(entry["release"] != release for entry in modules.values()):
-        raise ValueError("PFDI and HIPC module releases disagree")
+    pfdi_module = pfdi.pop("pfdi_misc.ko")
+    release = pfdi_module["release"]
+    kernel_modules = [*modules.values(), pfdi_module]
+    if any(entry["vermagic"] != pfdi_module["vermagic"] for entry in modules.values()):
+        raise ValueError("PFDI and HIPC module vermagic disagree")
     with tempfile.TemporaryDirectory(prefix="autosd-payload-") as temporary:
         root = Path(temporary) / "root"
         root.mkdir()
@@ -32,13 +35,17 @@ def prepare(disk, archive, build_dir, guestfish="guestfish"):
                     continue
                 if not (name == prefix or name.startswith(prefix + "/")) or ".." in Path(name).parts:
                     raise ValueError("Unexpected module archive path: " + name)
+                if name.endswith(".ko") and not name.startswith(prefix + "/kernel/"):
+                    raise ValueError("Unexpected external module in archive: " + name)
                 if member.issym() or member.islnk():
                     raise ValueError("Module archive links are not supported")
                 member.name = "usr/" + name
                 source.extract(member, root, filter="data")
-        entries = list(pfdi.values()) + [dict(entry, target=f"/usr/lib/modules/{release}/updates/{name}.ko", mode="0644")
-                                          for name, entry in modules.items()]
-        for entry in entries:
+        for entry in kernel_modules:
+            path = root / entry["target"].lstrip("/")
+            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+                raise ValueError(f"Module archive does not match built {path.name}")
+        for entry in pfdi.values():
             target = root / entry["target"].lstrip("/")
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(entry["path"], target)
@@ -110,6 +117,8 @@ def prepare(disk, archive, build_dir, guestfish="guestfish"):
         commands = [shlex.join(["mkdir-p", "/" + str(path.relative_to(root))])
                     for path in paths if path.is_dir()]
         commands.append(shlex.join(["tar-in", str(payload), "/"]))
+        # Older private images have updates/ copies that take precedence at the next depmod.
+        commands.extend(shlex.join(["rm-f", legacy_module_path(entry)]) for entry in kernel_modules)
         commands += [shlex.join(["lsetxattr", "security.selinux", context, str(len(context)), path])
                      for path, context in labels]
         subprocess.run(base + ["--rw", "-m", candidates[0]], input="\n".join(commands) + "\n",

@@ -1,5 +1,6 @@
 """Offline staging validates archive boundaries and enables early PFDI."""
 import io
+import hashlib
 from pathlib import Path
 import sys
 import shlex
@@ -11,22 +12,29 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/run"))
 import autosd_offline_modules as offline
 
+DRIVERS = ("remoteproc/arm_si_rproc.ko", "net/rpmsg_net.ko", "misc/pfdi_misc.ko")
+
 
 @pytest.fixture
 def inputs(tmp_path, monkeypatch):
-    module = tmp_path / "test.ko"
-    module.write_bytes(b"fixture")
-    entry = {"path": str(module), "release": "test", "target": "/usr/lib/modules/test/updates/pfdi_misc.ko", "mode": "0644"}
-    monkeypatch.setattr(offline, "module_inputs", lambda _: {"arm_si_rproc": entry})
-    monkeypatch.setattr(offline, "pfdi_inputs", lambda _: {"pfdi_misc.ko": entry})
+    entries = {Path(driver).stem: {"release": "test", "vermagic": "test SMP", "sha256": hashlib.sha256(b"test").hexdigest(),
+                                   "target": "/usr/lib/modules/test/kernel/drivers/" + driver}
+               for driver in DRIVERS}
+    cli = tmp_path / "pfdi-cli"
+    cli.write_bytes(b"tool")
+    pfdi = entries.pop("pfdi_misc")
+    monkeypatch.setattr(offline, "module_inputs", lambda _: entries)
+    monkeypatch.setattr(offline, "pfdi_inputs", lambda _: {"pfdi_misc.ko": pfdi, "pfdi-cli": {
+        "path": str(cli), "target": "/usr/bin/pfdi-cli", "mode": "0755"}})
     return tmp_path / "modules.tgz"
 
 
-def archive(path, extra=None):
+def archive(path, extra=None, drivers=DRIVERS):
     with tarfile.open(path, "w:gz") as target:
-        entry = tarfile.TarInfo("lib/modules/test/kernel/test.ko")
-        entry.size = 4
-        target.addfile(entry, io.BytesIO(b"test"))
+        for driver in drivers:
+            entry = tarfile.TarInfo("lib/modules/test/kernel/drivers/" + driver)
+            entry.size = 4
+            target.addfile(entry, io.BytesIO(b"test"))
         if extra:
             target.addfile(extra)
 
@@ -38,7 +46,7 @@ def test_preboot_payload_and_selinux_relabel(inputs, monkeypatch):
         calls.append(command)
         if command[0] == "depmod":
             root = Path(command[2])
-            assert (root / "lib/modules/test/kernel/test.ko").read_bytes() == b"test"
+            assert (root / "lib/modules/test/kernel/drivers/net/rpmsg_net.ko").read_bytes() == b"test"
         elif "--rw" in command:
             lines = kwargs["input"].splitlines()
             tar_index = next(i for i, line in enumerate(lines) if line.startswith("tar-in "))
@@ -46,9 +54,13 @@ def test_preboot_payload_and_selinux_relabel(inputs, monkeypatch):
             with tarfile.open(shlex.split(lines[tar_index])[1]) as payload:
                 assert "etc/systemd/system/multi-user.target.wants/apollo-pfdi.service" in payload.getnames()
                 assert "usr/libexec/apollo-pfdi-check" in payload.getnames()
+                assert payload.extractfile("usr/bin/pfdi-cli").read() == b"tool"
+                assert not any("/updates/" in member.name for member in payload)
                 assert "lib" not in payload.getnames()
                 assert all(member.uid == member.gid == 0 for member in payload)
-            assert all(line.startswith("lsetxattr security.selinux ") for line in lines[tar_index + 1:])
+            assert set(lines[tar_index + 1:tar_index + 4]) == {
+                "rm-f /usr/lib/modules/test/updates/" + Path(driver).name for driver in DRIVERS}
+            assert all(line.startswith("lsetxattr security.selinux ") for line in lines[tar_index + 4:])
         else:
             assert "download" in command
             Path(command[-1]).write_text("/.* system_u:object_r:default_t:s0\n")
@@ -67,7 +79,7 @@ def test_preboot_payload_and_selinux_relabel(inputs, monkeypatch):
     assert calls[-1][0] == "guestfish"
 
 
-@pytest.mark.parametrize("name,link", [("lib/modules/test/../../escape", None),
+@pytest.mark.parametrize("name,link", [("lib/modules/test/../../escape", None), ("lib/modules/test/updates/pfdi_misc.ko", None),
     ("lib/modules/test/evil", "/etc/passwd"), ("lib/modules/test/evil", "../../../escape")])
 def test_unsafe_archive_rejected_before_disk_access(inputs, monkeypatch, name, link):
     entry = tarfile.TarInfo(name)
@@ -76,6 +88,13 @@ def test_unsafe_archive_rejected_before_disk_access(inputs, monkeypatch, name, l
     archive(inputs, entry)
     monkeypatch.setattr(offline.subprocess, "run", lambda *a, **k: pytest.fail("disk or depmod accessed"))
     with pytest.raises(ValueError, match="archive"):
+        offline.prepare("private.wic", inputs, "build")
+
+
+def test_archive_requires_matching_in_tree_modules(inputs, monkeypatch):
+    archive(inputs, drivers=DRIVERS[:-1])
+    monkeypatch.setattr(offline.subprocess, "run", lambda *a, **k: pytest.fail("disk or depmod accessed"))
+    with pytest.raises(ValueError, match="archive.*pfdi_misc.ko"):
         offline.prepare("private.wic", inputs, "build")
 
 
