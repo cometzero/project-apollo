@@ -36,7 +36,7 @@
 
 | 항목 | 출시 소스와 적용 시 주의점 |
 |---|---|
-| 기준 태그 | 제품에 고정된 v2.2는 `arm-zena-css bf34d9e71f67`, `sw-ref-stack a42c7d9dee23`이다. v2.3은 각각 `aaaf6037cfc14133b34c08fe9422916bc475eea7`, `13cdb120e04aae2277cb072362b9eb0bd02352a9`이다. 두 저장소 모두 v2.2와 v2.3의 이력이 갈라진다. |
+| 기준 태그 | 이식 전 v2.2 기준은 `arm-zena-css bf34d9e71f67`, `sw-ref-stack a42c7d9dee23`이다. 준비 브랜치에 고정한 v2.3은 각각 `aaaf6037cfc14133b34c08fe9422916bc475eea7`, `13cdb120e04aae2277cb072362b9eb0bd02352a9`이다. 두 저장소 모두 v2.2와 v2.3의 이력이 갈라진다. |
 | Yocto | Walnascar에서 Wrynose로 전환한다. BitBake 2.18, OE-Core, meta-yocto가 독립 저장소다. `arm-auto-solutions` 배포판과 `meta-arm-bsp-extras`가 EWAOL/Cassini 기반 조합을 대체한다. 데모 대상은 `aas-image`, 일반 BSP 대상은 `core-image-minimal`이다. 데모는 RT 커널, 기본 BSP는 일반 커널을 선택한다. |
 | 빌드와 모델 | kas 4.8.1과 Ubuntu 24.04를 사용한다. baremetal 배포 위치는 `build/tmp`, virtualization은 `build/tmp_virtualization`이다. FVP는 별도 설치한 `11.32.zena_public_5`이며 레시피가 변형·호스트 아키텍처·버전·실행 파일 및 `Crypto.so` SHA-256을 검사한다. |
 | 부트와 보안 | SCP, RSE, TF-A, OP-TEE 및 OP-TEE용 Trusted Services 파티션이 ATfE 22.1.0을 사용한다. DICE/DPE가 기존 PSA Initial Attestation을 대체한다. 암호화된 BL31/32/33, 연속 및 부분 FWU, RSE·SI 이미지의 서명·배치를 기존 부트 플로에 대조한다. |
@@ -47,11 +47,11 @@
 
 ## 브랜치를 시작할 리비전
 
-`이전 기준..HEAD`는 현재 저장소에서 검토할 first-parent 커밋 범위다. 숫자는 다시 적용할 후보 수이며, 실제 반영 여부는 새 릴리스 패치를 올린 뒤 판단한다. 전체 SHA, 기존 브랜치와 미커밋 파일은 [제품 저장소 인벤토리](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/apollo-replay-inventory.json)에 있다.
+`이전 기준..HEAD`는 현재 저장소에서 검토할 first-parent 커밋 범위다. 숫자는 다시 적용할 후보 수이며, 실제 반영 여부는 새 릴리스 패치를 올린 뒤 판단한다. 초기 조사 당시의 전체 SHA, 브랜치와 미커밋 파일 목록은 [제품 저장소 인벤토리](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/apollo-replay-inventory.json)에 있다.
 
 | 저장소 또는 공급자 | v2.3의 원 소스 | Apollo에서 검토할 범위와 작업 |
 |---|---|---|
-| Linux RT | `61009d487b66b56d967a7d05e9ef15a05be8ca66`, kernel-cache `f94e250f9bd55d855b1a41e3cd72beebb3849ae3` | `878f4a23dbbd..c318c0c5f089` 72개와 미커밋 in-tree 모듈. RT 6.18.5 제품 변경을 RT 6.18.24 위에서 선별한다. 일반 커널을 쓰는 BSP는 `b1ba5428513b52c2bd6acfd3ad0a910f699bc395`에서 별도로 검증한다. |
+| Linux RT | `61009d487b66b56d967a7d05e9ef15a05be8ca66`, kernel-cache `f94e250f9bd55d855b1a41e3cd72beebb3849ae3` | `878f4a23dbbd..c318c0c5f089` 72개와 `c318c0c5f089..fdc1c8fc9c15`의 in-tree 모듈·설정 커밋 7개. RT 6.18.5 제품 변경을 RT 6.18.24 위에서 선별한다. 일반 커널을 쓰는 BSP는 `b1ba5428513b52c2bd6acfd3ad0a910f699bc395`에서 별도로 검증한다. |
 | U-Boot | `57460fde4ba84d67de4066ee1141e89e8139ed23` | `5020ac6ca336..312634600420` 8개. 선택된 공급자는 `devupstream:target`, PV는 `2026.04+git`이며 부팅 배너는 `U-Boot 2026.07-rc1`이다. 이식 기준은 왼쪽 소스 리비전과 공식 패치 19개다. |
 | TF-A | `df543358efd1e2274c3424dcb28ad069d42013d5` | `a3c2fa3bb639..b79b52d05c2e` 12개. RD-Aspen 새 보드의 DICE, 전원 및 부트 코드를 먼저 받아 FVP/QVP의 차이를 재작성한다. |
 | OP-TEE / Trusted Services | OP-TEE `4d0b6a60dabc7df0fd49d21e22cb38ce0046e10b`, TS `a5db25bc3f2892781a07620af5d6625900988281` | OP-TEE `61cb3c23a1e1..a2a275865d65` 1개는 `.gitignore` 변경이다. TS는 Yocto 레시피가 소유한다. 새 SP 구성, RAS·FWU·FF-A 통신과 UEFI capsule을 함께 확인한다. |
@@ -63,7 +63,7 @@
 
 RSE와 SCP는 Arm Automotive Solutions 그룹의 `rse_fw.git`와 `scp-firmware.git`에서 각각 `aas_v2.3` 태그를 가져온다. SCP는 `gitsm` 레시피이므로 해당 커밋의 하위 모듈도 초기화한다. RSE의 TF-PSA-Crypto·MCUboot 등은 `rse-fw-src.inc`가 각 SHA를 별도로 고정한다. [RSE 릴리스 소스](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/rse_fw/-/tree/278175cc0cf51d2bdd6aa42b68acb2e1545ad915) · [SCP 릴리스 소스](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/scp-firmware/-/tree/dd5219afc95f22b2c9aa09db84e9e05bc3e4fbaf) · [RSE 의존성 lock](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/yocto/meta-zena-css-bsp/recipes-bsp/rse-fw/rse-fw-src.inc)
 
-QBox `c9d8055cdb4e`, libqemu `f24544a55636`, qbox-platform `4eb5bed63b92`, meta-hsoc-bsp `84c2807d8ada`, meta-hsoc-auto-solutions `e1e53c551056` 및 `zephyr_hsoc_src c4ca6ebf3719`는 제품 고유 이력이다. 이 저장소들은 각각 현재 제품 HEAD에서 이식 브랜치를 만들고, 위의 릴리스 변경 중 자신이 소유한 인터페이스를 적용한다. Buildroot, gem5, vMCU 및 나머지 AutoSD 도구는 이 릴리스가 소스 리비전을 지정하지 않는다.
+QBox `c9d8055cdb4e`, libqemu `f24544a55636`, qbox-platform `4eb5bed63b92`, meta-hsoc-bsp `ba79cf376a4d`, meta-hsoc-auto-solutions `90bf38b0cddc` 및 `zephyr_hsoc_src c4ca6ebf3719`는 제품 고유 이력이다. 이 저장소들은 각각 현재 제품 HEAD에서 이식 브랜치를 만들고, 위의 릴리스 변경 중 자신이 소유한 인터페이스를 적용한다. Buildroot, gem5, vMCU 및 나머지 AutoSD 도구는 이 릴리스가 소스 리비전을 지정하지 않는다.
 
 실제 Cfg2 참조 빌드에서 Linux RT의 `do_patch` 직후 원 SHA 위에 45개 커밋이 쌓였다. 이식용 브랜치에서 제품 변경을 얹기 전 대조할 tree는 `0a95b79627ba1c4531aab30bedc4c215f851ed84`다. 이 Linux 기준은 데모 프로파일에 해당한다. [커널 patch tree 검증](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/kernel-patch-tree.json)
 
@@ -81,8 +81,8 @@ BitBake가 실제 적용한 U-Boot 19개 패치의 소스 tree는 `efaf927aea5b`
 
 ## 제품 저장소에 반영할 순서
 
-1. **기존 제품 변경을 고정한다.** 제품 루트 `396f17b24074`와 각 submodule의 실제 HEAD를 함께 기록한다. Xen은 루트 gitlink `06af9ef22996`와 실제 브랜치 `7b12c6964b53`가 다르다. Linux의 신규 드라이버, 양쪽 Yocto 레이어, 루트의 AutoSD 스크립트·테스트·문서는 미커밋 상태이므로 추적되지 않은 파일까지 소유 저장소별로 보존한다. 이식은 별도 worktree에서 진행한다.
-2. **Wrynose에서 참조와 같은 공급자 조합을 만든다.** 두 참조 gitlink를 v2.3에 고정하고 10개 외부 레이어는 `sw-ref-stack/yocto/kas/repos.pinned.yml`에서 가져온다. `meta-arm` 4개와 `meta-secure-core` 1개는 이번 kas 구성이 적용한 레이어 패치다. 종전 `meta-arm`에 누적된 레이어 패치 37개를 개별 이식 대상으로 잡으면 동일 변경이 다시 들어간다. `yocto_build.sh`와 양쪽 템플릿에서 `layers/poky`를 OE-Core의 `oe-init-build-env`, 독립 BitBake 및 meta-yocto 경로로 전환한다. 제품 레이어의 `LAYERSERIES_COMPAT`와 실제 override·class·unpack 경로를 함께 수정한다. [릴리스 레이어 lock](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/blob/v2.3/yocto/kas/repos.pinned.yml) · [실제 적용된 SHA·패치](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/release-pins.json)
+1. **제품 기준과 참조 태그를 고정했다.** 루트 `work/apollo-qbox-upgrade-20261201`의 `eed90793e235`에서 `work/arm-zena-css-v2.3`을 분기했다. 이 커밋에는 Linux in-tree 모듈, 두 제품 Yocto 레이어, AutoSD 변경 및 Xen `7b12c6964b53`가 포함돼 있다. 준비 브랜치에서 두 참조 저장소를 위 표의 공식 v2.3 태그로 고정했다.
+2. **Wrynose에서 참조와 같은 공급자 조합을 만든다.** 준비 브랜치의 제품 레이어와 Poky는 아직 Walnascar다. Wrynose용 외부 레이어 10개의 리비전은 `sw-ref-stack/yocto/kas/repos.pinned.yml`에서 가져온다. `meta-arm` 4개와 `meta-secure-core` 1개는 이번 kas 구성이 적용한 레이어 패치다. 종전 `meta-arm`에 누적된 레이어 패치 37개를 개별 이식 대상으로 잡으면 동일 변경이 다시 들어간다. `yocto_build.sh`와 양쪽 템플릿에서 `layers/poky`를 OE-Core의 `oe-init-build-env`, 독립 BitBake 및 meta-yocto 경로로 전환한다. 제품 레이어의 `LAYERSERIES_COMPAT`와 실제 override·class·unpack 경로를 함께 수정한다. [릴리스 레이어 lock](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/blob/v2.3/yocto/kas/repos.pinned.yml) · [실제 적용된 SHA·패치](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/release-pins.json)
 3. **컴포넌트마다 릴리스에서 새 브랜치를 만든다.** 위 표의 원 SHA에서 `apollo/zena-v2.3` 같은 새 분기를 생성한다. 같은 프로파일의 `bitbake -e <recipe>`에서 다중 `SRCREV`, `SRC_URI`, 패치 순서와 하위 저장소를 확정하고, 제품 변경 전 tree를 참조 빌드의 `do_patch` 결과와 대조한다. BitBake가 레이어 패치를 적용하는 fetch 모드와 `externalsrc` 모드에서 패치 적용 주체를 하나로 정한다. 그 위에 표의 후보를 기능 단위로 옮기고 `git range-diff <old-base>..<old-tip> <release-patched>..HEAD`로 누락·흡수·재작성을 기록한다. 이후 `git merge-base --is-ancestor <release-raw> HEAD`와 빌드·기능 검사를 통과한 HEAD를 제품 gitlink로 고정한다.
 4. **펌웨어 인계 지점부터 연결한다.** `meta-hsoc-bsp/recipes-bsp`의 TF-M 작업 디렉터리 참조를 `rse-fw`의 sysroot와 `rse-fw-scripts-native`로 옮긴다. Cfg2에서 RSE의 ROM·OTP/flash, SCP, TF-A BL2/31, OP-TEE/TS, U-Boot 및 SI CL1 이미지를 새 레시피의 주소·크기·서명 규칙으로 묶는다. 각 도메인의 UART로 RSE provisioning/ready, SCP의 AP release, TF-A/OP-TEE 인계, U-Boot의 UEFI 슬롯 선택, SI CL1 CAM 준비를 순서대로 확인한다. [참조 펌웨어 조립 레시피](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/yocto/meta-zena-css-bsp/recipes-bsp/images/firmware-fvp-rd-aspen.bb)
 5. **제품 커널·이미지를 이식한다.** `auto-ad-nexios.conf`와 `nexios-image.bb`의 EWAOL/Cassini 의존을 새 distro·이미지 feature에 매핑하고 A/B UKI, dm-verity/rootrw, 계정·서비스, capsule·롤백 및 BSP initramfs 동작을 유지한다. QVP/FVP defconfig와 Linux/OOT 이력은 아래 표대로 합친다. `run_fvp.sh`, `run_qbox_yocto.sh`, QBox provider와 AutoSD 도구는 실제 `DEPLOY_DIR_IMAGE`·provider 산출물을 사용하도록 정리한다. 기존 제품이 별도 `TMPDIR`을 유지할 경우에도 그 값은 실제 BitBake 설정에서 확인한다.
@@ -118,7 +118,7 @@ git -C "$linux" worktree add -b apollo/zena-v2.3-rt "$port" "$raw"
 git -C "$port" merge --ff-only "$patched"
 ```
 
-이 결과는 커밋된 소스 기준이다. Linux의 미커밋 21개 경로(추적 15개, 신규 6개)를 별도 포팅한 뒤 아래 동작까지 검증한다.
+위 재적용 시험은 `c318c0c5f089`까지의 Linux 변경을 다뤘다. 그 이후의 in-tree 모듈·설정 커밋 7개(`c318c0c5f089..fdc1c8fc9c15`)도 이식한 뒤 아래 동작을 검증한다.
 
 | 대상 | v2.3에서 가져올 동작 | 검증 |
 |---|---|---|
