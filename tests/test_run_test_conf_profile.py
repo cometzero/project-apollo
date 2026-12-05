@@ -49,7 +49,7 @@ SI_CL1_UART = "css.smb.si.cluster1_pl011_uart.uart_enable"
 
 def _bitbake_value(machine: str, image: str, variable: str) -> str:
     command = (
-        "set +u; source layers/poky/oe-init-build-env build >/dev/null; "
+        "set +u; source layers/openembedded-core/oe-init-build-env build >/dev/null; "
         f"set -u; MACHINE={machine} bitbake-getvar -r {image} "
         f"--value {variable}"
     )

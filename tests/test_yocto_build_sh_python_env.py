@@ -16,20 +16,26 @@ def test_yocto_build_sh_uses_system_python_when_virtualenv_is_active(
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     script = shutil.copy2(ROOT / "yocto_build.sh", workspace / "yocto_build.sh")
+    prepare = workspace / "scripts/setup/prepare_wrynose_layers.py"
+    prepare.parent.mkdir(parents=True)
+    prepare.touch()
     build_dir = workspace / "build"
     (build_dir / "conf").mkdir(parents=True)
     (workspace / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp").mkdir(
         parents=True
     )
-    poky_dir = workspace / "layers/poky"
-    poky_dir.mkdir(parents=True)
-    (poky_dir / "oe-init-build-env").write_text(
+    oe_core_dir = workspace / "layers/openembedded-core"
+    oe_core_dir.mkdir(parents=True)
+    (oe_core_dir / "oe-init-build-env").write_text(
         'cd "$1"\nexport PATH="${FAKE_BITBAKE_DIR}:$PATH"\n', encoding="utf-8"
     )
     tools_dir = tmp_path / "tools"
     tools_dir.mkdir()
     bitbake = tools_dir / "bitbake"
-    bitbake.write_text("#!/usr/bin/env bash\ncommand -v python3\n", encoding="utf-8")
+    bitbake.write_text(
+        "#!/usr/bin/env bash\ncommand -v python3\necho \"$BB_ENV_PASSTHROUGH_ADDITIONS\"\n",
+        encoding="utf-8",
+    )
     bitbake.chmod(0o755)
     venv_bin = tmp_path / "venv/bin"
     venv_bin.mkdir(parents=True)
@@ -41,6 +47,7 @@ def test_yocto_build_sh_uses_system_python_when_virtualenv_is_active(
         {
             "APOLLO_AUTO_RESOURCE_LIMITS": "0",
             "BUILD_DIR": str(build_dir),
+            "BB_ENV_PASSTHROUGH_ADDITIONS": "USER_SETTING",
             "FAKE_BITBAKE_DIR": str(tools_dir),
             "PATH": f"{venv_bin}:/usr/bin:/bin",
             "VIRTUAL_ENV": str(venv_bin.parent),
@@ -60,4 +67,6 @@ def test_yocto_build_sh_uses_system_python_when_virtualenv_is_active(
 
     # Then: BitBake resolves the stable host Python, not the virtualenv Python.
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "/usr/bin/python3"
+    python, passthrough = result.stdout.strip().splitlines()
+    assert python == "/usr/bin/python3"
+    assert {"USER_SETTING", "FVP_CSS_ZENA_CFG2"} <= set(passthrough.split())

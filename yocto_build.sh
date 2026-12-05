@@ -6,7 +6,7 @@
 set -euo pipefail
 
 WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-POKY_DIR="${WORKSPACE_DIR}/layers/poky"
+OE_CORE_DIR="${WORKSPACE_DIR}/layers/openembedded-core"
 
 BUILD_DIR="${BUILD_DIR:-}"
 TEMPLATECONF="${TEMPLATECONF:-}"
@@ -46,6 +46,7 @@ Environment:
   MACHINE=apollo-fvp|apollo-qvp
                           Select the Apollo Yocto machine.
   BUILD_DIR=PATH          Select the Yocto build directory (default: build).
+  FVP_CSS_ZENA_CFG2=PATH  Select the installed Cfg2 FVP executable.
 EOF
 }
 
@@ -223,8 +224,8 @@ deactivate_virtualenv() {
     hash -r
 }
 
-if [[ ! -f "${POKY_DIR}/oe-init-build-env" ]]; then
-    echo "error: missing ${POKY_DIR}/oe-init-build-env" >&2
+if [[ ! -f "${OE_CORE_DIR}/oe-init-build-env" ]]; then
+    echo "error: missing ${OE_CORE_DIR}/oe-init-build-env" >&2
     exit 1
 fi
 
@@ -233,9 +234,17 @@ if [[ ! -d "${TEMPLATECONF}" ]]; then
     exit 1
 fi
 
+if [[ "${KEEP_CONF}" == 1 && -f "${BUILD_DIR}/conf/bblayers.conf" ]] &&
+    grep -Eq '^[^#]*layers/poky/' "${BUILD_DIR}/conf/bblayers.conf"; then
+    echo "error: ${BUILD_DIR}/conf/bblayers.conf still uses the Walnascar Poky layout. Set BUILD_DIR to a fresh directory or migrate the preserved configuration." >&2
+    exit 2
+fi
+
 export TEMPLATECONF
 export MACHINE="${APOLLO_MACHINE}"
+export BB_ENV_PASSTHROUGH_ADDITIONS="${BB_ENV_PASSTHROUGH_ADDITIONS:-} FVP_CSS_ZENA_CFG1 FVP_CSS_ZENA_CFG2 FVP_CSS_ZENA_CFG4"
 deactivate_virtualenv
+python3 "${WORKSPACE_DIR}/scripts/setup/prepare_wrynose_layers.py"
 
 if [[ "${KEEP_CONF}" == "1" ]]; then
     echo "notice: preserving existing configuration in ${BUILD_DIR}/conf" >&2
@@ -246,7 +255,7 @@ fi
 
 set +u
 # shellcheck source=/dev/null
-source "${POKY_DIR}/oe-init-build-env" "${BUILD_DIR}"
+source "${OE_CORE_DIR}/oe-init-build-env" "${BUILD_DIR}"
 set -u
 
 active_template="$(cat conf/templateconf.cfg 2>/dev/null || true)"

@@ -116,7 +116,7 @@ except bb.data_smart.ExpansionError as error:
     sys.exit(2)
 """
     result = subprocess.run(
-        [sys.executable, "-c", script, str(ROOT / "layers/poky/bitbake/lib")],
+        [sys.executable, "-c", script, str(ROOT / "layers/bitbake/lib")],
         input=json.dumps(variables), capture_output=True, text=True,
     )
     if count not in DT_NAMES:

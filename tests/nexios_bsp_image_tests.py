@@ -16,8 +16,8 @@ def test_bsp_metadata_contract_files_exist() -> None:
         auto_layer
         / "recipes-core/initrdscripts/nexios-bsp-init/nexios-bsp-selftest",
         auto_layer / "lib/oeqa/runtime/cases/test_01_bsp_ssh.py",
-        bsp_layer / "wic/apollo-fvp-nexios-bsp-initramfs.wks.in",
-        bsp_layer / "wic/apollo-qvp-nexios-bsp-initramfs.wks.in",
+        bsp_layer / "files/wic/apollo-fvp-nexios-bsp-initramfs.wks.in",
+        bsp_layer / "files/wic/apollo-qvp-nexios-bsp-initramfs.wks.in",
     )
 
     # Then: every BitBake-consumed metadata input exists.

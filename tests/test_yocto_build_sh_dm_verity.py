@@ -235,6 +235,21 @@ def test_yocto_build_sh_accepts_machine_from_env(tmp_path: Path) -> None:
     assert result.stdout.strip().endswith(" nexios-image")
 
 
+def test_preserved_walnascar_layers_require_migration(tmp_path: Path) -> None:
+    conf = tmp_path / "build/conf"
+    conf.mkdir(parents=True)
+    old_layers = 'BBLAYERS = "/workspace/layers/poky/meta"\n'
+    (conf / "bblayers.conf").write_text(old_layers, encoding="utf-8")
+    (conf / "site.conf").write_text('USER_SETTING = "preserve"\n', encoding="utf-8")
+
+    result = run_build_dry_run(tmp_path, ["--keep-conf"])
+
+    assert result.returncode == 2
+    assert "Walnascar" in result.stderr
+    assert (conf / "bblayers.conf").read_text(encoding="utf-8") == old_layers
+    assert (conf / "site.conf").read_text(encoding="utf-8") == 'USER_SETTING = "preserve"\n'
+
+
 def test_yocto_build_sh_rejects_invalid_machine(tmp_path: Path) -> None:
     result = run_build_dry_run(tmp_path, ["--machine", "invalid-qvp"])
 

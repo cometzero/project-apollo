@@ -14,7 +14,7 @@ for module_path in (
     ROOT / "scripts/validation",
     ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions/lib",
     ROOT / "layers/meta-arm/meta-arm/lib",
-    ROOT / "layers/poky/meta/lib",
+    ROOT / "layers/openembedded-core/meta/lib",
 ):
     sys.path.insert(0, str(module_path))
 

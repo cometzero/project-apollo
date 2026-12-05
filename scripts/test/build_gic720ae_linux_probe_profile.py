@@ -99,7 +99,7 @@ def sha256(path: Path) -> str:
 
 def oe_environment(workspace: Path) -> dict[str, str]:
     setup = (
-        "source layers/poky/oe-init-build-env build >/dev/null && "
+        "source layers/openembedded-core/oe-init-build-env build >/dev/null && "
         "env -0"
     )
     result = subprocess.run(

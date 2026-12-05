@@ -1,19 +1,19 @@
 [submodule "arm-zena-css"]
 	path = arm-zena-css
 	url = https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css.git
-	branch = release-v2.2
+	branch = release-v2.3
 [submodule "hsoc-stack/components/primary_compute/linux"]
 	path = hsoc-stack/components/primary_compute/linux
 	url = git@github.com:cometzero/linux.git
 	branch = apollo-fvp-linux-6.18-rt
 [submodule "layers/meta-arm"]
 	path = layers/meta-arm
-	url = git@github.com:cometzero/meta-arm.git
-	branch = patched-21894cc2ea3197e6bfc1a56d889f757a09dc8b31
+	url = https://git.yoctoproject.org/meta-arm
+	branch = wrynose
 [submodule "layers/meta-bluechi"]
 	path = layers/meta-bluechi
 	url = https://github.com/eclipse-bluechi/bluechi-on-yocto.git
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/meta-cassini"]
 	path = layers/meta-cassini
 	url = https://gitlab.arm.com/cassini/meta-cassini.git
@@ -33,27 +33,27 @@
 [submodule "layers/meta-openembedded"]
 	path = layers/meta-openembedded
 	url = https://git.openembedded.org/meta-openembedded
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/meta-ptx"]
 	path = layers/meta-ptx
 	url = https://github.com/pengutronix/meta-ptx
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/meta-secure-core"]
 	path = layers/meta-secure-core
 	url = https://github.com/Wind-River/meta-secure-core
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/meta-security"]
 	path = layers/meta-security
 	url = https://git.yoctoproject.org/git/meta-security
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/meta-virtualization"]
 	path = layers/meta-virtualization
 	url = https://git.yoctoproject.org/git/meta-virtualization
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/meta-zephyr"]
 	path = layers/meta-zephyr
 	url = https://git.yoctoproject.org/meta-zephyr
-	branch = walnascar
+	branch = wrynose
 [submodule "layers/poky"]
 	path = layers/poky
 	url = https://git.yoctoproject.org/poky
@@ -61,7 +61,7 @@
 [submodule "sw-ref-stack"]
 	path = sw-ref-stack
 	url = https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack.git
-	branch = main
+	branch = release-v2.3
 [submodule "hsoc-stack/components/primary_compute/u-boot"]
 	path = hsoc-stack/components/primary_compute/u-boot
 	url = git@github.com:cometzero/u-boot.git
@@ -147,3 +147,15 @@
 	path = hsoc-stack/components/primary_compute/xen
 	url = https://github.com/cometzero/xen.git
 	branch = stable-4.21
+[submodule "layers/bitbake"]
+	path = layers/bitbake
+	url = https://git.openembedded.org/bitbake
+	branch = 2.18
+[submodule "layers/openembedded-core"]
+	path = layers/openembedded-core
+	url = https://github.com/openembedded/openembedded-core
+	branch = wrynose
+[submodule "layers/meta-yocto"]
+	path = layers/meta-yocto
+	url = https://github.com/yoctoproject/meta-yocto
+	branch = wrynose

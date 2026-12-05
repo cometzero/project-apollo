@@ -56,7 +56,7 @@ def test_builder_accepts_only_exact_meta_hsoc_bsp_provider() -> None:
     assert builder.verify_provider_path(str(expected), ROOT) == expected
     with pytest.raises(builder.BuildError) as error:
         builder.verify_provider_path(
-            str(ROOT / "layers/poky/meta/gic720ae-selftest.bb"), ROOT,
+            str(ROOT / "layers/openembedded-core/meta/gic720ae-selftest.bb"), ROOT,
         )
     assert error.value.reason == "unexpected_recipe_provider"
 

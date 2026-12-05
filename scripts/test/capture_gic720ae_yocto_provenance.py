@@ -27,7 +27,7 @@ from gic720ae_contract import (
 LAYER_RE = re.compile(r"^\s*(/[^\s\\\\]+)")
 SHELL_CONTROL = re.compile(r"[;&|<>`$()\n\r]")
 TASK27_CANONICAL_BUILD = (
-    "(source layers/poky/oe-init-build-env build >/dev/null &&\n"
+    "(source layers/openembedded-core/oe-init-build-env build >/dev/null &&\n"
     "  MACHINE=apollo-qvp bitbake -c cleansstate linux-yocto-rt\n"
     "  nexios-bsp-initramfs); MACHINE=apollo-qvp ./yocto_build.sh --bsp"
 )
@@ -107,7 +107,7 @@ def build_argv(args: argparse.Namespace) -> list[str]:
 def task27_environment(args: argparse.Namespace) -> tuple[dict[str, str], Path]:
     workspace = args.build_conf.resolve().parents[2]
     fixed_setup = (
-        "source layers/poky/oe-init-build-env build >/dev/null && "
+        "source layers/openembedded-core/oe-init-build-env build >/dev/null && "
         "env -0"
     )
     try:

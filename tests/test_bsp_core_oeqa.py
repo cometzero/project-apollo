@@ -10,7 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 for module_path in (
     ROOT / "hsoc-stack/yocto/meta-hsoc-bsp/lib",
-    ROOT / "layers/poky/meta/lib",
+    ROOT / "layers/openembedded-core/meta/lib",
 ):
     sys.path.insert(0, str(module_path))
 

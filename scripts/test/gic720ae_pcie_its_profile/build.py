@@ -38,7 +38,7 @@ class BuildContext:
 
 def oe_environment(workspace: Path) -> dict[str, str]:
     result = subprocess.run(
-        ["bash", "-c", "source layers/poky/oe-init-build-env build >/dev/null && env -0"],
+        ["bash", "-c", "source layers/openembedded-core/oe-init-build-env build >/dev/null && env -0"],
         cwd=workspace,
         check=False,
         capture_output=True,

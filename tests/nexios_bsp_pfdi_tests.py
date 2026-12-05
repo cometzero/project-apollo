@@ -13,7 +13,7 @@ def test_bsp_image_uses_minimal_pfdi_runtime_package() -> None:
     ).read_text(encoding="utf-8")
     split = (
         auto_layer
-        / "dynamic-layers/meta-ewaol/recipes-demos/pfdi/"
+        / "recipes-demos/pfdi/"
         "platform-fault-detection.bbappend"
     ).read_text(encoding="utf-8")
     # When: the BSP package set and upstream PFDI package split are inspected.

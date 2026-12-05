@@ -168,7 +168,7 @@ def _stop_bitbake_server(root: Path, build_dir: Path, host_python_bin: Path | No
         host_python_prefix = f"export PATH={shlex_quote(str(host_python_bin.parent))}:$PATH && "
     script = (
         f"{host_python_prefix}"
-        f"source layers/poky/oe-init-build-env {shlex_quote(str(build_dir))} >/dev/null && "
+        f"source layers/openembedded-core/oe-init-build-env {shlex_quote(str(build_dir))} >/dev/null && "
         "bitbake -m"
     )
     try:

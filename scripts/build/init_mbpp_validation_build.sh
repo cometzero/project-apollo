@@ -30,13 +30,19 @@ esac
 
 readonly validation_build_dir="${ROOT_DIR}/$1"
 readonly template_dir="${ROOT_DIR}/hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/${validation_machine}"
-readonly init_script="${ROOT_DIR}/layers/poky/oe-init-build-env"
+readonly init_script="${ROOT_DIR}/layers/openembedded-core/oe-init-build-env"
 
 for path in "${ROOT_DIR}/build" "${ROOT_DIR}/build/validation" "${validation_build_dir}"; do
     [[ ! -L "${path}" ]] || die "validation build path must not contain a symlink: ${path}"
 done
 [[ -f "${init_script}" ]] || die "missing Yocto environment initializer: ${init_script}"
 [[ -d "${template_dir}" ]] || die "missing machine template: ${template_dir}"
+if [[ -f "${validation_build_dir}/conf/bblayers.conf" ]] &&
+    grep -Eq '^[^#]*layers/poky/' "${validation_build_dir}/conf/bblayers.conf"; then
+    die "migrate the existing Walnascar bblayers.conf in ${validation_build_dir}/conf before initializing this Wrynose build"
+fi
+
+python3 "${ROOT_DIR}/scripts/setup/prepare_wrynose_layers.py"
 
 mkdir -p -- "${validation_build_dir}"
 [[ "$(realpath -m -- "${validation_build_dir}")" == "${validation_build_dir}" ]] ||

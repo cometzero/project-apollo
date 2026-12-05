@@ -176,7 +176,7 @@ def _bitbake_env_script(inputs: OeqaInputs, command: str) -> str:
         host_python_prefix = f"export PATH={shlex.quote(str(inputs.host_python_bin.parent))}:$PATH && "
     return (
         f"{host_python_prefix}"
-        f"source layers/poky/oe-init-build-env "
+        f"source layers/openembedded-core/oe-init-build-env "
         f"{shlex.quote(str(inputs.build_dir))} >/dev/null && "
         f"export MACHINE={shlex.quote(inputs.machine)} && {command}"
     )

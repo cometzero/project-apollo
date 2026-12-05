@@ -20,7 +20,7 @@ FVP_PFDI_CONFIG = (
 
 def _effective_online_timeout(machine: str) -> int:
     command = (
-        "set +u; source layers/poky/oe-init-build-env build >/dev/null; "
+        "set +u; source layers/openembedded-core/oe-init-build-env build >/dev/null; "
         "set -u; "
         f"MACHINE={machine} bitbake -e scp-firmware"
     )
