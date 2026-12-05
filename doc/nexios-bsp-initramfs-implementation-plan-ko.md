@@ -237,15 +237,15 @@ include는 `nexios-image`와 `nexios-bsp-initramfs`에 각각 적용하되,
 | `base-passwd` | root 사용자/group | BusyBox 셸과 파일 소유권 |
 | `busybox` | `sh`, `dmesg`, `cat`, `grep`, `mdev`, `hwclock`, `watchdog` 등 | 최소 userspace |
 | `nexios-bsp-init` | 신규 `/init`와 self-test | 준비 마커, mount, module load, console shell |
-| `kmod` | `modprobe`, `modinfo`, `depmod` | 외부 BSP module의 결정적 로딩 |
+| `kmod` | `modprobe`, `modinfo`, `depmod` | BSP 모듈 로딩 |
 | `util-linux-mount` | filesystem mount | proc/sysfs/debugfs/configfs 검증 |
 | `util-linux-lsblk` | virtio block와 WIC partition 확인 | boot media/block BSP 확인 |
 | `iproute2-ip` | link/address/statistics 확인 | virtio-net 및 RPMsg network 확인 |
 | `perf` | DSU PMU event 측정 | 기존 DSU 테스트가 `perf stat` 사용 |
-| `arm-si-rproc-mod` | Safety Island remoteproc driver | HIPC/RPMsg bring-up |
+| `kernel-module-arm-si-rproc` | Safety Island remoteproc driver | HIPC/RPMsg bring-up |
 | `kernel-module-virtio-rpmsg-bus` | RPMsg virtio transport | `NO_RECOMMENDATIONS=1`에서도 명시적으로 포함 |
-| `rpmsg-net-mod` | RPMsg network driver | AP-SI network smoke test |
-| `pfdi-misc-mod` | PFDI misc kernel driver | PFDI driver probe와 device-node 확인 |
+| `kernel-module-rpmsg-net` | RPMsg network driver | AP-SI network smoke test |
+| `kernel-module-pfdi-misc` | PFDI misc kernel driver | PFDI driver probe와 device-node 확인 |
 | `pfdi-bsp-app` | `pfdi-sample-app` C 실행 파일과 Apollo 설정 | SI0 PFDI monitor에 AP heartbeat를 주기적으로 전송 |
 
 `kernel-module-virtio-rpmsg-bus`의 현재 pkgdata dependency는

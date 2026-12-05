@@ -203,10 +203,10 @@ FVP/QVP BSP checks:
 | `util-linux-mount`, `util-linux-lsblk` | Filesystem/configfs mounting and block-device inspection. |
 | `iproute2-ip` | Network and RPMsg network inspection. |
 | `perf` | Kernel timer/performance validation. |
-| `arm-si-rproc-mod` | Safety Island remoteproc support. |
+| `kernel-module-arm-si-rproc` | Safety Island remoteproc support. |
 | `kernel-module-virtio-rpmsg-bus` | Virtio RPMsg transport. |
-| `rpmsg-net-mod` | RPMsg network BSP path. |
-| `pfdi-misc-mod` | Linux PFDI misc-device interface. |
+| `kernel-module-rpmsg-net` | RPMsg network BSP path. |
+| `kernel-module-pfdi-misc` | Linux PFDI misc-device interface. |
 | `pfdi-bsp-app` | PFDI library, sample app, local agent, and test configuration. |
 
 The image deliberately omits package recommendations, demos, cloud services,
