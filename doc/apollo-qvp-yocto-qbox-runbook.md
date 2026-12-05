@@ -31,7 +31,7 @@ Initialize the shared Apollo build directory:
 
 ```bash
 export TEMPLATECONF=$PWD/hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp
-source layers/poky/oe-init-build-env build
+source layers/openembedded-core/oe-init-build-env build
 ```
 
 The QVP template sets `MACHINE ??= "apollo-qvp"` and keeps the baremetal
@@ -229,7 +229,7 @@ Current verification notes:
 To refresh the QBox provider and run config directly:
 
 ```bash
-source layers/poky/oe-init-build-env build
+source layers/openembedded-core/oe-init-build-env build
 MACHINE=apollo-qvp bitbake qbox-libqemu-native -c populate_sysroot
 MACHINE=apollo-qvp bitbake qbox-apollo-qvp-native -c populate_sysroot
 MACHINE=apollo-qvp bitbake nexios-image -c do_write_qboxboot_conf

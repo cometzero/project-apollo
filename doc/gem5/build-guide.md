@@ -187,7 +187,7 @@ Image에 설치된 binary를 바꾸려면 image build까지 완료한다. Snapsh
 ```sh
 (
   export TEMPLATECONF="$PWD/hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp"
-  . layers/poky/oe-init-build-env build >/dev/null
+  . layers/openembedded-core/oe-init-build-env build >/dev/null
   MACHINE=apollo-qvp bitbake -e gem5-native > /tmp/apollo-gem5-native.env
   MACHINE=apollo-qvp bitbake-layers show-appends
 )

@@ -29,7 +29,7 @@ Arm 참조 machine/recipe를 재사용하면서 Apollo 소스, 플랫폼 설정,
 | Machine | [conf/machine/apollo-qvp.conf](../../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf) | 참조 상속, firmware deploy 및 제품 ESP 파일 |
 | Component 통합 | [Linux common](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc), [firmware common](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/images/firmware-apollo-common.inc) | 소스·설정 선택과 조립 의존성 |
 | Host 도구 | [recipes-devtools/qbox](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-devtools/qbox) | native compile/install/sysroot |
-| 디스크 구조 | [wic](../../../../hsoc-stack/yocto/meta-hsoc-bsp/wic) | 제품/BSP 파티션 명세 |
+| 디스크 구조 | [wic](../../../../hsoc-stack/yocto/meta-hsoc-bsp/files/wic) | 제품/BSP 파티션 명세 |
 
 ### Build Architecture
 

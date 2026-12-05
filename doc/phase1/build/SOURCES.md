@@ -74,7 +74,7 @@
 - [nexios-initramfs-image.bb](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/nexios-initramfs-image.bb): 제품 verity 태스크 의존, `.verity.env`의 initramfs 포함.
 - [auto-ad-nexios-uki-ab.bbclass](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/classes/auto-ad-nexios-uki-ab.bbclass): kernel/initrd/DTB/stub 입력, A/B cmdline, ESP 파일, UEFI 서명 기본 정책.
 - [upstream uki.bbclass](../../../layers/poky/meta/classes-recipe/uki.bbclass): initramfs 및 native 도구 의존, `do_uki` 순서.
-- [제품 WKS](../../../hsoc-stack/yocto/meta-hsoc-bsp/wic/apollo-qvp-auto-ad-nexios-ab.wks.in): 파티션 크기·label, verity rawcopy.
+- [제품 WKS](../../../hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-auto-ad-nexios-ab.wks.in): 파티션 크기·label, verity rawcopy.
 - [BSP recipe](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/nexios-bsp-initramfs.bb): cpio.gz/WIC, dm-verity 제거, BSP UKI 명칭과 태스크 순서.
 - [Apollo machine](../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf): `pn-nexios-image`에서 systemd-boot aliases/script 추가. BSP는 직접 slot UKI 경로다.
 

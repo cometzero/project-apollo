@@ -30,7 +30,7 @@ inside the build directory:
 
 ```bash
 workspace_dir="$PWD"
-source layers/poky/oe-init-build-env build
+source layers/openembedded-core/oe-init-build-env build
 
 MACHINE=apollo-qvp \
   "$workspace_dir/.codex/skills/yocto-dev/scripts/update_kernel_defconfig.sh" \
@@ -82,7 +82,7 @@ affected machine only. Inspect the effective task for fragment merge commands.
 Example for a shared change:
 
 ```bash
-source layers/poky/oe-init-build-env build
+source layers/openembedded-core/oe-init-build-env build
 for machine in apollo-qvp apollo-fvp; do
   MACHINE="$machine" bitbake -e virtual/kernel |
     sed -n '/^do_kernel_configme()/,/^}/p'

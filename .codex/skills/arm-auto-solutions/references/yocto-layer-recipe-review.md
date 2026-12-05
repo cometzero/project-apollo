@@ -26,7 +26,7 @@ Route Yocto metadata reviews to `yocto-expert`. Route runtime-only failures to
 3. Inspect recipes for identity, license, reproducible source fetch, patch
    status, correct class inheritance, dependency scope, package contents, and
    package-scoped QA exceptions.
-4. Source `layers/poky/oe-init-build-env build`, then use
+4. Source `layers/openembedded-core/oe-init-build-env build`, then use
    `bitbake-layers show-*` for layer graph and append/overlay evidence.
 5. Use `bitbake <recipe> -c package_qa` and `-c populate_lic` before claiming
    recipe validation.

@@ -2,8 +2,9 @@
 
 This workspace builds the Apollo QVP software stack and runs it on QBox. Arm
 FVP is kept as the reference platform for comparison, qualification, and
-source-level debugging. The active Yocto baseline is `apollo-qvp`, RD-Aspen
-`cfg2`, four Primary Compute CPUs, and `build/tmp_baremetal`.
+source-level debugging. The Yocto baseline is Arm Zena CSS v2.3 (Wrynose)
+with `apollo-qvp`, RD-Aspen `cfg2`, four Primary Compute CPUs and
+`build/tmp_baremetal`.
 
 ## Source Structure
 
@@ -97,6 +98,23 @@ validation commands and unsupported peripherals.
 
 ## Yocto Build
 
+The build uses the split OE-Core, BitBake and meta-yocto repositories.
+The release locks ten repository revisions. Apollo also pins Wrynose
+`meta-security` for its dm-verity images. The wrapper uses Python 3 with
+PyYAML to apply the Arm kas patch series for `meta-arm` and
+`meta-secure-core` under `.work/wrynose-layers/`.
+
+For an FVP build, set `FVP_CSS_ZENA_CFG2` to the absolute path of the
+installed Cfg2 11.32.5 executable before invoking the wrapper. The
+release recipe verifies the model and Crypto plugin.
+
+When migrating a populated Walnascar checkout, a fresh build directory
+keeps the previous artifacts available for comparison:
+
+```bash
+BUILD_DIR="$PWD/build/wrynose-qvp" ./yocto_build.sh --machine apollo-qvp --dry-run
+```
+
 The active template is:
 
 ```text
@@ -145,10 +163,10 @@ build/conf/bblayers.conf
 build/conf/templateconf.cfg
 ```
 
-Initialize BitBake manually when a targeted task is more appropriate:
+For a build already initialized by the wrapper, enter the same environment for a targeted task:
 
 ```bash
-source layers/poky/oe-init-build-env build
+source layers/openembedded-core/oe-init-build-env build
 bitbake <recipe> -c <task>
 ```
 
@@ -164,7 +182,7 @@ and use the `$yocto-dev` skill helper:
 
 ```bash
 workspace_dir="$PWD"
-source layers/poky/oe-init-build-env build
+source layers/openembedded-core/oe-init-build-env build
 MACHINE=apollo-qvp \
   "$workspace_dir/.codex/skills/yocto-dev/scripts/update_kernel_defconfig.sh" \
   CONFIG_IKCONFIG=y CONFIG_PROC_FS=y CONFIG_IKCONFIG_PROC=y

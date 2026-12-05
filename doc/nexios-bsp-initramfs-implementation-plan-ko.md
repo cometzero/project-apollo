@@ -53,9 +53,9 @@ partition만 유지한다. A/B UKI는 `boot` 안의 `EFI/Linux/a-slot`과
 `EFI/Linux/b-slot`에 배치하고 각 디렉터리의 `metadata`로 slot identity를
 검증한다. 8 GiB dm-verity root partition 두 개와 `rootrw`, `data`
 partition은 만들지 않는다. 현재 제품 WKS의 partition 구성은
-`hsoc-stack/yocto/meta-hsoc-bsp/wic/apollo-qvp-auto-ad-nexios-ab.wks.in:11-20`
+`hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-auto-ad-nexios-ab.wks.in:11-20`
 및
-`hsoc-stack/yocto/meta-hsoc-bsp/wic/apollo-fvp-auto-ad-nexios-ab.wks.in:11-20`
+`hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-fvp-auto-ad-nexios-ab.wks.in:11-20`
 에 정의되어 있다.
 
 ## 3. 요구사항별 외부 계약
@@ -159,8 +159,8 @@ tmp_baremetal/deploy/images/${MACHINE}/
 
 machine별 신규 WKS를 추가한다.
 
-- `hsoc-stack/yocto/meta-hsoc-bsp/wic/apollo-fvp-nexios-bsp-initramfs.wks.in`
-- `hsoc-stack/yocto/meta-hsoc-bsp/wic/apollo-qvp-nexios-bsp-initramfs.wks.in`
+- `hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-fvp-nexios-bsp-initramfs.wks.in`
+- `hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-nexios-bsp-initramfs.wks.in`
 
 partition은 다음 두 개만 둔다.
 

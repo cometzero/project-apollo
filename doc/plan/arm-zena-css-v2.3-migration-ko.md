@@ -82,11 +82,19 @@ BitBake가 실제 적용한 U-Boot 19개 패치의 소스 tree는 `efaf927aea5b`
 ## 제품 저장소에 반영할 순서
 
 1. **제품 기준과 참조 태그를 고정했다.** 루트 `work/apollo-qbox-upgrade-20261201`의 `eed90793e235`에서 `work/arm-zena-css-v2.3`을 분기했다. 이 커밋에는 Linux in-tree 모듈, 두 제품 Yocto 레이어, AutoSD 변경 및 Xen `7b12c6964b53`가 포함돼 있다. 준비 브랜치에서 두 참조 저장소를 위 표의 공식 v2.3 태그로 고정했다.
-2. **Wrynose에서 참조와 같은 공급자 조합을 만든다.** 준비 브랜치의 제품 레이어와 Poky는 아직 Walnascar다. Wrynose용 외부 레이어 10개의 리비전은 `sw-ref-stack/yocto/kas/repos.pinned.yml`에서 가져온다. `meta-arm` 4개와 `meta-secure-core` 1개는 이번 kas 구성이 적용한 레이어 패치다. 종전 `meta-arm`에 누적된 레이어 패치 37개를 개별 이식 대상으로 잡으면 동일 변경이 다시 들어간다. `yocto_build.sh`와 양쪽 템플릿에서 `layers/poky`를 OE-Core의 `oe-init-build-env`, 독립 BitBake 및 meta-yocto 경로로 전환한다. 제품 레이어의 `LAYERSERIES_COMPAT`와 실제 override·class·unpack 경로를 함께 수정한다. [릴리스 레이어 lock](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack/-/blob/v2.3/yocto/kas/repos.pinned.yml) · [실제 적용된 SHA·패치](../../build/fvp-boot/zena-css-v2.3-reference-20261202-m2RzomDt/release-pins.json)
+2. **Wrynose 레이어로 전환했다.** 제품은 `sw-ref-stack/yocto/kas/repos.pinned.yml`의 리비전 10개와 dm-verity용 `meta-security`의 Wrynose 리비전 `3b3a25cf5d2d`를 고정한다. 빌드 진입점은 독립 OE-Core·BitBake를 사용한다. FVP·QVP·Xen 템플릿은 `meta-yocto/meta-poky`와 `meta-arm-bsp-extras`를 포함한다. `scripts/setup/prepare_wrynose_layers.py`가 공식 kas 순서로 `meta-arm` 패치 4개와 `meta-secure-core` 패치 1개를 적용한다. 결과 Git 트리는 각각 `6a333eb9e16e`, `f2205ea357a9`로 v2.3 참조 빌드와 일치한다. [릴리스 레이어 lock](../../sw-ref-stack/yocto/kas/repos.pinned.yml)
 3. **컴포넌트마다 릴리스에서 새 브랜치를 만든다.** 위 표의 원 SHA에서 `apollo/zena-v2.3` 같은 새 분기를 생성한다. 같은 프로파일의 `bitbake -e <recipe>`에서 다중 `SRCREV`, `SRC_URI`, 패치 순서와 하위 저장소를 확정하고, 제품 변경 전 tree를 참조 빌드의 `do_patch` 결과와 대조한다. BitBake가 레이어 패치를 적용하는 fetch 모드와 `externalsrc` 모드에서 패치 적용 주체를 하나로 정한다. 그 위에 표의 후보를 기능 단위로 옮기고 `git range-diff <old-base>..<old-tip> <release-patched>..HEAD`로 누락·흡수·재작성을 기록한다. 이후 `git merge-base --is-ancestor <release-raw> HEAD`와 빌드·기능 검사를 통과한 HEAD를 제품 gitlink로 고정한다.
 4. **펌웨어 인계 지점부터 연결한다.** `meta-hsoc-bsp/recipes-bsp`의 TF-M 작업 디렉터리 참조를 `rse-fw`의 sysroot와 `rse-fw-scripts-native`로 옮긴다. Cfg2에서 RSE의 ROM·OTP/flash, SCP, TF-A BL2/31, OP-TEE/TS, U-Boot 및 SI CL1 이미지를 새 레시피의 주소·크기·서명 규칙으로 묶는다. 각 도메인의 UART로 RSE provisioning/ready, SCP의 AP release, TF-A/OP-TEE 인계, U-Boot의 UEFI 슬롯 선택, SI CL1 CAM 준비를 순서대로 확인한다. [참조 펌웨어 조립 레시피](https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/arm-zena-css/-/blob/v2.3/yocto/meta-zena-css-bsp/recipes-bsp/images/firmware-fvp-rd-aspen.bb)
 5. **제품 커널·이미지를 이식한다.** `auto-ad-nexios.conf`와 `nexios-image.bb`의 EWAOL/Cassini 의존을 새 distro·이미지 feature에 매핑하고 A/B UKI, dm-verity/rootrw, 계정·서비스, capsule·롤백 및 BSP initramfs 동작을 유지한다. QVP/FVP defconfig와 Linux/OOT 이력은 아래 표대로 합친다. `run_fvp.sh`, `run_qbox_yocto.sh`, QBox provider와 AutoSD 도구는 실제 `DEPLOY_DIR_IMAGE`·provider 산출물을 사용하도록 정리한다. 기존 제품이 별도 `TMPDIR`을 유지할 경우에도 그 값은 실제 BitBake 설정에서 확인한다.
 6. **FVP를 기준으로 QBox와 Xen을 검증한다.** 먼저 제품 `apollo-fvp`에서 BSP와 제품 이미지의 부트를 재현한다. QBox, libqemu, qbox-platform은 새 펌웨어가 실제 사용하는 MMIO·IRQ·SCMI 메시지 차이를 추적해 모델·Lua·테스트를 함께 갱신한다. 이후 `apollo-qvp`의 같은 부트 체인, Xen DomC/DomD/DomU, AutoSD RPM 및 부팅을 확인한다. Cfg4 Vision이나 라이선스가 필요한 MBIST는 각각 별도의 변형·입력·시험 증거를 붙인다.
+
+### Apollo Wrynose 빌드 검증
+
+QVP·FVP에서 `nexios-image`와 `nexios-bsp-initramfs`의 BitBake 의존성 그래프를 생성했다. Xen 구성에서는 14,096개 레시피를 오류 없이 파싱했다. `apollo-xen-guests:do_deploy`는 DomC·DomU의 Zephyr 배포와 DomD의 Linux initramfs 완료 태스크에 의존한다. [QVP 그래프](../../build/wrynose-validation/graph-qvp.log) · [FVP 그래프](../../build/wrynose-validation/graph-fvp.log) · [Xen 그래프](../../build/wrynose-validation/xen/task-depends.dot)
+
+별도 빌드 디렉터리에서 QVP의 `nexios-bsp-init` 소스를 풀고 `fiptool-native 2.14.1`을 컴파일했다. 생성한 호스트 도구가 공식 Cfg2 참조 이미지의 `fip_with_bl2.bin`에서 BL2·BL31·BL32·BL33을 포함한 15개 항목을 읽었다. FVP 구성에서는 `fvp-rd-aspen-native:do_check_fvp`가 Cfg2 11.32.5의 실행 파일과 Crypto 플러그인을 확인했다. [QVP 컴파일](../../build/wrynose-validation/compile-fiptool.log) · [FIP 내용](../../build/wrynose-validation/fiptool-info.log) · [FVP 모델 검사](../../build/wrynose-validation/check-fvp.log)
+
+QVP의 다음 펌웨어 조립에는 같은 `bl1_main`에 맞춰 프로비저닝한 64 KiB OTP가 필요하다. 공식 `rse-fw`는 이 QVP용 OTP를 제공하지 않는다. 제품 이미지 생성과 첫 부팅은 아래 이식 절차에서 검증한다.
 
 ### RSE·SCP의 첫 부팅 조건
 

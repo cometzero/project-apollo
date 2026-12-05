@@ -42,7 +42,7 @@ Rootfs 내용이 달라지면 hash도 달라지므로 기존 initramfs의 hash �
 두 slot은 같은 kernel/rootfs에서 시작해도 cmdline의 `root=PARTLABEL=rootro_a`와 `rootro_b`가 다르다.
 Kernel binary가 바뀌면 같은 파일명이어도 UKI가 다시 만들어져야 하므로 class는 kernel 파일 checksum을 task input에 포함한다.
 
-**④ WIC에 배치한다.** [QVP WKS](../../../../hsoc-stack/yocto/meta-hsoc-bsp/wic/apollo-qvp-auto-ad-nexios-ab.wks.in)는 verified ext4를 root A/B에 `rawcopy`한다.
+**④ WIC에 배치한다.** [QVP WKS](../../../../hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-auto-ad-nexios-ab.wks.in)는 verified ext4를 root A/B에 `rawcopy`한다.
 일반 rootfs plugin으로 filesystem을 다시 만들면 기존 byte layout과 hash payload가 달라지므로 verity와 맞지 않는다.
 ESP에는 UKI와 boot manager가, `misc`에는 slot boot-state가, writable partition에는 변경 가능한 데이터가 들어간다.
 
