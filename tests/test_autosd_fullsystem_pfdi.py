@@ -19,7 +19,7 @@ def artifacts(tmp_path):
         path = image / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(elf)
-    path = root / "apollo_qvp-poky-linux/pfdi-misc-mod/1.0/image/usr/lib/modules/test-rt/updates/pfdi_misc.ko"
+    path = root / "apollo_qvp-poky-linux/linux-yocto-rt/6.18/image/usr/lib/modules/test-rt/kernel/drivers/misc/pfdi_misc.ko"
     path.parent.mkdir(parents=True)
     path.write_bytes(elf)
     return image, path
@@ -30,9 +30,14 @@ def test_inputs_reject_missing_payload(tmp_path):
         module.pfdi_inputs(tmp_path)
 
 
-def test_inputs_record_signed_module_release_and_payload_hashes(tmp_path, monkeypatch):
+@pytest.fixture(autouse=True)
+def module_metadata(monkeypatch):
+    monkeypatch.setattr(subprocess, "check_output", lambda args, **kwargs:
+                        "Y" if args[2] == "intree" else "test-rt SMP preempt_rt aarch64")
+
+
+def test_inputs_record_signed_module_release_and_payload_hashes(tmp_path):
     artifacts(tmp_path)
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "test-rt SMP preempt_rt aarch64")
     inputs = module.pfdi_inputs(tmp_path)
     assert len(inputs) == 5
     assert inputs["pfdi_misc.ko"]["release"] == "test-rt"
@@ -40,17 +45,16 @@ def test_inputs_record_signed_module_release_and_payload_hashes(tmp_path, monkey
     assert all(len(value["sha256"]) == 64 for value in inputs.values())
 
 
-def test_inputs_reject_other_architecture(tmp_path, monkeypatch):
+def test_inputs_reject_other_architecture(tmp_path):
     image, _ = artifacts(tmp_path)
     (image / "usr/bin/pfdi-cli").write_bytes(b"not arm executable")
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "test-rt SMP")
     with pytest.raises(ValueError, match="AArch64"):
         module.pfdi_inputs(tmp_path)
 
 
 def test_inputs_reject_release_mismatch(tmp_path, monkeypatch):
     artifacts(tmp_path)
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "wrong-release SMP")
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **k: "wrong-release SMP")
     with pytest.raises(ValueError, match="disagree"):
         module.pfdi_inputs(tmp_path)
 
@@ -68,9 +72,8 @@ def test_service_only_full_system_and_real_calls_verified():
     subprocess.run(["sh", "-n"], input=module.CHECK, text=True, check=True)
 
 
-def test_install_does_not_start_smc_on_ap_only_and_preserves_failure(tmp_path, monkeypatch):
+def test_install_does_not_start_smc_on_ap_only_and_preserves_failure(tmp_path):
     artifacts(tmp_path)
-    monkeypatch.setattr(module.subprocess, "check_output", lambda *a, **k: "test-rt SMP")
     commands = module.install_commands(module.pfdi_inputs(tmp_path), "/var/tmp/owned")
     command = "; ".join(commands)
     for required in ("uname -r", "sha256sum -c", "restorecon", "--list /usr/bin/pfdi-sample-app", "systemctl restart"):
@@ -78,7 +81,9 @@ def test_install_does_not_start_smc_on_ap_only_and_preserves_failure(tmp_path, m
     assert "grep -qw apollo.fullsystem=1 /proc/cmdline" in command
     assert "modules-load.d" not in command
     assert "|| true" not in command
-    assert "rm " not in command
+    assert "/usr/lib/modules/test-rt/kernel/drivers/misc/pfdi_misc.ko" in command
+    assert "rm -f -- /usr/lib/modules/test-rt/updates/pfdi_misc.ko" in command
+    assert command.count("rm ") == 1
     subprocess.run(["sh", "-n"], input=command, text=True, check=True)
     prepared = "; ".join(module.install_commands(module.pfdi_inputs(tmp_path), "/var/tmp/owned", prepare_only=True))
     assert "INSTALLED_NOT_STARTED" in prepared

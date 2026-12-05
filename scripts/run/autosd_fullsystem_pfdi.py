@@ -6,9 +6,9 @@ monitoring is separate evidence and must never be inferred from a running PID.
 """
 import hashlib
 from pathlib import Path
-import re
 import shlex
-import subprocess
+
+from autosd_fullsystem_modules import kernel_module_input, legacy_module_path
 
 
 SERVICE = """[Unit]
@@ -73,25 +73,20 @@ def _aarch64(path):
 def pfdi_inputs(build_dir):
     work = Path(build_dir) / "tmp_baremetal/work"
     root = _one(work.glob("*/platform-fault-detection/*/image"), "PFDI image")
-    module = _one(work.glob("apollo_qvp-poky-linux/pfdi-misc-mod/*/image/usr/lib/modules/*/updates/pfdi_misc.ko"), "pfdi_misc module")
-    vermagic = subprocess.check_output(["modinfo", "-F", "vermagic", str(module)], text=True).strip()
-    release = vermagic.split()[0] if vermagic else ""
-    if not re.fullmatch(r"[A-Za-z0-9_.+-]+", release) or module.parent.parent.name != release:
-        raise ValueError("PFDI module path and vermagic release disagree")
+    module = kernel_module_input(build_dir, "misc/pfdi_misc.ko")
+    _aarch64(Path(module["path"]))
     entries = {
-        "pfdi_misc.ko": (module, f"/usr/lib/modules/{release}/updates/pfdi_misc.ko", "0644"),
         "pfdi-sample-app": (root / "usr/bin/pfdi-sample-app", "/usr/bin/pfdi-sample-app", "0755"),
         "pfdi-cli": (root / "usr/bin/pfdi-cli", "/usr/bin/pfdi-cli", "0755"),
         "libpfdi.so.1": ((root / "usr/lib/libpfdi.so.1").resolve(), "/usr/lib64/libpfdi.so.1", "0755"),
         "pfdi_test_config_0.pack": (root / "etc/pfdi/pfdi_test_config_0.pack", "/etc/pfdi/pfdi_test_config_0.pack", "0644"),
     }
-    result = {}
+    result = {"pfdi_misc.ko": dict(module, mode="0644")}
     for name, (path, target, mode) in entries.items():
         if name != "pfdi_test_config_0.pack":
             _aarch64(path)
         result[name] = {"path": str(path), "target": target, "mode": mode,
                         "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-    result["pfdi_misc.ko"].update(release=release, vermagic=vermagic)
     return result
 
 
@@ -114,7 +109,8 @@ def install_commands(inputs, remote, *, prepare_only=False):
         source = remote + "/" + name
         commands += ["printf '%s\\n' " + q(digest + "  " + source) + " | sha256sum -c -",
                      "install -D -m " + mode + " " + q(source) + " " + q(target), "restorecon " + q(target)]
-    commands += ["ldconfig", "/lib/ld-linux-aarch64.so.1 --list /usr/bin/pfdi-sample-app",
+    commands += ["rm -f -- " + q(legacy_module_path(inputs["pfdi_misc.ko"])),
+                 "ldconfig", "/lib/ld-linux-aarch64.so.1 --list /usr/bin/pfdi-sample-app",
                  "depmod -a " + q(release), "systemctl daemon-reload",
                  "systemctl enable apollo-pfdi.service"]
     if prepare_only:
