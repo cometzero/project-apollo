@@ -3,19 +3,22 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "arm-zena-css/components/safety_island/zephyr/src"
 PATCH = ROOT / "hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/zephyr-kernel/files/0001-veth-restore-resource-table-on-reattach.patch"
 
 
-def test_reattach_publication_and_fail_closed(tmp_path):
+@pytest.mark.parametrize("minor", [1, 4], ids=["zephyr-4.1", "zephyr-4.4"])
+def test_reattach_publication_and_fail_closed(tmp_path, minor):
     target = tmp_path / "drivers/ethernet/veth_rpmsg.c"
     target.parent.mkdir(parents=True)
     shutil.copyfile(REFERENCE / "drivers/ethernet/veth_rpmsg.c", target)
     subprocess.run(["patch", "--batch", "--fuzz=0", "-p1", "-i", str(PATCH)],
                    cwd=tmp_path, check=True, capture_output=True)
     source = target.read_text()
-    functions = source[source.index("static int restore_rsc_table("):
+    functions = source[source.index("static const struct fw_resource_table *get_rsc_template("):
                        source.index("void load_rsc_table(")]
     send = source[source.index("int veth_rpmsg_send("):
                   source.index("static int veth_rpmsg_start(")]
@@ -69,7 +72,14 @@ static int rpmsg_trysend(void *ept, void *buf, size_t size) {
 static struct fw_resource_table template = {{1,1}, 42}, shared;
 static unsigned char rings[128];
 static int size = sizeof(template), seq, destroyed, fenced, acked, setup, notified;
-static void rsc_table_get(struct fw_resource_table **p, int *n) { *p=&template; *n=size; }
+#define ZEPHYR_VERSION(a,b,c) (((a) << 16) | ((b) << 8) | (c))
+#define ZEPHYR_VERSION_CODE ZEPHYR_VERSION(4, MOCK_ZEPHYR_MINOR, 0)
+#if MOCK_ZEPHYR_MINOR < 2
+static void rsc_table_get(struct fw_resource_table **p, int *n)
+#else
+static void rsc_table_get(void **p, int *n)
+#endif
+{ *p=&template; *n=size; }
 static void veth_rpmsg_destroy_vdev(struct veth_rpmsg_ctx *c) { destroyed=++seq; }
 static int veth_rpmsg_setup_vdev(struct veth_rpmsg_ctx *c) { setup++; return 0; }
 static int rproc_virtio_notified(void *v, int id) { notified++; return 0; }
@@ -131,7 +141,7 @@ int main(void) {
 '''
     unit = tmp_path / "reattach.c"
     unit.write_text(harness + functions + send + cases)
-    subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", "-Wno-unused-function",
+    subprocess.run(["cc", f"-DMOCK_ZEPHYR_MINOR={minor}", "-std=c11", "-Wall", "-Werror", "-Wno-unused-function",
                     str(unit), "-o", str(tmp_path / "reattach")], check=True)
     subprocess.run([str(tmp_path / "reattach")], check=True, timeout=5)
 
