@@ -45,7 +45,7 @@ def create_qboxconf(
     include_debug_symbols: bool = False,
     ap_cpu_count: str | None = None,
 ) -> Path:
-    components_dir = yocto_build / "tmp_baremetal/sysroots-components/x86_64"
+    components_dir = yocto_build / "tmp/sysroots-components/x86_64"
     provider_root = components_dir / "qbox-apollo-qvp-native/usr"
     bindir = provider_root / "bin"
     libdir = provider_root / "lib"
@@ -53,7 +53,7 @@ def create_qboxconf(
     data_dir = provider_root / "share/qbox"
     recipe_sysroot_native = (
         yocto_build
-        / "tmp_baremetal/work/x86_64-linux/qbox-apollo-qvp-native/1.0/recipe-sysroot-native"
+        / "tmp/work/x86_64-linux/qbox-apollo-qvp-native/1.0/recipe-sysroot-native"
     )
 
     touch_file(bindir / "platforms-vp")
@@ -72,7 +72,7 @@ def create_qboxconf(
             "data_dir": str(data_dir),
         },
         "sysroot": {
-            "components_dir": str(yocto_build / "tmp_baremetal/sysroots-components"),
+            "components_dir": str(yocto_build / "tmp/sysroots-components"),
             "recipe_sysroot_native": str(recipe_sysroot_native),
         },
         "exe": "platforms-vp",
@@ -109,8 +109,8 @@ def create_yocto_tree(
     yocto_build = tmp_path / "yocto-build"
     if build_dir_name != "yocto-build":
         yocto_build = tmp_path / build_dir_name
-    deploy = yocto_build / f"tmp_baremetal/deploy/images/{machine}"
-    work = yocto_build / f"tmp_baremetal/work/{machine.replace('-', '_')}-poky-linux"
+    deploy = yocto_build / f"tmp/deploy/images/{machine}"
+    work = yocto_build / f"tmp/work/{machine.replace('-', '_')}-poky-linux"
     local_build = tmp_path / "local-build"
     qbox_build = local_build / "work/qbox-platform"
 
@@ -501,11 +501,11 @@ def test_run_qbox_yocto_qvp_uses_qboxconf_sysroot_defaults(tmp_path: Path) -> No
 
     # Then: the launcher uses qvp deploy names and the qboxconf provider paths.
     assert result.returncode == 0, result.stderr
-    deploy = tmp_path / "build/tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = tmp_path / "build/tmp/deploy/images/apollo-qvp"
     qboxconf = deploy / "nexios-image-apollo-qvp.qboxconf"
     provider_root = (
         tmp_path
-        / "build/tmp_baremetal/sysroots-components/x86_64/qbox-apollo-qvp-native/usr"
+        / "build/tmp/sysroots-components/x86_64/qbox-apollo-qvp-native/usr"
     )
     bindir = provider_root / "bin"
     data_dir = provider_root / "share/qbox"
@@ -909,7 +909,7 @@ def test_run_qbox_yocto_qvp_rejects_provider_symlink_escape(
     )
     component_root = (
         yocto_build
-        / "tmp_baremetal/sysroots-components/x86_64/qbox-apollo-qvp-native"
+        / "tmp/sysroots-components/x86_64/qbox-apollo-qvp-native"
     )
     evil_component = tmp_path / "evil-component"
     touch_file(evil_component / "usr/bin/platforms-vp")
@@ -953,7 +953,7 @@ def test_run_qbox_yocto_qvp_rejects_provider_symlink_escape(
 def test_run_qbox_yocto_qvp_rejects_sysroot_path_outside_build(
     tmp_path: Path,
 ) -> None:
-    # Given: an otherwise valid QVP qboxconf with a recipe sysroot outside tmp_baremetal/work.
+    # Given: an otherwise valid QVP qboxconf with a recipe sysroot outside tmp/work.
     yocto_build, deploy, _work, _local_build, _conf = create_yocto_tree(
         tmp_path,
         machine="apollo-qvp",

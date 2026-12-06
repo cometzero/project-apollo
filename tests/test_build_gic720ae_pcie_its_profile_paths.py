@@ -76,7 +76,7 @@ def test_cli_rejects_case_variant_symlink_without_writing(tmp_path: Path) -> Non
 
 
 def test_cli_rejects_active_default_root_without_writing() -> None:
-    output = ROOT / "build/tmp_baremetal/todo5-invalid-output-root"
+    output = ROOT / "build/tmp/todo5-invalid-output-root"
     assert not output.exists()
 
     result = run_builder(output, machine="invalid-machine")

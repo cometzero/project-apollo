@@ -3258,7 +3258,7 @@ def host_sram_backing_result(
 def default_bl2_map(root: Path) -> Path:
     return (
         root
-        / "build/tmp_baremetal/work/fvp_rd_aspen-poky-linux"
+        / "build/tmp/work/fvp_rd_aspen-poky-linux"
         / "trusted-firmware-m/2.2.2+git/build/bin/bl2.map"
     )
 
@@ -3266,7 +3266,7 @@ def default_bl2_map(root: Path) -> Path:
 def default_rse_bl2_elf(root: Path) -> Path:
     return (
         root
-        / "build/tmp_baremetal/work/fvp_rd_aspen-poky-linux"
+        / "build/tmp/work/fvp_rd_aspen-poky-linux"
         / "trusted-firmware-m/2.2.2+git/build/bin/bl2.elf"
     )
 
@@ -3274,7 +3274,7 @@ def default_rse_bl2_elf(root: Path) -> Path:
 def default_rse_bl1_2_elf(root: Path) -> Path:
     return (
         root
-        / "build/tmp_baremetal/work/fvp_rd_aspen-poky-linux"
+        / "build/tmp/work/fvp_rd_aspen-poky-linux"
         / "trusted-firmware-m/2.2.2+git/build/bin/bl1_2.elf"
     )
 
@@ -3282,7 +3282,7 @@ def default_rse_bl1_2_elf(root: Path) -> Path:
 def default_bl1_1_map(root: Path) -> Path:
     return (
         root
-        / "build/tmp_baremetal/work/fvp_rd_aspen-poky-linux"
+        / "build/tmp/work/fvp_rd_aspen-poky-linux"
         / "trusted-firmware-m/2.2.2+git/build/bin/bl1_1.map"
     )
 
@@ -5400,7 +5400,7 @@ def write_result(
 
 def build_parser() -> argparse.ArgumentParser:
     root = workspace_root()
-    deploy = root / "build/tmp_baremetal/deploy/images/fvp-rd-aspen"
+    deploy = root / "build/tmp/deploy/images/fvp-rd-aspen"
     parser = argparse.ArgumentParser(
         description="Run or preflight the QBox Apollo RSE-oriented boot path."
     )

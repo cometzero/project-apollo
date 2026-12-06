@@ -38,7 +38,7 @@ def logical_path(path: Path) -> Path:
 
 def validate_isolated_paths(args: argparse.Namespace, workspace: Path) -> None:
     output = args.output_root.resolve()
-    active_tmp = (workspace / "build/tmp_baremetal").resolve()
+    active_tmp = (workspace / "build/tmp").resolve()
     active_deploy = (active_tmp / "deploy").resolve()
     resolved_paths: list[Path] = []
     for name in ("tmpdir", "deploy_dir", "deploy_dir_image", "sstate_dir"):
@@ -489,7 +489,7 @@ def main() -> int:
             fail("isolated_package_missing")
         compare_default(
             workspace,
-            workspace / "build/tmp_baremetal/deploy/images/apollo-qvp",
+            workspace / "build/tmp/deploy/images/apollo-qvp",
             args.default_deploy_manifest,
             args.output_root / "default-deploy-after.json",
         )

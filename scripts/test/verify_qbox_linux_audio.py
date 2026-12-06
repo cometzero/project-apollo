@@ -184,7 +184,7 @@ def parse_args():
     parser.add_argument('--tests', choices=('all', 'memory', 'wav'), default='all')
     args = parser.parse_args()
     args.dtb = args.dtb or deployment_dtb(
-        ROOT / 'build/tmp_baremetal/deploy/images/apollo-qvp', 'nexios-bsp-initramfs')
+        ROOT / 'build/tmp/deploy/images/apollo-qvp', 'nexios-bsp-initramfs')
     return args
 
 

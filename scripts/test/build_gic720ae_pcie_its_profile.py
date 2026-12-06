@@ -98,7 +98,7 @@ def build(args: argparse.Namespace) -> JsonObject:
         raise ProfileError("output_root_not_empty", str(layout.root))
     for path in (layout.tmp, layout.deploy_image, layout.sstate, layout.logs, layout.artifacts):
         path.mkdir(parents=True, exist_ok=True)
-    default_root = workspace / "build/tmp_baremetal/deploy/images/apollo-fvp"
+    default_root = workspace / "build/tmp/deploy/images/apollo-fvp"
     before_manifest = deploy_manifest(default_root)
     before_path = layout.root / "default-deploy-before.json"
     write_json(before_path, before_manifest)

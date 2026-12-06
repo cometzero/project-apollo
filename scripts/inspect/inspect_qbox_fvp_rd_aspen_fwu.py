@@ -540,7 +540,7 @@ def write_summary(report: dict[str, object], path: Path) -> None:
 
 def parse_args() -> argparse.Namespace:
     root = workspace_root()
-    deploy = root / "build/tmp_baremetal/deploy/images/fvp-rd-aspen"
+    deploy = root / "build/tmp/deploy/images/fvp-rd-aspen"
     parser = argparse.ArgumentParser(
         description="Inspect RD-Aspen FWU flash banks, metadata, and capsule media."
     )

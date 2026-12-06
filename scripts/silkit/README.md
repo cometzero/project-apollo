@@ -21,7 +21,7 @@ Yocto가 compiler·CMake·Ninja·라이선스와 의존성을 관리하며 Ubunt
 
 실행 경로는 `${DEPLOY_DIR}/../../vmcu-silkit-native/vmcu-silkit-native.json`의
 `executable`, `registry_executable`, `library_path`로 결정한다. 기본 deploy는
-`build/tmp_baremetal/deploy/images/apollo-qvp`이며 `--deploy-dir` 또는
+`build/tmp/deploy/images/apollo-qvp`이며 `--deploy-dir` 또는
 `DEPLOY_DIR`/`YOCTO_BUILD_DIR`로 변경할 수 있다. 명시적
 `QBOX_SILKIT_BINARY`, `QBOX_SILKIT_REGISTRY_BINARY`, `QBOX_SILKIT_LIBRARY_PATH`
 override도 지원한다. library path는 SIL Kit 자식 process에만 적용한다.

@@ -15,7 +15,7 @@ def provider(deploy=None, binary=None, registry=None, external=False, dry_run=Fa
     root = Path(__file__).resolve().parents[2]
     deploy = Path(deploy or os.environ.get("DEPLOY_DIR") or (
         Path(os.environ.get("YOCTO_BUILD_DIR", root / "build")) /
-        "tmp_baremetal/deploy/images" / os.environ.get("MACHINE", "apollo-qvp")))
+        "tmp/deploy/images" / os.environ.get("MACHINE", "apollo-qvp")))
     manifest = deploy / "../../vmcu-silkit-native/vmcu-silkit-native.json"
     binary = binary or os.environ.get("QBOX_SILKIT_BINARY")
     registry = registry or os.environ.get("QBOX_SILKIT_REGISTRY_BINARY")

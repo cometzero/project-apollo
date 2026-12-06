@@ -403,7 +403,7 @@ def main() -> int:
     if args.ssh_port is not None and not 1024 <= args.ssh_port <= 65535:
         raise ValueError("--ssh-port must be 1024..65535")
     deploy = (
-        args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp"
+        args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp"
     ).absolute()
     image = "nexios-bsp-initramfs" if args.bsp else "nexios-image"
     default_qboxconf = deploy / f"{image}-apollo-qvp.qboxconf"

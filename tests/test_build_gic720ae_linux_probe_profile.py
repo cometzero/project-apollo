@@ -32,8 +32,8 @@ def arguments(output: Path) -> argparse.Namespace:
 @pytest.mark.parametrize(
     ("field", "path"),
     (
-        ("tmpdir", ROOT / "build/tmp_baremetal"),
-        ("deploy_dir", ROOT / "build/tmp_baremetal/deploy"),
+        ("tmpdir", ROOT / "build/tmp"),
+        ("deploy_dir", ROOT / "build/tmp/deploy"),
     ),
 )
 def test_builder_rejects_active_default_paths(

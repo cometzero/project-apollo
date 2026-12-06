@@ -224,7 +224,7 @@ def run_mode(args, output, serve, mode, port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', type=Path, required=True)
-    deploy = ROOT / 'build/tmp_baremetal/deploy/images/apollo-qvp'
+    deploy = ROOT / 'build/tmp/deploy/images/apollo-qvp'
     parser.add_argument('--rootfs', type=Path, default=deploy / 'nexios-bsp-initramfs-apollo-qvp.wic')
     parser.add_argument('--qboxconf', type=Path, default=deploy / 'nexios-bsp-initramfs-apollo-qvp.qboxconf')
     parser.add_argument('--timeout', type=int, default=1800)

@@ -63,7 +63,7 @@ validate_platform_contract = profile_contract.validate_platform_contract
 verify_reference_gate = profile_contract.verify_reference_gate
 
 DESCRIPTION: Final = "Build gate-bound Apollo QBox PCIe MSI-X and INTx profiles."
-DEFAULT_DEPLOY: Final = ROOT / "build/tmp_baremetal/deploy/images/apollo-qvp"
+DEFAULT_DEPLOY: Final = ROOT / "build/tmp/deploy/images/apollo-qvp"
 DEFAULT_OUT: Final = ROOT / "build/qbox-apollo-qvp/pcie-irq-profile"
 fdt_cells = gic_overlay.fdt_cells
 gic_symbol = gic_overlay.gic_symbol

@@ -308,7 +308,7 @@ def main():
                         help="tricore_executable from the qemu-apollo-native manifest")
     deploy = Path(os.environ.get("DEPLOY_DIR", str(
         Path(os.environ.get("YOCTO_BUILD_DIR", ROOT / "build")) /
-        "tmp_baremetal/deploy/images" / os.environ.get("MACHINE", "apollo-qvp"))))
+        "tmp/deploy/images" / os.environ.get("MACHINE", "apollo-qvp"))))
     parser.add_argument("--firmware", type=Path, default=Path(os.environ.get(
         "QBOX_TC397_FIRMWARE", deploy / "zephyr-vmcu-tc397.elf")))
     parser.add_argument("--participant", type=Path, default=None)

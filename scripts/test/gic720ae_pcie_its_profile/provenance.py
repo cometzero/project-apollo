@@ -181,7 +181,7 @@ def repository_heads(workspace: Path) -> dict[str, str]:
 
 
 def active_sigdata_manifest(workspace: Path) -> list[HashRecord]:
-    stamps = workspace / "build/tmp_baremetal/stamps"
+    stamps = workspace / "build/tmp/stamps"
     paths = sorted(stamps.glob("*/linux-yocto-rt/*.do_kernel_configme.sigdata.*"))
     return [hash_record("active-default-kernel-configme", path) for path in paths]
 

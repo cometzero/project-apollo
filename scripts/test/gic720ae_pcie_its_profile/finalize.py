@@ -126,7 +126,7 @@ def finalize_profile(request: FinalizeRequest) -> JsonObject:
     after_path = layout.root / "default-deploy-after.json"
     write_json(
         after_path,
-        deploy_manifest(workspace / "build/tmp_baremetal/deploy/images/apollo-fvp"),
+        deploy_manifest(workspace / "build/tmp/deploy/images/apollo-fvp"),
     )
     if sha256_file(before_path) != sha256_file(after_path):
         raise ProfileError("default_deploy_contaminated")
@@ -196,7 +196,7 @@ def finalize_profile(request: FinalizeRequest) -> JsonObject:
         "default_fragment_value": "",
     }
     default_deploy: JsonObject = {
-        "root": str((workspace / "build/tmp_baremetal/deploy/images/apollo-fvp").resolve()),
+        "root": str((workspace / "build/tmp/deploy/images/apollo-fvp").resolve()),
         "before_sha256": sha256_file(before_path),
         "after_sha256": sha256_file(after_path),
         "unchanged": True,

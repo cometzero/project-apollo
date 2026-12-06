@@ -238,7 +238,7 @@ resolve_qboxconf_default() {
         return 0
     fi
 
-    local imgdeploy_pattern="${YOCTO_BUILD_DIR}/tmp_baremetal/work/${WORK_PREFIX}-poky-linux/${IMAGE_BASENAME}/*/deploy-${IMAGE_BASENAME}-image-complete"
+    local imgdeploy_pattern="${YOCTO_BUILD_DIR}/tmp/work/${WORK_PREFIX}-poky-linux/${IMAGE_BASENAME}/*/deploy-${IMAGE_BASENAME}-image-complete"
     latest="$(latest_glob "${imgdeploy_pattern}/${IMAGE_BASENAME}-${MACHINE}.qboxconf" || true)"
     if [[ -n "${latest}" ]]; then
         printf '%s\n' "${latest}"
@@ -384,7 +384,7 @@ def validate_trusted_paths(
             f"qboxconf trust error: provider.name must be {EXPECTED_PROVIDER}: {provider_name}"
         )
 
-    tmpdir = yocto_build_dir / "tmp_baremetal"
+    tmpdir = yocto_build_dir / "tmp"
     expected_components_root = (tmpdir / "sysroots-components").resolve(strict=True)
     expected_work_root = (tmpdir / "work").resolve(strict=True)
     configured_components_root = resolve_existing_dir(
@@ -747,7 +747,7 @@ PERSIST_RSE_STATE="${QBOX_PERSIST_RSE_STATE:-1}"
 RESET_RSE_STATE=0
 BSP_MODE=0
 XEN_MODE=0
-YOCTO_TMP_NAME=tmp_baremetal
+YOCTO_TMP_NAME=tmp
 VMCU_DISABLED=0
 VMCU_LINK=uart
 VMCU_ENABLED=0

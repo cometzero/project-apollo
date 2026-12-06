@@ -19,7 +19,7 @@ Canonical names:
 | --- | --- |
 | Yocto machine | `apollo-qvp` |
 | Recommended build directory | `build/` |
-| Deploy image root | `build/tmp_baremetal/deploy/images/apollo-qvp` |
+| Deploy image root | `build/tmp/deploy/images/apollo-qvp` |
 | QBox run config | `nexios-image-apollo-qvp.qboxconf` |
 | QBox image class | `qboxboot` |
 | libqemu native recipe | `qbox-libqemu-native` |
@@ -58,7 +58,7 @@ Build the Apollo QVP image from the repository root:
 The expected deploy image root is:
 
 ```text
-build/tmp_baremetal/deploy/images/apollo-qvp/
+build/tmp/deploy/images/apollo-qvp/
 ```
 
 Expected QVP deploy-visible image names include:
@@ -83,7 +83,7 @@ MACHINE=apollo-qvp bitbake nexios-image -c do_write_qboxboot_conf
 The canonical QBox run config is:
 
 ```text
-build/tmp_baremetal/deploy/images/apollo-qvp/nexios-image-apollo-qvp.qboxconf
+build/tmp/deploy/images/apollo-qvp/nexios-image-apollo-qvp.qboxconf
 ```
 
 The deploy contract is the generated `.qboxconf` plus the native sysroot

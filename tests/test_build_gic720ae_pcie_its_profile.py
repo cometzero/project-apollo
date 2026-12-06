@@ -24,7 +24,7 @@ def test_output_root_rejects_default_deploy() -> None:
     builder = load_builder()
     with pytest.raises(builder.ProfileError) as error:
         builder.ProfileLayout.create(
-            ROOT / "build/tmp_baremetal/deploy/images/apollo-fvp/profile",
+            ROOT / "build/tmp/deploy/images/apollo-fvp/profile",
             ROOT,
         )
     assert error.value.reason == "active_default_path_forbidden"

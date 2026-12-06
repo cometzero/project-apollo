@@ -20,7 +20,7 @@ def test_audio_cli_uses_bsp_selected_dtb(tmp_path, monkeypatch, selected, explic
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, "ROOT", tmp_path)
-    deploy = tmp_path / "build/tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = tmp_path / "build/tmp/deploy/images/apollo-qvp"
     deploy.mkdir(parents=True)
     if selected:
         (deploy / "nexios-bsp-initramfs-apollo-qvp.qboxconf").write_text(

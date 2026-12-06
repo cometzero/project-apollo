@@ -257,7 +257,7 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     deploy = Path(os.environ.get("DEPLOY_DIR", str(
         Path(os.environ.get("YOCTO_BUILD_DIR", ROOT / "build")) /
-        "tmp_baremetal/deploy/images" / os.environ.get("MACHINE", "apollo-qvp"))))
+        "tmp/deploy/images" / os.environ.get("MACHINE", "apollo-qvp"))))
     variant = "zephyr-vmcu-tc397-spi.elf" if args.vmcu_link == "spi" else "zephyr-vmcu-tc397.elf"
     firmware = Path(os.environ.get("QBOX_TC397_FIRMWARE", deploy / variant))
     result["firmware"] = str(firmware.resolve())

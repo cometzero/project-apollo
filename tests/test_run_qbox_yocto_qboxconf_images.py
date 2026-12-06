@@ -19,7 +19,7 @@ def touch_file(path: Path, content: str = "x\n") -> None:
 def create_provider(yocto_build: Path) -> dict[str, str]:
     provider_root = (
         yocto_build
-        / "tmp_baremetal/sysroots-components/x86_64/qbox-apollo-qvp-native/usr"
+        / "tmp/sysroots-components/x86_64/qbox-apollo-qvp-native/usr"
     )
     bindir = provider_root / "bin"
     libdir = provider_root / "lib"
@@ -27,7 +27,7 @@ def create_provider(yocto_build: Path) -> dict[str, str]:
     data_dir = provider_root / "share/qbox"
     recipe_sysroot_native = (
         yocto_build
-        / "tmp_baremetal/work/x86_64-linux/qbox-apollo-qvp-native/1.0/recipe-sysroot-native"
+        / "tmp/work/x86_64-linux/qbox-apollo-qvp-native/1.0/recipe-sysroot-native"
     )
 
     touch_file(bindir / "platforms-vp")
@@ -79,7 +79,7 @@ def write_qboxconf(
             "data_dir": provider["data_dir"],
         },
         "sysroot": {
-            "components_dir": str(yocto_build / "tmp_baremetal/sysroots-components"),
+            "components_dir": str(yocto_build / "tmp/sysroots-components"),
             "recipe_sysroot_native": provider["recipe_sysroot_native"],
         },
         "exe": "platforms-vp",
@@ -92,8 +92,8 @@ def write_qboxconf(
 
 def create_tree(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     yocto_build = tmp_path / "build"
-    deploy = yocto_build / "tmp_baremetal/deploy/images/apollo-qvp"
-    work = yocto_build / "tmp_baremetal/work/apollo_qvp-poky-linux"
+    deploy = yocto_build / "tmp/deploy/images/apollo-qvp"
+    work = yocto_build / "tmp/work/apollo_qvp-poky-linux"
     imgdeploy = work / "nexios-image/1.0/deploy-nexios-image-image-complete"
     create_deploy_artifacts(deploy, work)
     return yocto_build, deploy, work, imgdeploy
@@ -300,8 +300,8 @@ def test_xen_uses_its_own_provider_and_disk(tmp_path: Path) -> None:
     touch_file(deploy / (name + ".wic"))
     conf = deploy / (name + ".qboxconf")
     write_qboxconf(conf, build, {"rootfs_wic": name + ".wic"})
-    conf.write_text(conf.read_text().replace("tmp_baremetal", "tmp_xen"))
-    (build / "tmp_baremetal").rename(build / "tmp_xen")
+    conf.write_text(conf.read_text().replace(f"{build}/tmp/", f"{build}/tmp_xen/"))
+    (build / "tmp").rename(build / "tmp_xen")
 
     result = run_script(build, args=["--xen"])
     assert result.returncode == 0, result.stderr

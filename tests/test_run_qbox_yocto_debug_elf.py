@@ -20,11 +20,11 @@ def touch_file(path: Path, content: str = "x\n") -> None:
 
 def create_yocto_tree(tmp_path: Path) -> tuple[Path, Path]:
     yocto_build = tmp_path / "build"
-    deploy = yocto_build / "tmp_baremetal/deploy/images/apollo-qvp"
-    work = yocto_build / "tmp_baremetal/work/apollo_qvp-poky-linux"
+    deploy = yocto_build / "tmp/deploy/images/apollo-qvp"
+    work = yocto_build / "tmp/work/apollo_qvp-poky-linux"
     provider = (
         yocto_build
-        / "tmp_baremetal/sysroots-components/x86_64/qbox-apollo-qvp-native/usr"
+        / "tmp/sysroots-components/x86_64/qbox-apollo-qvp-native/usr"
     )
     bindir = provider / "bin"
     libdir = provider / "lib"
@@ -32,7 +32,7 @@ def create_yocto_tree(tmp_path: Path) -> tuple[Path, Path]:
     module_dir = libdir / "qbox/modules"
     recipe_sysroot = (
         yocto_build
-        / "tmp_baremetal/work/x86_64-linux/qbox-apollo-qvp-native/1.0"
+        / "tmp/work/x86_64-linux/qbox-apollo-qvp-native/1.0"
         / "recipe-sysroot-native"
     )
 
@@ -73,7 +73,7 @@ def create_yocto_tree(tmp_path: Path) -> tuple[Path, Path]:
                 },
                 "sysroot": {
                     "components_dir": str(
-                        yocto_build / "tmp_baremetal/sysroots-components"
+                        yocto_build / "tmp/sysroots-components"
                     ),
                     "recipe_sysroot_native": str(recipe_sysroot),
                 },

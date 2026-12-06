@@ -43,7 +43,7 @@ class LocalQBox(Device):
                          "scripts/run/qbox_tc397.py"):
             if not (self.workspace_root / relative).is_file():
                 raise FileNotFoundError(f"QBox launcher input missing: {relative}")
-        self.deploy_dir = self.build_dir / "tmp_baremetal/deploy/images/apollo-qvp"
+        self.deploy_dir = self.build_dir / "tmp/deploy/images/apollo-qvp"
         basename = "nexios-bsp-initramfs" if self.image == "bsp" else "nexios-image"
         fixed = self.deploy_dir / f"{basename}-apollo-qvp.qboxconf"
         candidates = sorted(self.deploy_dir.glob(f"{basename}-apollo-qvp-*.qboxconf"))
@@ -120,7 +120,7 @@ class LocalQBox(Device):
         command = [str(self.workspace_root / "run_qbox_yocto.sh"),
                    "--machine", "apollo-qvp", "--build-dir", str(self.build_dir),
                    "--deploy-dir", str(self.deploy_dir),
-                   "--work-dir", str(self.build_dir / "tmp_baremetal/work/apollo_qvp-poky-linux"),
+                   "--work-dir", str(self.build_dir / "tmp/work/apollo_qvp-poky-linux"),
                    "--qboxconf", str(self.qboxconf), "--out-dir", str(self.run_dir),
                    "--rootfs", str(self.rootfs),
                    "--timeout", str(self.config.get("run_timeout", 14400)),

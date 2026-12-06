@@ -41,15 +41,15 @@ def touch_file(path: Path, content: str = "x\n") -> None:
 
 def create_qbox_bsp_tree(tmp_path: Path) -> Path:
     yocto_build = tmp_path / "build"
-    deploy = yocto_build / "tmp_baremetal/deploy/images/apollo-qvp"
-    work = yocto_build / "tmp_baremetal/work/apollo_qvp-poky-linux"
-    components = yocto_build / "tmp_baremetal/sysroots-components"
+    deploy = yocto_build / "tmp/deploy/images/apollo-qvp"
+    work = yocto_build / "tmp/work/apollo_qvp-poky-linux"
+    components = yocto_build / "tmp/sysroots-components"
     provider = components / "x86_64/qbox-apollo-qvp-native/usr"
     bindir = provider / "bin"
     data_dir = provider / "share/qbox"
     recipe_sysroot = (
         yocto_build
-        / "tmp_baremetal/work/x86_64-linux/qbox-apollo-qvp-native/1.0/"
+        / "tmp/work/x86_64-linux/qbox-apollo-qvp-native/1.0/"
         "recipe-sysroot-native"
     )
 

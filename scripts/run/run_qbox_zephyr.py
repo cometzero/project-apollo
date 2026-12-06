@@ -103,7 +103,7 @@ def main() -> int:
         args.timeout = 120 if args.headless else 0
     if not math.isfinite(args.timeout) or args.timeout < 0:
         parser.error("--timeout must be finite and nonnegative (0 disables timeout)")
-    deploy = args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp"
     elf = required(args.elf or deploy / "zephyr-demos-cl1.elf", "integrated Zephyr ELF")
     image = required(args.image or elf.with_suffix(".bin"), "integrated Zephyr binary")
     boot = si_cl1_boot_config(args, {"si_cl1_symbols": elf, "si_cl1_image": image})

@@ -57,7 +57,7 @@ class ProfileLayout:
     def create(cls, output_root: Path, workspace: Path) -> ProfileLayout:
         root = Path(os.path.abspath(output_root))
         resolved_root = root.resolve(strict=False)
-        active_tmp = (workspace / "build/tmp_baremetal").resolve()
+        active_tmp = (workspace / "build/tmp").resolve()
         active_deploy = (active_tmp / "deploy").resolve()
         if resolved_root != root:
             raise ProfileError("output_root_symlink_forbidden", str(root))

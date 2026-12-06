@@ -177,7 +177,7 @@ time.sleep(60)
 """)
     launcher.chmod(0o700)
     build = root / "build"
-    deploy = build / "tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = build / "tmp/deploy/images/apollo-qvp"
     deploy.mkdir(parents=True)
     provider = root / "fake-provider"
     provider.mkdir()
@@ -200,7 +200,7 @@ time.sleep(60)
 
 def test_missing_prebuilt_input_errors_without_launching(fake_workspace, monkeypatch):
     config = fake_workspace
-    (Path(config["build_dir"]) / "tmp_baremetal/deploy/images/apollo-qvp/rse_rom.img").unlink()
+    (Path(config["build_dir"]) / "tmp/deploy/images/apollo-qvp/rse_rom.img").unlink()
     monkeypatch.setattr(controller.subprocess, "Popen", lambda *a, **k: pytest.fail("must not launch"))
     with pytest.raises(FileNotFoundError, match="rse_rom"):
         make_qbox_bundle(config).driver.init()
@@ -208,14 +208,14 @@ def test_missing_prebuilt_input_errors_without_launching(fake_workspace, monkeyp
 
 
 def test_bsp_provider_fallback_still_requires_bsp_wic(fake_workspace):
-    deploy = Path(fake_workspace["build_dir"]) / "tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = Path(fake_workspace["build_dir"]) / "tmp/deploy/images/apollo-qvp"
     (deploy / "nexios-bsp-initramfs-apollo-qvp.wic").unlink()
     with pytest.raises(FileNotFoundError, match="bsp rootfs WIC"):
         make_qbox_bundle(fake_workspace).driver.init()
 
 
 def test_explicit_rootfs_is_validated_and_pinned_in_launch_spec(fake_workspace):
-    deploy = Path(fake_workspace["build_dir"]) / "tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = Path(fake_workspace["build_dir"]) / "tmp/deploy/images/apollo-qvp"
     preserved = Path(fake_workspace["workspace_root"]) / "preserved-bsp.wic"
     (deploy / "nexios-bsp-initramfs-apollo-qvp.wic").rename(preserved)
     fake_workspace["rootfs"] = str(preserved)

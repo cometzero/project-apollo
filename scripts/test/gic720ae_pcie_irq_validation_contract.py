@@ -23,7 +23,7 @@ RESULT_SCHEMA: Final = (
 )
 QBOX_BINARY: Final = (
     ROOT
-    / "build/tmp_baremetal/sysroots-components"
+    / "build/tmp/sysroots-components"
     / platform.machine()
     / "qbox-apollo-qvp-native/usr/bin/platforms-vp"
 )
