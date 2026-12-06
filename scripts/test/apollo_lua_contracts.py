@@ -99,8 +99,8 @@ def contracts(source_root: Path) -> dict[str, bool]:
         "platform:si-cl0-cl1-scmi-bridge": bridge("si_cl0_to_si_cl1_scmi_bridge", 0x48000000, 0x1000, "si_cl0_router", "si_cl1_router"),
         "platform:si-cl1-helper": all(exists(f"si_cl1_cpu_{i}", "cpu_arm_cortexR82") for i in range(4)),
         "platform:si-cl1-router": exists("si_cl1_router", "router"),
-        "platform:si-cl1-hipc-bridge": bridge("si_cl1_hipc_bridge", 0xE0130000, 0x80000, "si_cl1_router", "ap_router")
-                                      and eq("si_cl1_hipc_bridge.mapped_base_addr", 0x100000),
+        "platform:si-cl1-hipc-bridge": bridge("si_cl1_hipc_bridge", 0xE0130000, 0x80000, "si_cl1_router", "si_cl0_router")
+                                      and eq("si_cl1_hipc_bridge.mapped_base_addr", 0xE0130000),
         "platform:ros-helper": exists("ap_dw_i2c_0", "dw_apb_i2c") and exists("ap_rtc_0", "pl031"),
         "platform:ap-virtio-in-ros-view": all(ap_bound(f"ap_virtioblk_{i}", "mem") for i in range(4)),
         "platform:ap-rtc-in-ros-view": ap_bound("ap_rtc_0", "mem"),

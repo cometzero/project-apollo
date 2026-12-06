@@ -271,9 +271,9 @@ dofile("./apollo-qvp-saturn-v.lua")
 local bridge = platform.si_cl1_hipc_bridge
 local address = bridge.target_socket.address
 local dram = platform.host_ap_dram1.target_socket
-assert(address == 0xE0130000 and bridge.mapped_base_addr == 0x00100000)
+assert(address == 0xE0130000 and bridge.mapped_base_addr == address)
 assert(bridge.target_socket.bind == "&si_cl1_router.initiator_socket")
-assert(bridge.initiator_socket.bind == "&ap_router.target_socket")
+assert(bridge.initiator_socket.bind == "&si_cl0_router.target_socket")
 assert(dram.bind == "&ap_router.initiator_socket")
 assert(address >= dram.address and address + bridge.target_socket.size <= dram.address + dram.size)
 for _, device in pairs(platform) do
@@ -304,8 +304,8 @@ end
 local bridge = platform.si_cl1_hipc_bridge
 assert(bridge.target_socket.address == 0xE0130000)
 assert(bridge.target_socket.size == 0x80000)
-assert(bridge.mapped_base_addr == 0x100000)
-assert(bridge.initiator_socket.bind == "&ap_router.target_socket")
+assert(bridge.mapped_base_addr == bridge.target_socket.address)
+assert(bridge.initiator_socket.bind == "&si_cl0_router.target_socket")
 local positions = {}
 local order = 0
 for target in platform.apollo_system_reset_fanout.reset_out.bind:gmatch("[^;]+") do
