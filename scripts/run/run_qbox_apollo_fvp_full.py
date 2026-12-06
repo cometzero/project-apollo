@@ -338,7 +338,13 @@ def platform_observations(out_dir: Path) -> dict[str, Any]:
 
 def secure_console_observations(out_dir: Path) -> dict[str, Any]:
     secure_log = read_log(out_dir / CONSOLE_LOGS["secure_console"])
+    bcc = "unobserved"
+    if any(marker in secure_log for marker in ("BCC creation failed", "exceeds reserved memory size")):
+        bcc = "failed"
+    elif "BCC blob written to memory address 0x80008000 for retrieval in Linux" in secure_log:
+        bcc = "written"
     return {
+        "bcc_handover_uart": bcc,
         "ap_bl2_console": "NOTICE:  BL2:" in secure_log,
         "bl31_console": "NOTICE:  BL31:" in secure_log,
         "optee_console": "OP-TEE version:" in secure_log,

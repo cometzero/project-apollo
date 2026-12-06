@@ -106,3 +106,14 @@ def test_release_cold_boot_requires_ordered_images_and_completed_transfer():
         SECURE + "\nERROR:   dpe_derive_context failed: -133",
     ):
         assert not runtime.evaluate({**logs, "secure_console": secure}, release_rse_fw=True)["passed"]
+
+
+def test_release_bcc_receipt_is_independent_of_boot(tmp_path):
+    uart = tmp_path / runner.CONSOLE_LOGS["secure_console"]
+    for extra, state in (
+        ("", "unobserved"),
+        ("VERBOSE: BCC blob written to memory address 0x80008000 for retrieval in Linux", "written"),
+        ("ERROR: BCC creation failed - no attestation evidence will be passed to Linux!", "failed"),
+    ):
+        uart.write_text(SECURE + "\n" + extra)
+        assert runner.secure_console_observations(tmp_path)["bcc_handover_uart"] == state
