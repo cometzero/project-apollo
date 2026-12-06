@@ -51,9 +51,9 @@ Options:
   --record-initial-state      Write a pre-run SHA-256 artifact manifest (slow)
   --no-record-initial-state   Skip full-image hashing before launch (default)
   --legacy-file-backed-sram   Disable RSE SRAM fast-boot DMI accelerator
-  --rse-state-dir DIR         Persistent RSE flash state directory
+  --rse-state-dir DIR         Persistent RSE flash and provisioned OTP directory
   --reset-rse-state           Reset persistent state from the selected image
-  --no-persistent-rse-state   Use a pristine per-run RSE flash copy
+  --no-persistent-rse-state   Use private per-run RSE flash and OTP state
   --uboot-only                Validate only through U-Boot FWU Regular State
   --dwc-peripheral-probe      Run opt-in DWC I2C/SPI/UART guest qualification
   --headless                  Run without tmux and write logs under --out-dir
@@ -592,6 +592,19 @@ debug_port_in_use() {
         grep -Eq "(^|[:.])${port}$|\\]:${port}$"
 }
 
+resolve_rse_elf() {
+    local label="$1" selected="$2" manifest="$3" legacy_name="$4"
+    if [[ -z "${selected}" && "${MACHINE}" == apollo-qvp ]]; then
+        selected="${manifest}"
+    fi
+    if [[ -n "${selected}" ]]; then
+        resolve_file "${label}" "${selected}"
+    elif [[ "${RELEASE_RSE_FW}" == 0 ]]; then
+        resolve_file_with_glob "${label}" "" \
+            "${YOCTO_WORK_DIR}/trusted-firmware-m/*/build/bin/${legacy_name}"
+    fi
+}
+
 resolve_yocto_debug_elf() {
     local work_root
     work_root="$(dirname "${YOCTO_WORK_DIR}")"
@@ -610,6 +623,11 @@ resolve_yocto_debug_elf() {
             fi
             ;;
         rse)
+            if [[ "${RELEASE_RSE_FW}" == 1 ]]; then
+                resolve_file_with_glob "Yocto RSE BL1 loader debug ELF" "" \
+                    "${YOCTO_WORK_DIR}/rse-fw/*/build/bin/bl1_loader.elf"
+                return
+            fi
             resolve_file_with_glob \
                 "Yocto RSE TF-M BL1_1 debug ELF" \
                 "" \
@@ -628,10 +646,7 @@ resolve_yocto_debug_elf() {
                 "${work_root}/${WORK_PREFIX}_safety_island_c1-zephyr/zephyr-demos-cl1/*/build/zephyr/zephyr.elf"
             ;;
         tf-a)
-            resolve_file_with_glob \
-                "Yocto TF-A BL2 debug ELF" \
-                "" \
-                "${YOCTO_WORK_DIR}/trusted-firmware-a/*/build/${WORK_PREFIX}/debug/bl2/bl2.elf"
+            resolve_file "Yocto TF-A BL2 debug ELF" "${AP_BL2_ELF}"
             ;;
         u-boot)
             resolve_file_with_glob \
@@ -1435,48 +1450,44 @@ if [[ -n "${AP_FLASH_OVERRIDE}" ]]; then
 else
     AP_FLASH="$(resolve_file "AP flash image" "${QBOXCONF_IMAGE_AP_FLASH:-}" "${DEPLOY_DIR}/ap-flash-image.img")"
 fi
+# The v2.3 RSE no longer uses the legacy BL1_2 instruction hooks.
+RELEASE_RSE_FW=0
+if [[ "${XEN_MODE}" == 0 ]] && {
+    [[ -f "${DEPLOY_DIR}/rse-fw/bl1_main.bin" ]] ||
+    [[ "${MACHINE}" == apollo-qvp && ! -s "${RSE_OTP}" ]]
+}; then
+    RELEASE_RSE_FW=1
+fi
 AP_BL2_DEFAULT="${DEPLOY_DIR}/bl2.elf"
+if [[ "${RELEASE_RSE_FW}" == 1 && -f "${DEPLOY_DIR}/trusted-firmware-a/bl2.elf" ]]; then
+    AP_BL2_DEFAULT="${DEPLOY_DIR}/trusted-firmware-a/bl2.elf"
+fi
 AP_BL2_GLOB="${YOCTO_WORK_DIR}/trusted-firmware-a/*/build/${WORK_PREFIX}/debug/bl2/bl2.elf"
 if [[ "${MACHINE}" == "apollo-qvp" && -n "${QBOXCONF_IMAGE_AP_BL2_ELF:-}" ]]; then
     AP_BL2_DEFAULT="${QBOXCONF_IMAGE_AP_BL2_ELF}"
     AP_BL2_GLOB=""
 fi
+AP_BL2_ELF=""
 if [[ -n "${AP_BL2_ELF_OVERRIDE}" ]]; then
     AP_BL2_ELF="$(resolve_file "AP TF-A BL2 ELF" "${AP_BL2_ELF_OVERRIDE}")"
-else
+elif [[ "${RELEASE_RSE_FW}" == 0 || "${DEBUG_TARGET}" == tf-a ]]; then
     AP_BL2_ELF="$(resolve_file_with_glob \
         "AP TF-A BL2 ELF" \
         "${AP_BL2_DEFAULT}" \
         "${AP_BL2_GLOB}")"
 fi
-RSE_BL1_2_DEFAULT="${RSE_BL1_2_ELF_OVERRIDE}"
-RSE_BL1_2_GLOB="${YOCTO_WORK_DIR}/trusted-firmware-m/*/build/bin/bl1_2.elf"
-if [[ "${MACHINE}" == "apollo-qvp" && -n "${QBOXCONF_IMAGE_RSE_BL1_2_ELF:-}" ]]; then
-    RSE_BL1_2_DEFAULT="${QBOXCONF_IMAGE_RSE_BL1_2_ELF}"
-    RSE_BL1_2_GLOB=""
+if [[ "${RELEASE_RSE_FW}" == 1 ]]; then
+    deploy_real="$(realpath -- "${DEPLOY_DIR}")"
+    for path in "${OUT_DIR}" "${RSE_STATE_DIR}"; do
+        case "$(realpath -m -- "${path}")/" in
+            "${deploy_real}/"*) die "RSE run and state directories must be outside deploy: ${path}" ;;
+        esac
+    done
 fi
-if [[ -n "${RSE_BL1_2_ELF_OVERRIDE}" ]]; then
-    RSE_BL1_2_ELF="$(resolve_file "RSE TF-M BL1_2 ELF" "${RSE_BL1_2_ELF_OVERRIDE}")"
-else
-    RSE_BL1_2_ELF="$(resolve_file_with_glob \
-        "RSE TF-M BL1_2 ELF" \
-        "${RSE_BL1_2_DEFAULT}" \
-        "${RSE_BL1_2_GLOB}")"
-fi
-RSE_BL2_DEFAULT="${RSE_BL2_ELF_OVERRIDE}"
-RSE_BL2_GLOB="${YOCTO_WORK_DIR}/trusted-firmware-m/*/build/bin/bl2.elf"
-if [[ "${MACHINE}" == "apollo-qvp" && -n "${QBOXCONF_IMAGE_RSE_BL2_ELF:-}" ]]; then
-    RSE_BL2_DEFAULT="${QBOXCONF_IMAGE_RSE_BL2_ELF}"
-    RSE_BL2_GLOB=""
-fi
-if [[ -n "${RSE_BL2_ELF_OVERRIDE}" ]]; then
-    RSE_BL2_ELF="$(resolve_file "RSE TF-M BL2 ELF" "${RSE_BL2_ELF_OVERRIDE}")"
-else
-    RSE_BL2_ELF="$(resolve_file_with_glob \
-        "RSE TF-M BL2 ELF" \
-        "${RSE_BL2_DEFAULT}" \
-        "${RSE_BL2_GLOB}")"
-fi
+RSE_BL1_2_ELF="$(resolve_rse_elf "RSE BL1 firmware ELF" "${RSE_BL1_2_ELF_OVERRIDE}" \
+    "${QBOXCONF_IMAGE_RSE_BL1_2_ELF:-}" bl1_2.elf)"
+RSE_BL2_ELF="$(resolve_rse_elf "RSE BL2 ELF" "${RSE_BL2_ELF_OVERRIDE}" \
+    "${QBOXCONF_IMAGE_RSE_BL2_ELF:-}" bl2.elf)"
 if [[ -n "${PROVISIONING_BUNDLE_OVERRIDE}" ]]; then
     PROVISIONING_BUNDLE="$(resolve_file "combined provisioning bundle" "${PROVISIONING_BUNDLE_OVERRIDE}")"
 else
@@ -1496,7 +1507,7 @@ if [[ -n "${RSE_SYMBOLS_OVERRIDE:-}" ]]; then
     RSE_SYMBOLS="$(resolve_file \
         "QBox RSE debug symbol manifest" \
         "${RSE_SYMBOLS_OVERRIDE}")"
-elif [[ "${MACHINE}" != "apollo-qvp" ]]; then
+elif [[ "${MACHINE}" != "apollo-qvp" && "${RELEASE_RSE_FW}" == 0 ]]; then
     RSE_SYMBOLS="$(resolve_file \
         "QBox RSE debug symbol manifest" \
         "${ARTIFACT_ROOT}/debug/symbols.json")"
@@ -1596,10 +1607,10 @@ if [[ "${RUN_QBOX_COPY_DISKS}" == "1" ]]; then
         copy_sparse "${EFI_CAPSULE_DISK}" "${RUN_EFI_CAPSULE_DISK}"
     fi
 fi
-if [[ -z "${RSE_OTP_OVERRIDE}" && ! -s "${RSE_OTP}" ]]; then
-    if [[ "${MACHINE}" == "apollo-qvp" ]]; then
-        die "RSE OTP image is empty: ${RSE_OTP}. Rebuild firmware-apollo-qvp so Yocto generates the provisioned OTP image."
-    fi
+if [[ "${XEN_MODE}" == 1 && -z "${RSE_OTP_OVERRIDE}" && ! -s "${RSE_OTP}" ]]; then
+    die "RSE OTP image is empty: ${RSE_OTP}. Xen requires a provisioned OTP image."
+fi
+if [[ "${MACHINE}" == apollo-fvp && "${RELEASE_RSE_FW}" == 0 && -z "${RSE_OTP_OVERRIDE}" && ! -s "${RSE_OTP}" ]]; then
     RUN_RSE_OTP="${OUT_DIR}/input-images/$(basename "${RSE_OTP}")"
     if [[ "${DRY_RUN}" == "0" ]]; then
         python3 "${ROOT_DIR}/scripts/setup/provision_rse_otp_image.py" \
@@ -1634,6 +1645,17 @@ QBOX_ACCEL_ARGS=(
     --rse-bl2-verify-sig-accel
 )
 
+QBOX_PRESET=--qbox-performance-preset
+if [[ "${RELEASE_RSE_FW}" == 1 ]]; then
+    QBOX_PRESET=--no-qbox-performance-preset
+    QBOX_ACCEL_ARGS=()
+    if [[ -z "${FVP_CSS_ZENA_CFG2:-}" && -z "$(command -v FVP_Zena_CSS_Cfg2)" ]]; then
+        native_model="${YOCTO_BUILD_DIR}/${YOCTO_TMP_NAME}/sysroots-components/$(uname -m)/fvp-rd-aspen-native/usr/bin/FVP_Zena_CSS_Cfg2"
+        if [[ -x "${native_model}" ]]; then
+            export FVP_CSS_ZENA_CFG2="${native_model}"
+        fi
+    fi
+fi
 if [[ "${HEADLESS}" == "1" ]]; then
     RUNNER_CMD=(
         "${PYTHON:-python3}"
@@ -1650,7 +1672,7 @@ if [[ "${HEADLESS}" == "1" ]]; then
         --primary-shell-marker "${PRIMARY_SHELL_MARKER}"
         --primary-shell-prompt-re "${PRIMARY_SHELL_PROMPT_RE}"
         --range-limited-flash-dmi
-        --qbox-performance-preset
+        "${QBOX_PRESET}"
         --cc3xx-qemu-native-backend
     )
 else
@@ -1668,7 +1690,7 @@ else
         --primary-login-prompt "${PRIMARY_LOGIN_PROMPT}"
         --primary-shell-marker "${PRIMARY_SHELL_MARKER}"
         --primary-shell-prompt-re "${PRIMARY_SHELL_PROMPT_RE}"
-        --qbox-performance-preset
+        "${QBOX_PRESET}"
         --cc3xx-qemu-native-backend
         --netdev "${NETDEV}"
         --tmux-layout fvp-like
@@ -1729,9 +1751,6 @@ RUNNER_CMD+=(
     --rse-flash "${RSE_FLASH}"
     --rse-otp "${RUN_RSE_OTP}"
     --ap-flash "${AP_FLASH}"
-    --ap-bl2-elf "${AP_BL2_ELF}"
-    --rse-bl1-2-elf "${RSE_BL1_2_ELF}"
-    --rse-bl2-elf "${RSE_BL2_ELF}"
     --rootfs "${RUN_ROOTFS}"
     --efi-capsule-disk "${RUN_EFI_CAPSULE_DISK}"
     --provisioning-bundle "${PROVISIONING_BUNDLE}"
@@ -1740,6 +1759,9 @@ RUNNER_CMD+=(
     --si-cl1-image "${SI_CL1_IMAGE}"
     --si-cl1-symbols "${SI_CL1_SYMBOLS}"
 )
+[[ -z "${AP_BL2_ELF}" ]] || RUNNER_CMD+=(--ap-bl2-elf "${AP_BL2_ELF}")
+[[ -z "${RSE_BL1_2_ELF}" ]] || RUNNER_CMD+=(--rse-bl1-2-elf "${RSE_BL1_2_ELF}")
+[[ -z "${RSE_BL2_ELF}" ]] || RUNNER_CMD+=(--rse-bl2-elf "${RSE_BL2_ELF}")
 if [[ "${XEN_MODE}" == 1 ]]; then
     RUNNER_CMD+=(--xen-domains)
 fi
@@ -1764,6 +1786,9 @@ if [[ -n "${DEBUG_TARGET}" ]]; then
     for debug_param in "${DEBUG_PLATFORM_PARAMS[@]}"; do
         RUNNER_CMD+=(--platform-param "${debug_param}")
     done
+fi
+if [[ "${RELEASE_RSE_FW}" == 1 ]]; then
+    RUNNER_CMD+=(--release-rse-fw)
 fi
 RUNNER_CMD+=("${QBOX_ACCEL_ARGS[@]}")
 RUNNER_CMD+=("${EXTRA_CHILD_ARGS[@]}")

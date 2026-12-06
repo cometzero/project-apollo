@@ -5442,8 +5442,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--ap-bl2-elf",
         type=Path,
         help=(
-            "Optional AP BL2 ELF used by the QBox reset loader. When omitted, "
-            "the Lua platform default is used."
+            "Optional AP TF-A BL2 ELF for debug or legacy platform configurations."
         ),
     )
     parser.add_argument(
@@ -6199,6 +6198,8 @@ def build_parser() -> argparse.ArgumentParser:
             "SRAM/AP-BL2 aliases."
         ),
     )
+    parser.add_argument("--release-rse-fw", action="store_true",
+                        help="Use the Zena v2.3 boot and measurement UART markers")
     parser.add_argument(
         "--rse-sram-dmi-smoke",
         action="store_true",

@@ -176,6 +176,24 @@ def test_qboxconf_images_with_non_default_names_are_used_by_dry_run(
     assert argv[argv.index("--rootfs") + 1] == str(custom_rootfs)
 
 
+def test_release_boot_without_ap_bl2_debug_elf(tmp_path: Path) -> None:
+    build, deploy, _, _ = create_tree(tmp_path)
+    (deploy / "bl2.elf").unlink()
+    (deploy / "rse-otp-image.img").write_bytes(b"")
+    touch_file(deploy / "nexios-image-apollo-qvp.wic")
+    write_qboxconf(deploy / "nexios-image-apollo-qvp.qboxconf", build,
+                   {"ap_bl2_elf": "missing-debug.elf",
+                    "rootfs_wic": "nexios-image-apollo-qvp.wic"})
+
+    result = run_script(build)
+    assert result.returncode == 0, result.stderr
+    assert "--ap-bl2-elf" not in dry_run_argv(result.stdout)
+
+    result = run_script(build, args=["--ap-bl2-elf", str(deploy / "bad.elf")])
+    assert result.returncode != 0
+    assert "bad.elf" in result.stderr
+
+
 def test_explicit_cli_and_env_overrides_win_over_qboxconf_images(
     tmp_path: Path,
 ) -> None:

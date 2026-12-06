@@ -173,6 +173,12 @@ sparse 파일이어도 논리 크기 전체를 읽으므로 QBox 프로세스 �
 걸릴 수 있다. 자동화에서는 `RUN_QBOX_RECORD_INITIAL_STATE=1`로 같은 동작을
 요청할 수 있다.
 
+v2.3 Baremetal 이미지의 `rse-otp-image.img`는 0바이트다. 첫 실행 전에
+`FVP_CSS_ZENA_CFG2`를 공식 Cfg2 11.32.5 실행 파일의 절대 경로로 설정한다.
+런처가 같은 빌드의 RSE ROM, flash, `combined_provisioning_message.bin`을
+모델에 전달해 실행용 OTP를 생성한다. 같은 입력과 상태 디렉터리로 다시 실행하면
+생성한 OTP를 재사용한다. 배포 디렉터리의 OTP는 빈 파일로 유지한다.
+
 `run_qbox_yocto.sh`는 기본적으로 다음 위치의 RSE Protected Storage 상태를
 재사용한다.
 

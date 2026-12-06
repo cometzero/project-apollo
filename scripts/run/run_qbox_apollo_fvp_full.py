@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import argparse
 import binascii
+from contextlib import ExitStack
 from dataclasses import dataclass
 import datetime as _dt
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -20,6 +22,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 from types import FrameType
 from typing import Any, NotRequired, TypedDict
@@ -893,18 +896,17 @@ def missing_required(args: argparse.Namespace, artifacts: dict[str, Path]) -> li
         "rse_flash",
         "rse_otp",
         "ap_flash",
-        "ap_bl2_elf",
-        "rse_bl1_2_elf",
-        "rse_bl2_elf",
         "rootfs",
         "efi_capsule_disk",
         "provisioning_bundle",
         "ap_dtb",
-        "rse_symbols",
         "si_cl0_image",
         "si_cl1_image",
         "si_cl1_symbols",
     ]
+    for name in ("ap_bl2_elf", "rse_symbols", "rse_bl1_2_elf", "rse_bl2_elf"):
+        if not args.release_rse_fw or getattr(args, name) is not None:
+            required.append(name)
     missing = [
         f"missing_artifact:{name}:{artifacts[name]}"
         for name in required
@@ -954,7 +956,7 @@ def ensure_default_debug_manifest(
     args: argparse.Namespace,
     artifacts: dict[str, Path],
 ) -> str | None:
-    if args.rse_symbols is not None:
+    if args.release_rse_fw or args.rse_symbols is not None:
         return None
     symbol_path = artifacts["rse_symbols"]
     if symbol_path.exists():
@@ -1004,15 +1006,21 @@ def should_auto_provision_rse_otp(
         return False, "disabled"
     if args.check_only or args.build_only:
         return False, "non_runtime_mode"
+    otp = artifacts["rse_otp"]
+    if not otp.is_file():
+        return False, "missing_rse_otp"
+    if otp.stat().st_size == 0:
+        if args.xen_domains or not args.release_rse_fw:
+            return False, "xen_requires_provisioned_rse_otp"
+        if not rse_lcm_uses_se_fast_path(args):
+            return False, "non_se_lifecycle"
+        return True, "empty_release_rse_otp"
     if args.rse_otp is not None:
         return False, "explicit_rse_otp"
     if args.no_copy_writable_flash:
         return False, "no_copy_writable_flash"
     if not rse_lcm_uses_se_fast_path(args):
         return False, "non_se_lifecycle"
-    otp = artifacts["rse_otp"]
-    if not otp.exists():
-        return False, "missing_rse_otp"
     if not is_blank_file(otp):
         return False, "already_provisioned"
     return True, "blank_default_rse_otp"
@@ -1050,10 +1058,45 @@ def persist_provisioned_rse_otp(
     if is_blank_file(runtime_otp):
         return False, f"blank_runtime_rse_otp:{runtime_otp}"
 
-    deploy_otp = artifacts["rse_otp"]
-    deploy_otp.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(runtime_otp, deploy_otp)
+    artifacts["rse_otp"] = runtime_otp.resolve()
     return True, str(runtime_otp.resolve())
+
+
+def prepare_release_rse_otp(args: argparse.Namespace, artifacts: dict[str, Path]) -> str:
+    from scripts.run.provision_qvp_rse_otp import is_provisioned_otp, provision_otp
+
+    sources = tuple(artifacts[key] for key in ("rse_rom", "rse_flash", "provisioning_bundle"))
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    private = Path(tempfile.mkdtemp(prefix="rse-otp-", dir=args.out_dir)) / "rse-otp-image.img"
+    if args.rse_flash_state is None:
+        provision_otp(private, *sources, timeout=args.rse_otp_provision_timeout)
+        action = "ephemeral"
+    else:
+        def source_key() -> str:
+            hashes = "".join(runtime_engine.sha256_file(path) for path in sources)
+            return hashlib.sha256(hashes.encode("ascii")).hexdigest()
+
+        key = source_key()
+        cache = args.rse_flash_state.with_name(args.rse_flash_state.name + ".otp")
+        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+        seed = cache / (key + ".img")
+        with (cache / (key + ".lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if args.reset_rse_flash_state or not seed.is_file() or not is_provisioned_otp(seed):
+                with tempfile.TemporaryDirectory(dir=cache) as temporary:
+                    candidate = Path(temporary) / seed.name
+                    provision_otp(candidate, *sources, timeout=args.rse_otp_provision_timeout)
+                    if source_key() != key:
+                        raise RuntimeError("RSE provisioning inputs changed during provisioning")
+                    os.replace(candidate, seed)
+                action = "reset" if args.reset_rse_flash_state else "created"
+            else:
+                if source_key() != key:
+                    raise RuntimeError("RSE provisioning inputs changed before cache reuse")
+                action = "reused"
+            shutil.copy2(seed, private)
+    artifacts["rse_otp"] = private
+    return action
 
 
 def auto_provision_rse_otp(
@@ -1068,6 +1111,15 @@ def auto_provision_rse_otp(
     }
     args.rse_otp_auto_provision = status
     if not requested:
+        return None
+
+    if reason == "empty_release_rse_otp":
+        try:
+            status["action"] = prepare_release_rse_otp(args, artifacts)
+        except (OSError, RuntimeError) as exc:
+            status["error"] = str(exc)
+            return "rse_otp_auto_provision_failed:" + str(exc)
+        status["runtime_rse_otp"] = str(artifacts["rse_otp"])
         return None
 
     provision_args = make_rse_otp_provision_args(args)
@@ -1095,7 +1147,6 @@ def auto_provision_rse_otp(
     status["persisted"] = persisted
     if persisted:
         status["runtime_rse_otp"] = detail
-        status["deploy_rse_otp"] = str(artifacts["rse_otp"].resolve())
         return None
 
     status["error"] = detail
@@ -2204,12 +2255,6 @@ def child_command(args: argparse.Namespace, artifacts: dict[str, Path]) -> list[
         str(artifacts["rse_otp"]),
         "--ap-flash",
         str(artifacts["ap_flash"]),
-        "--ap-bl2-elf",
-        str(artifacts["ap_bl2_elf"]),
-        "--rse-bl1-2-elf",
-        str(artifacts["rse_bl1_2_elf"]),
-        "--rse-bl2-elf",
-        str(artifacts["rse_bl2_elf"]),
         "--rootfs",
         str(artifacts["rootfs"]),
         "--ap-dtb",
@@ -2246,6 +2291,11 @@ def child_command(args: argparse.Namespace, artifacts: dict[str, Path]) -> list[
         cmd.extend(["--stats-interval", str(stats_interval)])
     if args.skip_build:
         cmd.append("--skip-build")
+    for name in ("ap_bl2_elf", "rse_bl1_2_elf", "rse_bl2_elf"):
+        if not args.release_rse_fw or getattr(args, name) is not None:
+            cmd.extend(["--" + name.replace("_", "-"), str(artifacts[name])])
+    if args.release_rse_fw:
+        cmd.append("--release-rse-fw")
     if args.rse_flash_state is not None:
         cmd.extend(["--rse-flash-state", str(args.rse_flash_state)])
     if args.reset_rse_flash_state:
@@ -2552,7 +2602,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         dest="auto_provision_rse_otp",
         action="store_true",
         help=(
-            "Fallback for legacy or experimental outputs: when "
+            "Provision an empty release OTP from its RSE ROM, flash and bundle. "
+            "For legacy or experimental outputs, when "
             "the RSE OTP image is all zeroes, run a bounded CM-lifecycle QBox "
             "provisioning pass first and persist the resulting OTP before the "
             "requested full-system boot."
@@ -2701,7 +2752,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.set_defaults(
         post_login_probe=None,
-        qbox_performance_preset=True,
+        qbox_performance_preset=None,
         range_limited_flash_dmi=True,
     )
     parser.set_defaults(auto_provision_rse_otp=True)
@@ -2870,6 +2921,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Recreate --rse-flash-state from the selected RSE flash image.",
     )
     parser.add_argument("--rse-otp", type=Path)
+    parser.add_argument("--release-rse-fw", action="store_true",
+                        help="Use the v2.3 RSE firmware profile with separately staged inputs.")
     parser.add_argument("--ap-flash", type=Path)
     parser.add_argument("--ap-bl2-elf", type=Path)
     parser.add_argument("--rse-bl1-2-elf", type=Path)
@@ -2967,6 +3020,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             args.qbox_build_dir = args.artifact_root / "work/qbox-platform"
     args.qbox_build_dir = args.qbox_build_dir.resolve()
     args.out_dir = args.out_dir.resolve()
+    firmware = resolved_artifacts(args)
+    otp = firmware["rse_otp"]
+    args.release_rse_fw = not args.xen_domains and (
+        args.release_rse_fw
+        or any((firmware[key].parent / "rse-fw/bl1_main.bin").is_file()
+               for key in ("rse_rom", "provisioning_bundle"))
+        or firmware["rse_bl1_2_elf"].name == "bl1_main.elf"
+        or (otp.is_file() and otp.stat().st_size == 0)
+    )
+    if args.qbox_performance_preset is None:
+        args.qbox_performance_preset = not args.release_rse_fw
+    if args.release_rse_fw:
+        hooks = ("rse_hotpath_accel", "rse_lms_accel", "rse_bl2_load_accel",
+                 "rse_bl2_boot_enc_accel", "rse_bl2_img_hash_accel",
+                 "rse_bl2_verify_sig_accel", "rse_bl2_verify_sig_skip", "rse_bl2_delay_accel")
+        legacy_hooks = any(getattr(args, hook) or os.environ.get("QBOX_RDASPEN_" + hook.upper()) == "true"
+                           for hook in hooks)
+        if args.qbox_performance_preset or args.rse_bl2_libc_hotpath or legacy_hooks:
+            parser.error("the legacy QBox RSE instruction hooks are incompatible with v2.3 firmware")
+        private_dirs = [args.out_dir]
+        if args.rse_flash_state is not None:
+            args.rse_flash_state = args.rse_flash_state.resolve()
+            cache = args.rse_flash_state.with_name(args.rse_flash_state.name + ".otp")
+            private_dirs.extend((args.rse_flash_state.parent, cache.resolve()))
+        deploy_dir = otp.parent.resolve()
+        if any(path.is_relative_to(deploy_dir) for path in private_dirs):
+            parser.error(f"RSE run and state directories must be outside deploy: {deploy_dir}")
     if args.uboot_only:
         args.xen_domains = False
         args.post_login_probe = False
@@ -3076,20 +3156,28 @@ def main(argv: list[str] | None = None) -> int:
             check_only=True,
         )
 
-    blocker = auto_provision_rse_otp(args, artifacts)
-    if blocker:
-        write_blocker_logs(args, blocker)
-        return write_result(
-            args,
-            artifacts,
-            command=[],
-            child_status=None,
-            child_returncode=None,
-            blocker=blocker,
-            check_only=False,
-        )
-
-    child_rc, command = run_child(args, artifacts)
+    with ExitStack() as session:
+        if (getattr(args, "release_rse_fw", False) and not args.build_only
+                and args.rse_flash_state is not None):
+            state = args.rse_flash_state.resolve()
+            try:
+                state.parent.mkdir(parents=True, exist_ok=True)
+                # A reset and its subsequent child must select the same OTP and flash generation.
+                lock = session.enter_context(state.with_name(state.name + ".launch.lock").open("a"))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with state.with_name(state.name + ".lock").open("a") as child_lock:
+                    fcntl.flock(child_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                blocker = f"rse_flash_state_in_use:{state}"
+            except OSError as exc:
+                blocker = f"rse_flash_state_error:{exc}"
+        if not blocker:
+            blocker = auto_provision_rse_otp(args, artifacts)
+        if blocker:
+            write_blocker_logs(args, blocker)
+            return write_result(args, artifacts, command=[], child_status=None,
+                                child_returncode=None, blocker=blocker, check_only=False)
+        child_rc, command = run_child(args, artifacts)
     child_result = args.out_dir / "result.json"
     retained_child_result = args.out_dir / RD_ASPEN_CHILD_RESULT
     if (

@@ -108,6 +108,13 @@ For an FVP build, set `FVP_CSS_ZENA_CFG2` to the absolute path of the
 installed Cfg2 11.32.5 executable before invoking the wrapper. The
 release recipe verifies the model and Crypto plugin.
 
+The first QVP Baremetal launch from a v2.3 image also uses this model to
+provision the RSE OTP. Keep the deployed ROM, flash and
+`combined_provisioning_message.bin` from the same build together. The
+launcher keeps the provisioned OTP in the runtime state directory. A
+subsequent launch with the same inputs reuses it. Provisioning runs the
+model in a private network namespace using Linux `unshare --user --net`.
+
 When migrating a populated Walnascar checkout, a fresh build directory
 keeps the previous artifacts available for comparison:
 

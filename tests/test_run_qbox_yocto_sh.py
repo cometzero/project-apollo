@@ -504,6 +504,20 @@ def test_run_qbox_yocto_multi_session_uses_run_private_state(tmp_path: Path) -> 
     assert Path(argv[argv.index("--rse-flash-state") + 1]) == out / "state/rse-flash-image.img"
 
 
+def test_release_fvp_uses_private_otp_without_legacy_hooks(tmp_path: Path) -> None:
+    _, deploy, *_ = create_yocto_tree(tmp_path / "release")
+    touch_file(deploy / "rse-fw/bl1_main.bin")
+    result = run_dry_run(tmp_path / "launch", extra_env={"DEPLOY_DIR": str(deploy)})
+
+    assert result.returncode == 0, result.stderr
+    assert str(deploy / "rse-otp-image.img") in result.stdout
+    assert "--release-rse-fw" in result.stdout
+    assert "--no-qbox-performance-preset" in result.stdout
+    assert "--rse-lms-accel" not in result.stdout
+    assert "--rse-bl1-2-elf" not in result.stdout
+    assert "input-images/rse-otp-image.img" not in result.stdout
+
+
 def test_run_qbox_yocto_qvp_uses_qboxconf_sysroot_defaults(tmp_path: Path) -> None:
     # Given: Yocto-style apollo-qvp deploy artifacts with qboxconf/sysroot provider paths.
     result = run_qvp_dry_run(tmp_path)
@@ -1052,7 +1066,7 @@ def test_run_qbox_yocto_qvp_rejects_missing_provider_executable(
     assert str(provider_exe) in result.stderr
 
 
-def test_run_qbox_yocto_qvp_rejects_empty_rse_otp(tmp_path: Path) -> None:
+def test_run_qbox_yocto_qvp_passes_empty_deploy_otp_to_runner(tmp_path: Path) -> None:
     yocto_build, deploy, _work, _local_build, _conf = create_yocto_tree(
         tmp_path,
         machine="apollo-qvp",
@@ -1084,9 +1098,10 @@ def test_run_qbox_yocto_qvp_rejects_empty_rse_otp(tmp_path: Path) -> None:
         stderr=subprocess.PIPE,
     )
 
-    assert result.returncode != 0
-    assert "RSE OTP image is empty" in result.stderr
-    assert "Rebuild firmware-apollo-qvp" in result.stderr
+    assert result.returncode == 0, result.stderr
+    argv = dry_run_command_argv(result.stdout)
+    assert argv[argv.index("--rse-otp") + 1] == str(deploy / "rse-otp-image.img")
+    assert (deploy / "rse-otp-image.img").read_bytes() == b""
 
 
 def test_run_qbox_yocto_passes_child_args_after_separator(tmp_path: Path) -> None:
