@@ -684,7 +684,7 @@ if build_id(runtime) != build_id(debug):
 PY
 }
 
-RUN_STAMP="$(date +%Y%m%d-%H%M%S)"
+RUN_STAMP="$(date +%Y%m%d-%H%M%S)-$$"
 MACHINE="${MACHINE:-apollo-qvp}"
 YOCTO_BUILD_DIR="${YOCTO_BUILD_DIR:-}"
 DEPLOY_DIR="${DEPLOY_DIR:-}"
@@ -1374,7 +1374,7 @@ else
     PRIMARY_SHELL_MARKER="${PRIMARY_SHELL_MARKER:-~ #}"
     PRIMARY_SHELL_PROMPT_RE="${PRIMARY_SHELL_PROMPT_RE:-(?:root@${MACHINE}[^\\n]*[#>]|\\S+ #)\\s*$}"
 fi
-if [[ "${DASHBOARD}" == "1" && -z "${RSE_STATE_DIR}" ]]; then
+if [[ -z "${RSE_STATE_DIR}" && ( "${DASHBOARD}" == 1 || "${MULTI_SESSION}" == 1 ) ]]; then
     RSE_STATE_DIR="${OUT_DIR}/state"
 fi
 RSE_STATE_DIR="${RSE_STATE_DIR:-${ROOT_DIR}/build/qbox-apollo-fvp/state/yocto-${MACHINE}}"

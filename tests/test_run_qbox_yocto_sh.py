@@ -495,6 +495,15 @@ def test_run_qbox_yocto_multi_session_is_explicit_opt_in(tmp_path: Path) -> None
     assert "multi_session: 1" in result.stdout
 
 
+def test_run_qbox_yocto_multi_session_uses_run_private_state(tmp_path: Path) -> None:
+    result = run_qvp_dry_run(tmp_path, extra_args=["--multi-session"])
+
+    assert result.returncode == 0, result.stderr
+    argv = dry_run_command_argv(result.stdout)
+    out = Path(argv[argv.index("--out-dir") + 1])
+    assert Path(argv[argv.index("--rse-flash-state") + 1]) == out / "state/rse-flash-image.img"
+
+
 def test_run_qbox_yocto_qvp_uses_qboxconf_sysroot_defaults(tmp_path: Path) -> None:
     # Given: Yocto-style apollo-qvp deploy artifacts with qboxconf/sysroot provider paths.
     result = run_qvp_dry_run(tmp_path)

@@ -2489,7 +2489,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=root / "build/qbox-apollo-qvp" / f"full-{timestamp()}",
+        default=root / "build/qbox-apollo-qvp" / f"full-{timestamp()}-{os.getpid()}",
     )
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument(
