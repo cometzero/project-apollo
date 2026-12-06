@@ -29,7 +29,7 @@ def main():
     p.add_argument('--cl0-uart-port', type=int, default=5001)
     p.add_argument('--ppu-access', choices=('scp-call', 'scp-cli', 'resource'), default='scp-call')
     p.add_argument('--scp-elf', type=Path, default=Path(__file__).resolve().parents[2] /
-                   'build/tmp_baremetal/deploy/images/apollo-fvp/si0_ramfw.elf')
+                   'build/tmp/deploy/images/apollo-fvp/si0_ramfw.elf')
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--timeout', type=int, default=240)
     args = p.parse_args()

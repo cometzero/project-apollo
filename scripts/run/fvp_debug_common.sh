@@ -69,7 +69,7 @@ fvp_debug_latest_file()
 fvp_debug_resolve_elf()
 {
     local machine_prefix="${MACHINE//-/_}"
-    local machine_work="${YOCTO_BUILD_DIR}/tmp_baremetal/work/${machine_prefix}-poky-linux"
+    local machine_work="${YOCTO_BUILD_DIR}/tmp/work/${machine_prefix}-poky-linux"
     local pattern
 
     case "${DEBUG_COMPONENT}" in
@@ -80,7 +80,7 @@ fvp_debug_resolve_elf()
             pattern="${machine_work}/scp-firmware/*/build/ramfw/si0/bin/${MACHINE}-si0-bl2.elf"
             ;;
         si-cl1-zephyr)
-            pattern="${YOCTO_BUILD_DIR}/tmp_baremetal/work/${machine_prefix}_safety_island_c1-zephyr/zephyr-demos-cl1/*/build/zephyr/zephyr.elf"
+            pattern="${YOCTO_BUILD_DIR}/tmp/work/${machine_prefix}_safety_island_c1-zephyr/zephyr-demos-cl1/*/build/zephyr/zephyr.elf"
             ;;
         tfa-bl2)
             pattern="${machine_work}/trusted-firmware-a/*/build/${machine_prefix}/debug/bl2/bl2.elf"
@@ -153,7 +153,7 @@ fvp_debug_prepare_manifest()
 fvp_debug_resolve_cornea()
 {
     local required="${1:-1}"
-    local components_dir="${YOCTO_BUILD_DIR}/tmp_baremetal/sysroots-components"
+    local components_dir="${YOCTO_BUILD_DIR}/tmp/sysroots-components"
 
     if [[ -z "${CORNEA_BIN}" ]]; then
         CORNEA_BIN="$(

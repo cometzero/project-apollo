@@ -104,7 +104,7 @@ def main():
     command = [
         'python3', str(ROOT / 'scripts/run/runfvp_log_boot.py'),
         '--machine', 'apollo-fvp', '--fvpconf', str(ROOT /
-            'build/tmp_baremetal/deploy/images/apollo-fvp/nexios-bsp-initramfs-apollo-fvp.fvpconf'),
+            'build/tmp/deploy/images/apollo-fvp/nexios-bsp-initramfs-apollo-fvp.fvpconf'),
         '--out-dir', str(output), '--timeout', str(args.timeout),
         '--require', 'critical' if args.cl1_isolated else 'all',
         '--post-login-timeout', '180',

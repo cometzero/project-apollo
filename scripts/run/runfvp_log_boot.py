@@ -327,7 +327,7 @@ def terminal_metadata(config: dict) -> tuple[set[str], dict[str, str], dict[str,
 
 
 def resolve_default_fvpconf(root: Path, machine: str, require: str) -> Path:
-    deploy_dir = root / "build/tmp_baremetal/deploy/images" / machine
+    deploy_dir = root / "build/tmp/deploy/images" / machine
     stable = deploy_dir / f"nexios-image-{machine}.fvpconf"
     timestamped = sorted(
         deploy_dir.glob(f"nexios-image-{machine}-*.fvpconf"),

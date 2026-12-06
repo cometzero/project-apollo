@@ -51,7 +51,7 @@ Options:
   --bsp                run the Yocto nexios-bsp-initramfs image
   --build-dir PATH     Yocto build directory (default: ${YOCTO_BUILD_DIR})
   --deploy-dir PATH    image deploy directory
-                       (default: <build-dir>/tmp_baremetal/deploy/images/<machine>)
+                       (default: <build-dir>/tmp/deploy/images/<machine>)
   --fvpconf PATH       Arm FVP config to run
                        (default: <deploy-dir>/nexios-image-<machine>.fvpconf)
   --session NAME       tmux session name
@@ -83,7 +83,7 @@ Examples:
   ./run_fvp.sh --machine apollo-qvp --debug linux
   ./run_fvp.sh --no-attach
   ./run_fvp.sh --dry-run
-  ./run_fvp.sh --fvpconf build/tmp_baremetal/deploy/images/apollo-fvp/nexios-image-apollo-fvp.fvpconf
+  ./run_fvp.sh --fvpconf build/tmp/deploy/images/apollo-fvp/nexios-image-apollo-fvp.fvpconf
 
 Inside tmux, F12 kills the whole session.
 EOF
@@ -132,7 +132,7 @@ resolve_deploy_dir()
         return 0
     fi
 
-    printf '%s/tmp_baremetal/deploy/images/%s\n' "${YOCTO_BUILD_DIR}" "${MACHINE}"
+    printf '%s/tmp/deploy/images/%s\n' "${YOCTO_BUILD_DIR}" "${MACHINE}"
 }
 
 resolve_fvpconf()

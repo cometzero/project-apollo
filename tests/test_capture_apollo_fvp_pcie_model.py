@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/gic720ae/pcie-model"
 CAPTURE = ROOT / "scripts/test/capture_apollo_fvp_pcie_model.py"
 SCHEMA = ROOT / "tests/schemas/apollo-fvp-pcie-model-contract.schema.json"
-FVP = ROOT / "build/tmp_baremetal/sysroots-components/x86_64/fvp-rd-aspen-native/usr/bin/FVP_Zena_CSS_Cfg2"
+FVP = ROOT / "build/tmp/sysroots-components/x86_64/fvp-rd-aspen-native/usr/bin/FVP_Zena_CSS_Cfg2"
 
 
 def test_current_good_fixture_characterizes_static_configuration_declaration() -> None:

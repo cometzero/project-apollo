@@ -11,7 +11,7 @@ Run the headless log-backed gate with the deployed FVP configuration:
 ```bash
 python3 scripts/run/runfvp_log_boot.py \
   --machine apollo-fvp \
-  --fvpconf build/tmp_baremetal/deploy/images/apollo-fvp/nexios-image-apollo-fvp.fvpconf \
+  --fvpconf build/tmp/deploy/images/apollo-fvp/nexios-image-apollo-fvp.fvpconf \
   --out-dir build/fvp-boot/apollo-fvp \
   --timeout 900 \
   --require all \

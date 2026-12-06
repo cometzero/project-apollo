@@ -35,7 +35,7 @@ def test_bsp_shell_is_recognized_as_root_prompt() -> None:
 
 def test_fvp_headless_routes_to_log_runner(tmp_path: Path) -> None:
     build_dir = tmp_path / "build"
-    deploy_dir = build_dir / "tmp_baremetal/deploy/images/apollo-fvp"
+    deploy_dir = build_dir / "tmp/deploy/images/apollo-fvp"
     deploy_dir.mkdir(parents=True)
     fvpconf = deploy_dir / "nexios-bsp-initramfs-apollo-fvp.fvpconf"
     fvpconf.write_text(
