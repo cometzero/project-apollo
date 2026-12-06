@@ -157,7 +157,8 @@ def test_qbox_pfdi_watchdogs_have_full_system_margin() -> None:
         reference_source,
     )
     assert reference_match is not None
-    assert int(reference_match.group(1)) == reference_period_us
+    # The reference watchdog allows a heartbeat interval and its reply deadline.
+    assert int(reference_match.group(1)) >= reference_period_us + response_timeout_us
 
 
 def test_qvp_si_period_reaches_zephyr_without_changing_fvp_defaults() -> None:
