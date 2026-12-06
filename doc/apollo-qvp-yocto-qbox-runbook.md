@@ -1,11 +1,11 @@
 # Apollo QVP Yocto/QBox Runbook
 
-Updated: 2026-07-18
+Updated 2026-12-06
 
-This runbook covers the Apollo QVP Yocto machine and the Yocto-built QBox host
-provider. It documents the deploy contract and current blockers. It does not
-claim QVP runtime success; that requires QBox runtime logs and `result.json`
-evidence from the QVP path.
+This runbook covers building the Apollo QVP baremetal image, launching its
+Yocto-built QBox provider and checking the guest. The
+[v2.3 migration report](plan/arm-zena-css-v2.3-migration-ko.md#apollo-baremetal-이식-검증)
+records the machines, firmware and UART evidence for the tests performed.
 
 ## Scope
 
@@ -61,13 +61,17 @@ The expected deploy image root is:
 build/tmp/deploy/images/apollo-qvp/
 ```
 
-Expected QVP deploy-visible image names include:
+The four-core QVP deployment includes these files.
 
 - `nexios-image-apollo-qvp.*`
-- `apollo-qvp.dtb`
-- `firmware-apollo-qvp`
-- `uefi-capsule-apollo-qvp`
+- `apollo-qvp-saturn-v-4cpus.dtb`
+- `rse-rom-image.img`, `rse-flash-image.img` and `rse-otp-image.img`
+- `combined_provisioning_message.bin` and `ap-flash-image.img`
 - `efi-capsule-update-disk-image-apollo-qvp.img`
+
+The product WIC uses a 320 MiB EFI System Partition to hold both UKIs, their
+slot entries and the standalone kernel images. Root slots are addressed by
+the GPT names `rootro_a` and `rootro_b`.
 
 ## SCMI System Telemetry on Baremetal
 
@@ -179,6 +183,11 @@ v2.3 Baremetal 이미지의 `rse-otp-image.img`는 0바이트다. 첫 실행 전
 모델에 전달해 실행용 OTP를 생성한다. 같은 입력과 상태 디렉터리로 다시 실행하면
 생성한 OTP를 재사용한다. 배포 디렉터리의 OTP는 빈 파일로 유지한다.
 
+QVP의 RSE BL2는 SI CL0를 기동한 후 시스템 타이머로 최대 30초 동안 SCP의
+SCMI Power Domain 응답을 기다린다. RSE UART의 `SCP ready. Power domain
+protocol version = 0x20000`과 이어지는 `AP BL2 pre load complete`로 이
+인계를 확인한다. CL0 UART에서도 `SCP started`를 확인할 수 있다.
+
 `run_qbox_yocto.sh`는 기본적으로 다음 위치의 RSE Protected Storage 상태를
 재사용한다.
 
@@ -200,11 +209,12 @@ sidecar metadata는 compatibility fingerprint가 없으므로 한 번 refresh된
 ./run_qbox_yocto.sh --rse-state-dir /path/to/state
 ```
 
-U-Boot의 FWU Regular State까지만 빠르게 검증하려면 Linux/Safety Island 완료
-gate를 제외하는 전용 scope를 사용한다.
+U-Boot의 FWU Regular State까지 확인하고 종료하려면 다음과 같이 실행한다.
+v2.3에서는 AP가 FIP 인증서와 암호화된 이미지를 순서대로 처리한다.
+`qbox-secure-console.log`에서 BL2의 이미지 ID와 BL31 인계를 확인할 수 있다.
 
 ```bash
-./run_qbox_yocto.sh --headless --uboot-only --timeout 90
+./run_qbox_yocto.sh --headless --uboot-only --exit-after-pass
 ```
 
 RSE boot flash의 기본 backend는 같은 QEMU CFI01 MemoryRegion을 RSE CPU와 외부
@@ -260,7 +270,7 @@ Use these statuses in reports:
 
 | Status | Meaning |
 | --- | --- |
-| `blocked_disk_space_stoptasks` | BitBake stopped scheduling tasks because the disk monitor action was `STOPTASKS`. Current `df -h /build` evidence shows `/build` at 100% with 713M available, below the configured 1G threshold, and QBox native deploy did not complete. |
+| `blocked_disk_space_stoptasks` | BitBake stopped scheduling tasks when the available space or inode count fell below a configured `STOPTASKS` threshold. Record the affected filesystem and the observed value from that run. |
 | `runtime_blocked_missing_artifacts` | Required QVP image files, `.qboxconf`, native sysroot provider files, or runtime logs are missing. |
 | `runtime_unverified` | Build or deploy evidence exists, but no QVP `result.json` and UART logs have been inspected. |
 | `compatibility_alias_in_use` | A documented alias such as `apollo_fvp_full_system` or `fvp-rd-aspen` is still present as an implementation detail. |
