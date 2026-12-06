@@ -156,7 +156,7 @@ def run_mode(args, output, mode, port):
     command = [str(ROOT / 'run_qemu_linux.sh'), '--bsp', '--headless',
                '--i2s-mode', mode, '--netdev', 'user,id=net0',
                '--timeout', str(args.timeout), '--out-dir', str(out)]
-    manifest = json.loads((ROOT / 'build/tmp_baremetal/deploy/qemu-apollo-native/qemu-apollo-native.json').read_text())
+    manifest = json.loads((ROOT / 'build/tmp/deploy/qemu-apollo-native/qemu-apollo-native.json').read_text())
     binary_hash = digest(manifest['executable'])
     started = time.monotonic()
     sent = False

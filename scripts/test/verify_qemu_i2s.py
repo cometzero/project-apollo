@@ -77,7 +77,7 @@ def guest_command() -> bytes:
 
 def run_mode(args: argparse.Namespace, mode: str, output: Path) -> dict:
     out = output / mode
-    provider = args.provider or ROOT / "build/tmp_baremetal/deploy/qemu-apollo-native/qemu-apollo-native.json"
+    provider = args.provider or ROOT / "build/tmp/deploy/qemu-apollo-native/qemu-apollo-native.json"
     executable = args.qemu or Path(json.loads(provider.read_text())["executable"])
     with executable.open("rb") as binary:
         executable_sha256 = hashlib.file_digest(binary, "sha256").hexdigest()

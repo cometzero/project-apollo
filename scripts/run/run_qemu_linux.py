@@ -53,9 +53,9 @@ def parser() -> argparse.ArgumentParser:
 
 def make_plan(args: argparse.Namespace, out: Path) -> dict:
     build = args.build_dir.absolute()
-    deploy = (args.deploy_dir or build / "tmp_baremetal/deploy/images/apollo-qvp").absolute()
+    deploy = (args.deploy_dir or build / "tmp/deploy/images/apollo-qvp").absolute()
     environment = {}
-    provider = args.provider or build / "tmp_baremetal/deploy/qemu-apollo-native/qemu-apollo-native.json"
+    provider = args.provider or build / "tmp/deploy/qemu-apollo-native/qemu-apollo-native.json"
     if args.qemu:
         executable = required(args.qemu, "QEMU executable")
     else:

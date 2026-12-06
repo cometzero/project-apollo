@@ -20,7 +20,7 @@ The native recipe belongs to `meta-hsoc-bsp/recipes-devtools/qemu/` and uses
 `EXTERNALSRC` pointing to `hsoc-stack/tools/qemu`. Its configure/Ninja build
 disables libqemu and installs a dedicated `usr/libexec/qemu-apollo/` binary.
 The deployment manifest is
-`build/tmp_baremetal/deploy/qemu-apollo-native/qemu-apollo-native.json`;
+`build/tmp/deploy/qemu-apollo-native/qemu-apollo-native.json`;
 it records the native executable and library paths used by the launcher.
 This manifest is tied to this build tree. `--qemu PATH` selects another
 binary and uses the caller's library environment.
