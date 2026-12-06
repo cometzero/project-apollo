@@ -519,10 +519,12 @@ local expected = {
     {"si_cl0_ap_pfdi_monitor_mhu_mbx", "irq", 0, 103},
     {"si_cl0_rse_mhu_mbx", "irq", 0, 105},
     {"si_cl0_pfdi_mhu_mbx", "irq", 0, 107},
+    {"si_cl0_smcf_smd_mgi", "irq", 0, 288},
     {"si_cl0_fmu", "critical_irq", 0, 128},
     {"si_cl0_fmu", "non_critical_irq", 0, 129},
 }
 for cluster = 0, 3 do
+    table.insert(expected, {"si_cl0_smcf_ap_cluster_mgi_" .. cluster, "irq", 0, 360 + 2 * cluster})
     table.insert(expected, {"si_cl0_ap_ras_cluster" .. cluster, "cluster_irq", 0, 325 + 2 * cluster})
     local prefix = "si_cl0_ap_cluster" .. cluster
     table.insert(expected, {prefix .. "_ppu", "irq", 0, 260 + 5 * cluster})

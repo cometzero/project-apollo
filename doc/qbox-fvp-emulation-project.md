@@ -334,6 +334,15 @@ Yocto configuration. Local full-system rootfs patching also writes the resolved
 CPU count as `maxcpus=`, so guest topology cannot silently retain the separate
 16-core direct-boot experiment value.
 
+For v2.3 SCMI System Telemetry, the SMD and four AP cluster SMCF monitor
+groups write simulated sensor samples into shared SRAM and interrupt SI CL0
+on completion. The SCP computes `sensor_max` and `sensor_avg` from the SMD
+sample. It publishes the results in a 16 KiB window at AP address
+`0x001fc000`, advertised through SCMI protocol `0x1b`. Linux exposes the
+events through `/dev/scmi/tlm_0`. The four-core Apollo Linux guest passed the v2.3
+discovery, inventory and enable/read/disable tests. The synthetic sensor stimulus exercises
+the firmware and driver path. [Guest commands and expected results](apollo-qvp-yocto-qbox-runbook.md#scmi-system-telemetry-on-baremetal)
+
 The optional 16-CPU profile has been validated with the same Yocto image on
 FVP and QBox. QBox wires four SI0 AP cluster PPUs and sixteen core PPUs to CPU
 reset inputs, and QEMU owns sixteen functional GIC redistributors. Both
@@ -1320,10 +1329,11 @@ QVP now wires A720AE powerdown WFI, GIC wake requests, core/cluster PPU
 interrupts, OFF-lock/UNLK and TF-A warm resume. CPU/cluster DT idle states were
 restored for validation, then removed at the user's request to default to WFI.
 NO_HZ_IDLE, HZ100 and the 125 MHz counters remain unchanged.
-SCP coalesces dynamic observations and suppresses unchanged reports without
-suppressing explicit control completions. SMCF now subscribes to the actual
-SYSTOP domain rather than AP core0. See [implementation and evidence](qbox-psci-idle.md)
-for current validation results. WFI remains the default policy; CPU/cluster
+SCP coalesces dynamic observations while preserving explicit control
+completions. The legacy SMCF client subscribes to SYSTOP. The v2.3 telemetry
+service starts acquisition when the AP boot core powers on, after the monitor
+DMA windows have been programmed. See [PSCI implementation and evidence](qbox-psci-idle.md).
+WFI remains the default policy; CPU/cluster
 powerdown now has functional evidence. This does not qualify full SYS0 suspend or
 physical power/isolation/timing behavior.
 

@@ -69,6 +69,47 @@ Expected QVP deploy-visible image names include:
 - `uefi-capsule-apollo-qvp`
 - `efi-capsule-update-disk-image-apollo-qvp.img`
 
+## SCMI System Telemetry on Baremetal
+
+The v2.3 demo installs `stlm`. Linux discovers protocol `0x1b` on
+the AP SCMI mailbox and creates `/dev/scmi/tlm_0`. The SCP advertises
+one 16 KiB shared-memory window and two 64-bit events. Run these commands
+as root on the guest console:
+
+```sh
+stlm
+stlm tlm_0
+stlm tlm_0 set all telemetry=enable tstamp=enable
+stlm tlm_0 set instance telemetry=enable secs=1000 exp=-3
+sleep 2
+stlm tlm_0 get all
+sleep 2
+stlm tlm_0 get all
+stlm tlm_0 set instance telemetry=disable
+stlm tlm_0 set all telemetry=disable tstamp=disable
+stlm tlm_0
+```
+
+Check for protocol version `0x10000`, SHMTI ID 0, `sensor_max` (DE 0)
+and `sensor_avg` (DE 1). Each timestamp should advance between reads and
+the maximum should be at least the average for the same sample. The final
+inventory should show telemetry and timestamps disabled. Record the model,
+kernel and firmware used alongside the UART output.
+
+On Cfg2 FVP 11.32.5, the Apollo 6.18.5-rt3 kernel and Apollo-FVP SCP passed
+the v2.3 discovery, inventory and enable/read/disable tests. This run used
+the reference hardware DT and AAS root filesystem. The guest `stlm` matched
+the binary in the Apollo image. Consecutive samples reported a maximum and
+average of 216/123 and 244/131. Both timestamps advanced, and the final
+inventory showed collection disabled.
+
+The four-core Apollo QBox guest also passed all three v2.3 tests with its
+own signed firmware, UKI and root filesystem. Two consecutive samples
+reported 246/122 and 237/121. Linux registered the PL061 at 0x40750000
+and confirmed a valid dm-verity root on slot A. The platform check
+reported CL1 RPMsg attachment failure and PFDI timeouts.
+[Guest verification](plan/arm-zena-css-v2.3-migration-ko.md#apollo-baremetal-이식-검증)
+
 ## QBox Native Sysroot/qboxconf
 
 Build the QBox host-side native provider and generate the image `.qboxconf`
