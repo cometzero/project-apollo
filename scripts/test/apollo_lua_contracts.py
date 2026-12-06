@@ -89,10 +89,14 @@ def contracts(source_root: Path) -> dict[str, bool]:
         "platform:qvp-ap-router": exists("ap_router", "router"),
         "platform:si-cl0-router": exists("si_cl0_router", "router"),
         "platform:si-cl0-atu-data-path": bind("host_si_atu", "translation_socket", "&si_cl0_router.initiator_socket")
-                                         and bind("host_si_atu", "initiator_socket", "&system_router.target_socket")
+                                         and bind("host_si_atu", "initiator_socket", "&ni_si_smd.target_socket")
+                                         and bind("ni_si_smd_ap_expansion", "initiator_socket", "&ni_si_peripheral.target_socket")
+                                         and bind("ni_si_peripheral_peripherals", "initiator_socket", "&system_router.target_socket")
                                          and eq("host_si_atu.translation_socket.relative_addresses", False),
         "platform:smdexp-atu-data-path": bind("host_smdexp2smd_atu", "translation_socket", "&si_cl0_router.initiator_socket")
-                                         and bind("host_smdexp2smd_atu", "initiator_socket", "&system_router.target_socket")
+                                         and bind("host_smdexp2smd_atu", "initiator_socket", "&ni_smb_smd.target_socket")
+                                         and bind("ni_smb_smd_ap_expansion", "initiator_socket", "&ni_smb_peripheral.target_socket")
+                                         and bind("ni_smb_peripheral_peripherals", "initiator_socket", "&system_router.target_socket")
                                          and eq("host_smdexp2smd_atu.translation_socket.relative_addresses", False),
         "platform:system-to-ap-shared": bridge("system_to_ap_shared_bridge", 0, 0x200000, "system_router", "ap_router"),
         "platform:system-to-ap-gic": bridge("system_to_ap_gic_bridge", 0x20000000, 0x08000000, "system_router", "ap_router"),

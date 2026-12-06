@@ -334,6 +334,16 @@ Yocto configuration. Local full-system rootfs patching also writes the resolved
 CPU count as `maxcpus=`, so guest topology cannot silently retain the separate
 16-core direct-boot experiment value.
 
+RSE BL2 discovers SYSCTRL, Peripheral, DSU0 through DSU3, and SMD in that
+order across seven Cfg2 host NI-710AE banks. It programs the SYSCTRL, Peripheral
+and SMD APUs. Each gated access uses the physical ingress requester ID and
+the security attribute on the output side of its ATU. The four DSU banks
+expose discovery registers in both the four-core and sixteen-core maps.
+All nine v2.3 NI discovery checks passed on the four-core QBox RSE UART.
+On Cfg2 FVP 11.32.5, all 23 host APUs read back control value `0x8` at
+reset, with all eight region entries zero on each APU.
+[Bank addresses and protected interfaces](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#host-ni-710ae-interconnects)
+
 For v2.3 SCMI System Telemetry, the SMD and four AP cluster SMCF monitor
 groups write simulated sensor samples into shared SRAM and interrupt SI CL0
 on completion. The SCP computes `sensor_max` and `sensor_avg` from the SMD

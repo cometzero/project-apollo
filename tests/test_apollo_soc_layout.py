@@ -38,6 +38,39 @@ def evaluate_contract(sources, body, *, environment=None):
     )
 
 
+@pytest.mark.parametrize("cpu_count", [4, 16])
+def test_rse_host_ni710ae_discovery_windows(sources, cpu_count):
+    """BL2 walks all four DSU NCIs even when only one AP cluster is active."""
+    evaluated = DESCRIPTOR.evaluate_modules(
+        sources, entrypoint="apollo-qvp-saturn-v.lua",
+        environment={"QBOX_APOLLO_NUM_CPUS": str(cpu_count)},
+    )
+    platform = DESCRIPTOR.plain_descriptor(evaluated["descriptor"])
+    # Physical addresses from css-aspen/host_atu_base_address.h. The SI-local
+    # primary, secondary and MHU NCIs live on a different bus.
+    expected = {
+        0x11000000: 5,  # SYSCTRL
+        0x12000000: 6,  # peripheral
+        0x140E20000: 7,
+        0x144E20000: 7,
+        0x148E20000: 7,
+        0x14CE20000: 7,
+        0x20000D3020000: 8,  # SMD
+    }
+    banks = [
+        device for device in platform.values()
+        if isinstance(device, dict) and device.get("moduletype") == "host_ni710ae_nci"
+        and device["target_socket"]["address"] in expected
+    ]
+    assert len(banks) == len(expected)
+    assert {bank["target_socket"]["address"]: bank["topology"] for bank in banks} == expected
+    for bank in banks:
+        window = bank["target_socket"]
+        assert window["size"] == 0x100000
+        assert window["bind"] == ("&smd_router.initiator_socket" if bank["topology"] == 8
+                                  else "&system_router.initiator_socket")
+
+
 @pytest.mark.parametrize("entry", ["apollo-qvp-saturn-v.lua", "apollo-qvp-linux.lua"])
 def test_composition_exports_only_platform(sources, entry):
     evaluate_contract(sources, f'''
@@ -371,20 +404,20 @@ for i = 0, count - 1 do
     local window = gic["redist_iface_" .. i]
     assert(window.address == views.backend_redist_base + i * 0x40000)
     assert(window.bind == "&ap_gic_backend_router.initiator_socket")
-    assert(platform["ap_cpu_" .. i].mem.bind == "&ap_router.target_socket")
+    assert(platform["ap_cpu_" .. i].mem.bind == "&ni_ap_direct.target_socket")
 end
 assert(gic["redist_iface_" .. count] == nil)
 assert(platform.ap_gic_multiview.view0_redist_15 ~= nil)
 assert((platform.ap_gic_multiview.inactive_redists ~= nil) == (count < 16))
 if os.getenv("QBOX_RDASPEN_SMMU_BACKEND") == "systemc-mmu720ae" then
     assert(platform.ap_gpex_0.bus_master.bind == "&ap_smmu_lti00.upstream_socket")
-    assert(platform.ap_smmu_lti00.downstream_socket.bind == "&ap_router.target_socket")
+    assert(platform.ap_smmu_lti00.downstream_socket.bind == "&ni_ap_direct.target_socket")
 else
-    assert(platform.ap_gpex_0.bus_master.bind == "&ap_router.target_socket")
+    assert(platform.ap_gpex_0.bus_master.bind == "&ni_ap_direct.target_socket")
     assert(platform.ap_smmu_0.args[2] == "&platform.ap_gpex_0")
 end
 assert(platform.host_ap_flash.target_socket.bind == "&ap_router.initiator_socket")
-assert(platform.ap_bl2_reset_loader.initiator_socket.bind == "&ap_router.target_socket")
+assert(platform.ap_bl2_reset_loader.initiator_socket.bind == "&ni_ap_direct.target_socket")
 -- The RSE has authenticated BL2 in AP SRAM before CPU0's power-on pulse.
 local loader = platform.ap_bl2_reset_loader
 assert(#loader == 1 and loader[1].address == 0x50 and loader[1].data[1] == 8)
@@ -610,3 +643,58 @@ def test_si_irq_contract_rejects_duplicate_binding(sources):
     body = SI_IRQ_CONTRACT.replace('local expected = {', mutation + 'local expected = {', 1)
     with pytest.raises(DESCRIPTOR.DescriptorError, match="duplicate SI binding"):
         evaluate_contract(sources, body)
+
+
+def test_host_ni710ae_atu_gates_keep_address_and_requester(sources):
+    """Check against the TF-M css-aspen NCI ownership and address map."""
+    platform = DESCRIPTOR.plain_descriptor(
+        DESCRIPTOR.evaluate_modules(sources, entrypoint="apollo-qvp-saturn-v.lua")["descriptor"]
+    )
+    peripheral = {
+        ("host_ni710ae_sysctrl", 0x18000): {(0x20000000, 0x8000000)},
+        ("host_ni710ae_peripheral", 0x08000): {
+            (0, 0x8000000), (0x1A400000, 0xB0000), (0x1A800000, 0x70000)
+        },
+    }
+    smd = {
+        ("host_ni710ae_smd", 0x1B000): {(0, 1 << 32), (0x140000000, 0xEC0000000)},
+        ("host_ni710ae_smd", 0x27000): {(0x20000D8000000, 0x8000000)},
+        ("host_ni710ae_smd", 0x1D000): {(0x2000060000000, 0x100000)},
+    }
+
+    def check_view(router, destination, apuid, expected):
+        fallback = platform[f"{router}_other"]
+        assert fallback["moduletype"] == "addrtr" and fallback["mapped_base_addr"] == 0
+        assert fallback["initiator_socket"]["bind"] == f"&{destination}.target_socket"
+        bypass = fallback["target_socket"]
+        assert (bypass["address"], bypass["size"]) == (0, 1 << 52)
+        assert bypass["bind"] == f"&{router}.initiator_socket"
+        observed = {}
+        for device in platform.values():
+            if not isinstance(device, dict) or device.get("moduletype") != "host_ni710ae_apu_gate":
+                continue
+            window = device["target_socket"]
+            if window["bind"] != f"&{router}.initiator_socket":
+                continue
+            assert window["relative_addresses"] is False
+            assert window["priority"] < bypass["priority"]
+            assert device.get("output_secure", -1) == -1
+            assert device["initiator_socket"]["bind"] == f"&{destination}.target_socket"
+            assert device["apuid"] == apuid
+            key = (device["nci"], device["apu_offset"])
+            assert key not in observed
+            observed[key] = {
+                (alias["address"], alias["size"])
+                for alias in (window, *window.get("aliases", {}).values())
+            }
+        assert observed == expected
+
+    for name, atu, apuid in (
+        ("rse", "rse_atu_regs", 62), ("si", "host_si_atu", 32),
+        ("ap", "host_ap_atu", 0), ("smb", "host_smdexp2smd_atu", 16),
+    ):
+        smd_view, peripheral_view = f"ni_{name}_smd", f"ni_{name}_peripheral"
+        assert platform[atu]["initiator_socket"]["bind"] == f"&{smd_view}.target_socket"
+        check_view(smd_view, peripheral_view, apuid, smd)
+        check_view(peripheral_view, "system_router", apuid, peripheral)
+    check_view("ni_ap_direct", "ap_router", 0, peripheral)

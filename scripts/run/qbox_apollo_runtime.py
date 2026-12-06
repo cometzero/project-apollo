@@ -86,6 +86,7 @@ REQUIRED_TARGETS = [
     "gicx00_multiview",
     "host_cmn_cyprus",
     "host_gtimer",
+    "host_ni710ae_apu_gate",
     "host_ni710ae_nci",
     "host_ppu",
     "cc3xx",
