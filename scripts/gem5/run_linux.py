@@ -87,7 +87,7 @@ def sha256(path):
 
 
 def resolve(args):
-    deploy = (args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp").resolve()
+    deploy = (args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp").resolve()
     image = "nexios-bsp-initramfs" if args.bsp else "nexios-image"
     initrd = "nexios-bsp-initramfs" if args.bsp else "nexios-gem5-initramfs"
     native = deploy.parent.parent / "gem5-native"

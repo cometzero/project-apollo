@@ -78,7 +78,7 @@ SE 결과를 Linux full-system 실행 결과로 취급하지 않는다.
 ```text
 build/
 ├── conf/                         local build inputs; generated resource conf 포함
-├── tmp_baremetal/
+├── tmp/
 │   ├── work/
 │   │   ├── x86_64-linux/gem5-native/26.0.0.0/
 │   │   │   ├── build/ARM/gem5.opt

@@ -17,7 +17,7 @@ Linux kernel, 전용 initramfs를 준비하는 절차를 설명한다. 현재 �
 | `DISTRO` | `auto-ad-nexios` |
 | `RD_ASPEN_VARIANT` | `cfg2` |
 | `PC_CPUS_COUNT_DEFAULT` | `4` |
-| `TMPDIR` | `${TOPDIR}/tmp_baremetal`, 현재 `build/tmp_baremetal` |
+| `TMPDIR` | `${TOPDIR}/tmp`, 현재 `build/tmp` |
 | `TEMPLATECONF` | `hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp` |
 | `BUILD_SYS` | `x86_64-linux` |
 | `TARGET_SYS` / `TARGET_ARCH` | `aarch64-poky-linux` / `aarch64` |
@@ -205,12 +205,12 @@ recommendation을 줄이고 dm-verity/overlayfs rootfs 전환을 비활성화한
 Product systemd service를 부팅하는 image가 아니다.
 
 ```sh
-readlink -f build/tmp_baremetal/deploy/images/apollo-qvp/nexios-gem5-initramfs-apollo-qvp.cpio.gz
-cat build/tmp_baremetal/deploy/images/apollo-qvp/nexios-gem5-initramfs-apollo-qvp.manifest
-cat build/tmp_baremetal/deploy/gem5-native/gem5-native.json
-file build/tmp_baremetal/deploy/gem5-native/gem5.opt \
-     build/tmp_baremetal/deploy/images/apollo-qvp/gem5/zena_css4.elf \
-     build/tmp_baremetal/deploy/images/apollo-qvp/gem5/gem5-control
+readlink -f build/tmp/deploy/images/apollo-qvp/nexios-gem5-initramfs-apollo-qvp.cpio.gz
+cat build/tmp/deploy/images/apollo-qvp/nexios-gem5-initramfs-apollo-qvp.manifest
+cat build/tmp/deploy/gem5-native/gem5-native.json
+file build/tmp/deploy/gem5-native/gem5.opt \
+     build/tmp/deploy/images/apollo-qvp/gem5/zena_css4.elf \
+     build/tmp/deploy/images/apollo-qvp/gem5/gem5-control
 ./run_gem5_linux.sh --dry-run
 ```
 

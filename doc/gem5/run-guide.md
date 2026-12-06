@@ -19,8 +19,8 @@ Simulator나 tmux는 시작하지 않는다. 다음 기본값을 사용한다.
 | 입력 | 기본값 |
 |---|---|
 | build directory | `build/` |
-| deploy directory | `build/tmp_baremetal/deploy/images/apollo-qvp/` |
-| simulator | `build/tmp_baremetal/deploy/gem5-native/gem5.opt`; 없으면 submodule `build/ARM/gem5.opt` |
+| deploy directory | `build/tmp/deploy/images/apollo-qvp/` |
+| simulator | `build/tmp/deploy/gem5-native/gem5.opt`; 없으면 submodule `build/ARM/gem5.opt` |
 | firmware | deploy의 `gem5/zena_css4.elf` |
 | kernel | deploy의 `Image` |
 | initramfs | deploy의 `nexios-gem5-initramfs-apollo-qvp.cpio.gz` |

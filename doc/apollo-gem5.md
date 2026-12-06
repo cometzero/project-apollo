@@ -78,13 +78,13 @@ ARM 명령어 생성 파일 컴파일은 프로세스 하나가 수 GiB를 사�
 `meta-hsoc-auto-solutions/recipes-devtools/gem5/gem5-native.bb`는
 `HSOC_APOLLO_GEM5_SRC`를 externalsrc로 사용하며 별도 WORKDIR에서 ARM/CHI를
 빌드한다. 기본 Apollo 구성의 산출물은
-`build/tmp_baremetal/deploy/gem5-native/gem5.opt`와 `gem5-native.json`이다.
+`build/tmp/deploy/gem5-native/gem5.opt`와 `gem5-native.json`이다.
 런처는 manifest의 native sysroot library/Python 경로를 적용한다.
 바이너리만 다른 호스트로 복사하는 독립 배포는 지원하지 않는다.
 
 `gem5-apollo-guest` target recipe가 Yocto 크로스 툴체인으로 PSCI firmware
 `zena_css4.elf`, `zena_css16.elf`와 정적 guest benchmark `apollo-bench`를
-빌드한다. 산출물은 `build/tmp_baremetal/deploy/images/apollo-qvp/gem5/`에
+빌드한다. 산출물은 `build/tmp/deploy/images/apollo-qvp/gem5/`에
 배포된다. `gem5-native`의 build task가 이 deploy task에 의존하므로 위 명령으로
 host simulator와 guest 실행 파일을 함께 준비한다. guest 파일만 갱신하려면:
 

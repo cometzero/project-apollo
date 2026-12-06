@@ -25,7 +25,7 @@ import os
 import subprocess
 from pathlib import Path
 root = Path.cwd()
-meta = json.loads((root / "build/tmp_baremetal/deploy/gem5-native/gem5-native.json").read_text())
+meta = json.loads((root / "build/tmp/deploy/gem5-native/gem5-native.json").read_text())
 env = dict(os.environ, PYTHONHOME=meta["python_home"],
            LD_LIBRARY_PATH=os.pathsep.join(meta["library_path"]))
 out = root / "build/gem5-apollo-qvp/si-cl1-mhu-test"

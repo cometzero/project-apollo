@@ -48,7 +48,7 @@ def parser():
 
 
 def resolve(args):
-    deploy = (args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp").resolve()
+    deploy = (args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp").resolve()
     native = deploy.parent.parent / "gem5-native"
     binary = required(args.gem5 or native / "gem5.opt")
     metadata = native / "gem5-native.json"

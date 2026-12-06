@@ -55,7 +55,7 @@ gem5 benchmark/probe build는 기존 명령을 유지한다.
 Zephyr와 `zephyr-sdk-native`를 사용한다. probe는 Yocto AArch64 target compiler로
 빌드하며 launcher는 compiler를 호출하지 않는다.
 
-Deploy root는 `build/tmp_baremetal/deploy/`다.
+Deploy root는 `build/tmp/deploy/`다.
 
 - `gem5-native/gem5.opt`, `gem5-native/gem5-native.json`: host binary와 runtime 환경.
 - `images/apollo-qvp/zephyr-si-cl1-bench.{elf,bin,map,dts,config}`: guest image/debug 자료.
