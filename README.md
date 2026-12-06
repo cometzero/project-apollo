@@ -4,7 +4,7 @@ This workspace builds the Apollo QVP software stack and runs it on QBox. Arm
 FVP is kept as the reference platform for comparison, qualification, and
 source-level debugging. The Yocto baseline is Arm Zena CSS v2.3 (Wrynose)
 with `apollo-qvp`, RD-Aspen `cfg2`, four Primary Compute CPUs and
-`build/tmp_baremetal`.
+`build/tmp`.
 
 ## Source Structure
 
@@ -146,13 +146,13 @@ wrapper environment override.
 The active QVP deploy directory is:
 
 ```text
-build/tmp_baremetal/deploy/images/apollo-qvp/
+build/tmp/deploy/images/apollo-qvp/
 ```
 
 The FVP machine uses its own deploy directory:
 
 ```text
-build/tmp_baremetal/deploy/images/apollo-fvp/
+build/tmp/deploy/images/apollo-fvp/
 ```
 
 Before changing metadata or making a build claim, inspect:
@@ -362,7 +362,7 @@ For a log-backed Yocto FVP qualification:
 ```bash
 python3 scripts/run/runfvp_log_boot.py \
   --machine apollo-fvp \
-  --fvpconf build/tmp_baremetal/deploy/images/apollo-fvp/nexios-image-apollo-fvp.fvpconf \
+  --fvpconf build/tmp/deploy/images/apollo-fvp/nexios-image-apollo-fvp.fvpconf \
   --out-dir build/fvp-boot/apollo-fvp \
   --timeout 900 \
   --require all \

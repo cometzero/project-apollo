@@ -67,7 +67,7 @@ Apollo QVP는 `apollo-fvp`와 같은 권장 build directory인 `build/`를 공�
 QVP template은
 `hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp/`에 있고,
 deploy root는
-`build/tmp_baremetal/deploy/images/apollo-qvp/`이다. QVP 산출물은
+`build/tmp/deploy/images/apollo-qvp/`이다. QVP 산출물은
 `nexios-image-apollo-qvp.*`, `apollo-qvp.dtb`,
 `efi-capsule-update-disk-image-apollo-qvp.img`, `firmware-apollo-qvp`,
 `uefi-capsule-apollo-qvp`, `nexios-image-apollo-qvp.qboxconf`처럼
@@ -156,10 +156,10 @@ runner behavior를 바꾸면 `python3 -m py_compile`과 관련 pytest/validator�
 | 경로 | 취급 |
 | --- | --- |
 | `build/conf/` | active Yocto local configuration. build/runtime claim 전에 반드시 확인한다. |
-| `build/tmp_baremetal/deploy/images/apollo-qvp/` | Apollo QVP Yocto deploy 산출물 위치. QBox 실행 설정인 `.qboxconf`도 여기에 생성된다. generated evidence이다. |
+| `build/tmp/deploy/images/apollo-qvp/` | Apollo QVP Yocto deploy 산출물 위치. QBox 실행 설정인 `.qboxconf`도 여기에 생성된다. generated evidence이다. |
 | `build/qbox-apollo-fvp/` | QBox runtime logs, result.json, summary, per-UART log. generated evidence이다. |
 | `build/qbox-apollo-qvp/` | Apollo QVP QBox runtime logs, result.json, summary, per-UART log의 목표 위치. runtime evidence가 생기기 전에는 runtime 성공 근거로 취급하지 않는다. |
-| `build/tmp_baremetal/` | BitBake task output, deploy, sysroot, logs, sstate 관련 산출물. generated evidence이다. |
+| `build/tmp/` | BitBake task output, deploy, sysroot, logs, sstate 관련 산출물. generated evidence이다. |
 
 `build/conf/`을 제외한 `build/` 하위 파일은 소스가 아니다. 검증 증거로
 읽을 수는 있지만, durable change는 소유 source repository나 project-local

@@ -122,7 +122,7 @@ def add_libqemu_debug_file(
     runtime = first_existing(
         root,
         (
-            "build/tmp_baremetal/sysroots-components/x86_64/"
+            "build/tmp/sysroots-components/x86_64/"
             "qbox-libqemu-native/usr/lib/libqemu-system-aarch64.so",
         ),
     )
@@ -208,7 +208,7 @@ def generate_manifest(
         "out_dir": str(out_dir),
         "iris_python": str(
             root
-            / "build/tmp_baremetal/sysroots-components/x86_64/"
+            / "build/tmp/sysroots-components/x86_64/"
             "fvp-rd-aspen-native/usr/lib/fvp/fvp-rd-aspen/Iris/Python"
         ),
         "components": components,

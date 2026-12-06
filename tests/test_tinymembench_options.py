@@ -16,7 +16,7 @@ def binary(tmp_path_factory):
     if source:
         source = Path(source)
     else:
-        candidates = sorted((ROOT / "build/tmp_baremetal/work").glob("*/tinymembench/*/git"))
+        candidates = sorted((ROOT / "build/tmp/work").glob("*/tinymembench/*/git"))
         if not candidates:
             pytest.skip("set TINYMEMBENCH_SOURCE to an unpacked upstream tree")
         source = candidates[-1]

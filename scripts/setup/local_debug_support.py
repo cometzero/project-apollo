@@ -256,12 +256,12 @@ def shared_library_paths(root: Path, artifact_root: Path) -> tuple[Path, ...]:
         qbox_build,
         qbox_build / "qbox-core",
         root
-        / "build/tmp_baremetal/sysroots-components/x86_64/"
+        / "build/tmp/sysroots-components/x86_64/"
         "qbox-libqemu-native/usr/lib",
     }
     candidates.update(
         root.glob(
-            "build/tmp_baremetal/work/x86_64-linux/qbox-libqemu-native/"
+            "build/tmp/work/x86_64-linux/qbox-libqemu-native/"
             "*/recipe-sysroot-native/usr/lib"
         )
     )

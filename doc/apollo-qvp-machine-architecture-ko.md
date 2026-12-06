@@ -154,7 +154,7 @@ revision이 바뀌면 주소, module type, 기본값과 fidelity 판정도 다�
 | template | `hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp/` |
 | `MACHINE` | `apollo-qvp` |
 | image target | `nexios-image` |
-| `TMPDIR` | `build/tmp_baremetal` |
+| `TMPDIR` | `build/tmp` |
 | `RD_ASPEN_VARIANT` | `cfg2` |
 | `PC_CPUS_COUNT_DEFAULT` | `4` |
 | FVP 역할 | architecture/FVP 비교 및 source-level debug 기준 |

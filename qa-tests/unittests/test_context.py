@@ -16,7 +16,6 @@ def test_context_reports_apollo_cfg2_from_conf(tmp_path: Path) -> None:
                 'RD_ASPEN_VARIANT = "cfg2"',
                 'MACHINE = "apollo-fvp"',
                 'PC_CPUS_COUNT_DEFAULT = "4"',
-                'TMPDIR = "${TOPDIR}/tmp_baremetal"',
                 'EXTRA_IMAGE_FEATURES:append = " baremetal"',
                 'EXTRA_IMAGE_FEATURES:append = " demos"',
                 'IMAGE_CLASSES += "testimage"',
@@ -34,7 +33,7 @@ def test_context_reports_apollo_cfg2_from_conf(tmp_path: Path) -> None:
         'TEST_FVP_DEVICES:apollo-fvp:auto-ad-nexios = "rtc watchdog networking virtiorng"\n',
         encoding="utf-8",
     )
-    deploy = root / "build/tmp_baremetal/deploy/images/apollo-fvp"
+    deploy = root / "build/tmp/deploy/images/apollo-fvp"
     deploy.mkdir(parents=True)
     (deploy / "nexios-image-apollo-fvp.testdata.json").write_text(
         json.dumps(
@@ -79,7 +78,7 @@ def test_context_selects_bsp_image_artifacts(tmp_path: Path) -> None:
         '\n'.join(
             [
                 'MACHINE = "apollo-fvp"',
-                'TMPDIR = "${TOPDIR}/tmp_baremetal"',
+                'TMPDIR = "${TOPDIR}/tmp"',
                 'DISTRO = "auto-ad-nexios"',
             ]
         )
@@ -91,7 +90,7 @@ def test_context_selects_bsp_image_artifacts(tmp_path: Path) -> None:
     distro = tmp_path / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro"
     distro.mkdir(parents=True)
     (distro / "auto-ad-nexios.conf").write_text("", encoding="utf-8")
-    deploy = tmp_path / "build/tmp_baremetal/deploy/images/apollo-fvp"
+    deploy = tmp_path / "build/tmp/deploy/images/apollo-fvp"
     deploy.mkdir(parents=True)
     stem = deploy / "nexios-bsp-initramfs-apollo-fvp"
     stem.with_suffix(".testdata.json").write_text(
@@ -124,12 +123,12 @@ def test_context_selects_qbox_runtime_configuration(tmp_path: Path) -> None:
     conf = tmp_path / "build/conf"
     conf.mkdir(parents=True)
     (conf / "local.conf").write_text(
-        'MACHINE = "apollo-qvp"\nTMPDIR = "${TOPDIR}/tmp_baremetal"\n',
+        'MACHINE = "apollo-qvp"\nTMPDIR = "${TOPDIR}/tmp"\n',
         encoding="utf-8",
     )
     (conf / "bblayers.conf").write_text("", encoding="utf-8")
     (conf / "templateconf.cfg").write_text("template\n", encoding="utf-8")
-    deploy = tmp_path / "build/tmp_baremetal/deploy/images/apollo-qvp"
+    deploy = tmp_path / "build/tmp/deploy/images/apollo-qvp"
     deploy.mkdir(parents=True)
     stem = deploy / "nexios-image-apollo-qvp"
     stem.with_suffix(".testdata.json").write_text("{}\n", encoding="utf-8")

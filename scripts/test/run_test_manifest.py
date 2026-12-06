@@ -186,7 +186,7 @@ def inspect_manifest(inputs: ManifestInputs) -> JsonObject:
         encoding="utf-8"
     ).strip()
     config_yaml = parse_menu_config(inputs.root / ".config.yaml")
-    tmpdir = local_conf.get("TMPDIR", "${TOPDIR}/tmp_baremetal")
+    tmpdir = local_conf.get("TMPDIR", "${TOPDIR}/tmp")
     testdata_path, fvpconf_path = selected_artifacts(inputs, tmpdir)
     if not testdata_path.is_file():
         return blocked_missing(inputs, testdata_path)

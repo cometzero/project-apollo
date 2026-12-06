@@ -96,7 +96,7 @@ def inspect_context(
         if template_path.is_file()
         else ""
     )
-    tmpdir = local_conf.get("TMPDIR", "${TOPDIR}/tmp_baremetal")
+    tmpdir = local_conf.get("TMPDIR", "${TOPDIR}/tmp")
     deploy_dir = _tmpdir_path(build_dir, tmpdir) / "deploy/images" / machine
     testdata_path = deploy_dir / f"{image}-{machine}.testdata.json"
     fvpconf_path = deploy_dir / f"{image}-{machine}.fvpconf"

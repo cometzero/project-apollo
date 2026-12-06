@@ -14,13 +14,13 @@ PATCH = ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-benchmark/lmbe
 @pytest.fixture(scope="module")
 def binary(tmp_path_factory):
     supplied = os.environ.get("LMBENCH_SOURCE")
-    candidates = sorted((ROOT / "build/tmp_baremetal/work").glob("*/lmbench/*/lmbench-*"))
+    candidates = sorted((ROOT / "build/tmp/work").glob("*/lmbench/*/lmbench-*"))
     if not supplied and not candidates:
         pytest.skip("set LMBENCH_SOURCE to an unpacked lmbench tree")
     source = Path(supplied) if supplied else candidates[-1]
     include = Path(os.environ.get("TIRPC_INCLUDE", "/usr/include/tirpc"))
     if not (include / "rpc/rpc.h").exists():
-        headers = sorted((ROOT / "build/tmp_baremetal/work").glob("*/lmbench/*/recipe-sysroot/usr/include/tirpc/rpc/rpc.h"))
+        headers = sorted((ROOT / "build/tmp/work").glob("*/lmbench/*/recipe-sysroot/usr/include/tirpc/rpc/rpc.h"))
         if not headers:
             pytest.skip("host compiler requires libtirpc headers")
         include = headers[-1].parent.parent

@@ -74,13 +74,13 @@ def _resolve_artifact(inputs: PreflightInputs, path: Path) -> Path:
     first = path.parts[0] if path.parts else ""
     if first == inputs.build_dir.name:
         return inputs.root / path
-    if first == "tmp_baremetal":
+    if first in ("tmp", "tmp_baremetal"):
         return inputs.root / inputs.build_dir / path
     return inputs.root / path
 
 
 def _deploy_dir(inputs: PreflightInputs) -> Path:
-    return inputs.root / inputs.build_dir / "tmp_baremetal/deploy/images" / inputs.machine
+    return inputs.root / inputs.build_dir / "tmp/deploy/images" / inputs.machine
 
 
 def _select_fvpconf(inputs: PreflightInputs) -> Path:

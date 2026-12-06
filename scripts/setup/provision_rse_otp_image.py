@@ -47,13 +47,13 @@ def require(path: Path, description: str) -> Path:
 
 def find_site_packages(root: Path, tfm_build: Path) -> list[Path]:
     candidates = []
-    work = root / "build/tmp_baremetal/work"
+    work = root / "build/tmp/work"
     for native in work.glob("*-poky-linux/trusted-firmware-m"):
         candidates.extend(
             native.glob("*/recipe-sysroot-native/usr/lib/python*/site-packages")
         )
 
-    components = root / "build/tmp_baremetal/sysroots-components/x86_64"
+    components = root / "build/tmp/sysroots-components/x86_64"
     candidates.extend(
         components.glob("trusted-firmware-m-scripts-native/usr/lib/python*/site-packages")
     )

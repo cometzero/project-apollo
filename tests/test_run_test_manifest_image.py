@@ -20,7 +20,7 @@ def test_manifest_selects_bsp_artifacts() -> None:
     )
 
     # When: deploy inputs are resolved.
-    testdata, fvpconf = selected_artifacts(inputs, "${TOPDIR}/tmp_baremetal")
+    testdata, fvpconf = selected_artifacts(inputs, "${TOPDIR}/tmp")
 
     # Then: both paths use the requested BSP image basename.
     assert testdata.name == "nexios-bsp-initramfs-apollo-fvp.testdata.json"

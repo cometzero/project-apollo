@@ -272,7 +272,7 @@ def _emit_result_progress(
 
 
 def _latest_testimage_log(inputs: OeqaInputs, min_mtime: float) -> Path | None:
-    work_root = inputs.root / inputs.build_dir / "tmp_baremetal" / "work"
+    work_root = inputs.root / inputs.build_dir / "tmp" / "work"
     newest: tuple[float, Path] | None = None
     for path in work_root.glob(f"*-poky-linux/{inputs.image}/1.0/temp/log.do_testimage.*"):
         try:

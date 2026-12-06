@@ -66,7 +66,7 @@ def make_workspace(root: Path) -> None:
     _write(root / "build/conf/bblayers.conf", b'BBLAYERS = ""\n')
     _write(root / "build/conf/templateconf.cfg", b"fixture\n")
     for machine, runtime in (("apollo-fvp", "fvpconf"), ("apollo-qvp", "qboxconf")):
-        deploy = root / f"build/tmp_baremetal/deploy/images/{machine}"
+        deploy = root / f"build/tmp/deploy/images/{machine}"
         stem = f"nexios-bsp-initramfs-{machine}"
         _write(deploy / f"{stem}.testdata.json", b'{"PC_CPUS_COUNT_DEFAULT":"4"}\n')
         _write(deploy / f"{stem}.{runtime}", b'{"exe":"fixture"}\n')
@@ -125,7 +125,7 @@ def reference_summary(root: Path) -> dict[str, JsonValue]:
     digest = sha256_bytes(
         json.dumps(semantic, sort_keys=True, separators=(",", ":")).encode()
     )
-    deploy = root / "build/tmp_baremetal/deploy/images/apollo-fvp"
+    deploy = root / "build/tmp/deploy/images/apollo-fvp"
     stem = "nexios-bsp-initramfs-apollo-fvp"
     runtime: list[JsonValue] = [
         _runtime_identity("testdata", deploy / f"{stem}.testdata.json"),

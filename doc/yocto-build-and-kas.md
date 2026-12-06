@@ -2,6 +2,9 @@
 
 Generated: 2026-05-15
 
+For v2.3, Apollo Baremetal images deploy under `build/tmp/deploy/images/<machine>/`.
+See the [current build instructions](../README.md). The paths below describe the May build.
+
 ## Summary
 
 The build is driven by kas YAML fragments from both `arm-zena-css/yocto/kas`

@@ -172,7 +172,7 @@ def _selector_path(root: Path, selector: str) -> Path:
 def _runtime_path(request: ProvenanceRequest, suffix: str) -> Path:
     build_dir = request.build_dir if request.build_dir.is_absolute() else request.root / request.build_dir
     local_conf = parse_conf(build_dir / "conf/local.conf")
-    tmpdir = local_conf.get("TMPDIR", "${TOPDIR}/tmp_baremetal")
+    tmpdir = local_conf.get("TMPDIR", "${TOPDIR}/tmp")
     if tmpdir.startswith("${TOPDIR}/"):
         tmpdir_path = build_dir / tmpdir.removeprefix("${TOPDIR}/")
     else:

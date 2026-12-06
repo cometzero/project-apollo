@@ -156,8 +156,8 @@ Then choose the narrow source area:
 - Generated evidence:
   `build/fvp-boot/`,
   `build/qbox-apollo-fvp/`,
-  `build/tmp_baremetal/deploy/images/apollo-fvp`,
-  `build/tmp_baremetal/log/cooker/apollo-fvp`
+  `build/tmp/deploy/images/apollo-fvp`,
+  `build/tmp/log/cooker/apollo-fvp`
 
 ## Evidence Policy
 

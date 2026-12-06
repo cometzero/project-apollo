@@ -89,8 +89,8 @@ COMPONENTS = (
         "si-cl1-zephyr", "Safety Island CL1 Zephyr demo",
         "safety_island_cl1", SI_CL1_TARGET,
         ("deploy/firmware/zephyr-demos-cl1.elf",
-         "../tmp_baremetal/deploy/images/apollo-qvp/zephyr-demos-cl1.elf",
-         "../tmp_baremetal/deploy/images/apollo-fvp/zephyr-demos-cl1.elf"),
+         "../tmp/deploy/images/apollo-qvp/zephyr-demos-cl1.elf",
+         "../tmp/deploy/images/apollo-fvp/zephyr-demos-cl1.elf"),
         ("z_cstart", "main"),
         ("arm-zena-css/components/safety_island/zephyr/src",
          "hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src"),
@@ -147,9 +147,9 @@ HOST_COMPONENTS = (
         (), ("libqemu_init", "libqemu_gdbserver_start"),
         ("hsoc-stack/tools/qemu",), debugger="gdb",
         workspace_candidates=(
-            "build/tmp_baremetal/work/x86_64-linux/qbox-libqemu-native/"
+            "build/tmp/work/x86_64-linux/qbox-libqemu-native/"
             "*/build/qemu-prefix/lib/libqemu-system-aarch64.so",
-            "build/tmp_baremetal/work/x86_64-linux/qbox-libqemu-native/"
+            "build/tmp/work/x86_64-linux/qbox-libqemu-native/"
             "*/build/qemu-prefix/src/qemu-build/libqemu-system-aarch64.so",
         ),
     ),

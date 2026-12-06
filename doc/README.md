@@ -141,7 +141,7 @@ separate.
 
 The analysis is grounded in repository-local files and current generated
 artifacts. Source evidence is cited as file paths and, where useful,
-`path:line` references. Generated build outputs under `build/tmp_baremetal` are
+`path:line` references. Generated build outputs under `build/tmp` are
 treated as evidence of this checkout's current local state, not as upstream
 source.
 

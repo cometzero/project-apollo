@@ -32,8 +32,8 @@ configuration and pinned sources. `./yocto_build.sh` selects `nexios-image`;
 
 ## Generated Evidence
 
-- Yocto task and deploy state: `build/tmp_baremetal/`
-- QVP deploy images: `build/tmp_baremetal/deploy/images/apollo-qvp/`
+- Yocto task and deploy state: `build/tmp/`
+- QVP deploy images: `build/tmp/deploy/images/apollo-qvp/`
 - QBox full-system runtime: `build/qbox-apollo-qvp/yocto-<machine>-<timestamp>/`
 - explicit FVP-comparison QBox runtime: `build/qbox-apollo-fvp/`
 - explicit FVP runtime: `build/fvp-boot/`

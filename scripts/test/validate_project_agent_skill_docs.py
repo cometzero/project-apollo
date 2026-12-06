@@ -38,7 +38,7 @@ EXPECTED_SKILLS = {
     "yocto-review",
 }
 DOC_REQUIREMENTS = {
-    "AGENTS.md": ("Current machine: `apollo-qvp`", "nexios-image"),
+    "AGENTS.md": ("build/conf/{local.conf,bblayers.conf,templateconf.cfg}", "nexios-image"),
     "README.md": ("Apollo QVP", "./yocto_build.sh --bsp"),
     "scripts/README.md": ("./yocto_build.sh --bsp", "apollo-qvp"),
     "hsoc-stack/components/system_mgmt/zephyrproject/README.md": ("Apollo QVP", "zephyr_hsoc_src"),
@@ -87,9 +87,11 @@ def validate_topology(root: Path, violations: list[Violation]) -> list[str]:
     agents = root / "AGENTS.md"
     if local_conf.exists():
         text = local_conf.read_text(encoding="utf-8")
-        for token in ('MACHINE ??= "apollo-qvp"', 'TMPDIR = "${TOPDIR}/tmp_baremetal"'):
-            if token not in text:
-                violations.append(Violation("stale-topology", str(local_conf.relative_to(root)), f"missing {token}"))
+        if 'MACHINE ??= "apollo-qvp"' not in text:
+            violations.append(Violation("stale-topology", str(local_conf.relative_to(root)), "expected apollo-qvp"))
+        for value in re.findall(r'^\s*TMPDIR\s*\?{0,2}=\s*"([^"]*)"', text, re.MULTILINE):
+            if value != "${TOPDIR}/tmp":
+                violations.append(Violation("stale-topology", str(local_conf.relative_to(root)), f"unexpected TMPDIR {value}"))
     if template.exists() and "templates/apollo-qvp" not in template.read_text(encoding="utf-8"):
         violations.append(Violation("stale-topology", str(template.relative_to(root)), "active template is not apollo-qvp"))
     if codex_config.exists():
@@ -197,7 +199,7 @@ def validate_skills(root: Path, violations: list[Violation]) -> list[str]:
         "linux-kernel-review": ("hsoc-stack/components/primary_compute/linux", "agent_type", "linux-kernel-expert", "gpt-5.6-sol"),
         "qbox-dev": ("./yocto_build.sh --bsp", "agent_type", "qbox_dev", "gpt-5.6-sol"),
         "systemc-dev": ("qbox-apollo-qvp-native", "agent_type", "systemc_dev", "gpt-5.6-sol"),
-        "yocto-dev": ("build/tmp_baremetal", "agent_type", "yocto_dev", "gpt-5.6-sol"),
+        "yocto-dev": ("build/tmp", "agent_type", "yocto_dev", "gpt-5.6-sol"),
         "yocto-review": ("meta-hsoc-auto-solutions", "agent_type", "yocto-expert", "gpt-5.6-sol"),
     }
     by_name = {path.parent.name: path for path in paths}

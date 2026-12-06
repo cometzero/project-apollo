@@ -47,7 +47,7 @@ def _workspace(tmp_path: Path) -> Path:
             f'MACHINE ??= "{machine}"\n'
             'RD_ASPEN_VARIANT = "cfg2"\n'
             'PC_CPUS_COUNT_DEFAULT = "4"\n'
-            'TMPDIR = "${TOPDIR}/tmp_baremetal"\n',
+            'TMPDIR = "${TOPDIR}/tmp"\n',
             encoding="utf-8",
         )
         (template / "bblayers.conf.sample").write_text(
