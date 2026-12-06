@@ -12,7 +12,7 @@ MODULES = {"arm_si_rproc": "remoteproc/arm_si_rproc.ko", "rpmsg_net": "net/rpmsg
 
 
 def kernel_module_input(build_dir, driver):
-    work = Path(build_dir) / "tmp_baremetal/work/apollo_qvp-poky-linux/linux-yocto-rt"
+    work = Path(build_dir) / "tmp/work/apollo_qvp-poky-linux/linux-yocto-rt"
     relative = Path("kernel/drivers") / driver
     roots = [root for root in work.glob("*/image/usr/lib/modules/*") if (root / relative).is_file()]
     if len(roots) != 1:

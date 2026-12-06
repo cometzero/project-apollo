@@ -97,7 +97,7 @@ qcow2라면 먼저 raw로 변환한다.
 ```sh
 qemu-img convert -f qcow2 -O raw automotive.qcow2 automotive.raw
 ./run_qemu_linux.sh --native-autosd-disk automotive.raw \
-  --ukiboot-dir build/tmp_baremetal/deploy/images/apollo-qvp \
+  --ukiboot-dir build/tmp/deploy/images/apollo-qvp \
   --headless --out-dir build/autosd/automotive-native
 ```
 

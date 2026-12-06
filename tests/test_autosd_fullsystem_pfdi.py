@@ -12,7 +12,7 @@ spec.loader.exec_module(module)
 
 
 def artifacts(tmp_path):
-    root = tmp_path / "tmp_baremetal/work"
+    root = tmp_path / "tmp/work"
     image = root / "cortexa720-poky-linux/platform-fault-detection/1.0/image"
     elf = b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00"
     for name in ("usr/bin/pfdi-sample-app", "usr/bin/pfdi-cli", "usr/lib/libpfdi.so.1", "etc/pfdi/pfdi_test_config_0.pack"):

@@ -81,7 +81,7 @@ def resolve(args):
     args.manifest = args.manifest or args.build_dir / "autosd/regular.json"
     args.output = args.output or args.build_dir / "autosd/demo-minimal-qm-prepared"
     args.work_dir = args.work_dir or args.build_dir / "autosd" / ("minimal-qm-build-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ"))
-    args.deploy_dir = args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp"
+    args.deploy_dir = args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp"
     args.uki = args.uki or args.deploy_dir / "nexios-bsp-initramfs-a.efi"
     args.modules = args.modules or args.deploy_dir / "modules-apollo-qvp.tgz"
     args.qbox_out_dir = args.qbox_out_dir or args.build_dir / "qbox-apollo-qvp" / ("autosd-" + args.work_dir.name)

@@ -72,7 +72,7 @@ cd /build/arm/arm-auto-solutions
 # 경로 B를 사용할 때만:
 test -f build/autosd/automotive-scenario-coldboot/rootfs.wic
 test -f build/autosd/demo-minimal-qm-prepared/regular.json
-test -f build/tmp_baremetal/deploy/images/apollo-qvp/Image
+test -f build/tmp/deploy/images/apollo-qvp/Image
 ss -ltn 'sport = :2232'
 python3 -m pytest -q tests/test_autosd_customization.py
 ```
@@ -91,8 +91,8 @@ python3 -m pytest -q tests/test_autosd_customization.py
 
 ```sh
 ./yocto_build.sh --machine apollo-qvp --bsp
-test -f build/tmp_baremetal/deploy/images/apollo-qvp/Image
-test -f build/tmp_baremetal/deploy/images/apollo-qvp/ukibootaa64.efi
+test -f build/tmp/deploy/images/apollo-qvp/Image
+test -f build/tmp/deploy/images/apollo-qvp/ukibootaa64.efi
 ```
 
 확인: `build/conf/{local.conf,bblayers.conf,templateconf.cfg}`의 실제 machine/layer와
@@ -104,8 +104,8 @@ test -f build/tmp_baremetal/deploy/images/apollo-qvp/ukibootaa64.efi
 
 ```sh
 bash scripts/autosd_demo/kernel_rpm_build.sh \
-  build/tmp_baremetal/deploy/images/apollo-qvp \
-  build/tmp_baremetal/work-shared/apollo-qvp/kernel-build-artifacts \
+  build/tmp/deploy/images/apollo-qvp \
+  build/tmp/work-shared/apollo-qvp/kernel-build-artifacts \
   build/autosd/automotive-demo-kernel-rpm
 test -f build/autosd/automotive-demo-kernel-rpm/repo/repodata/repomd.xml
 ```
@@ -350,7 +350,7 @@ qemu-img check -f qcow2 build/autosd/automotive-demo-bundle/automotive.qcow2
 ```sh
 ./run_qbox_autosd.sh \
   --autosd build/autosd/demo-minimal-qm-prepared/regular.json \
-  --modules-archive build/tmp_baremetal/deploy/images/apollo-qvp/modules-apollo-qvp.tgz \
+  --modules-archive build/tmp/deploy/images/apollo-qvp/modules-apollo-qvp.tgz \
   --rootfs build/autosd/automotive-scenario-coldboot/rootfs.wic \
   --headless --timeout 1800 \
   --out-dir build/autosd/automotive-demo-run \
@@ -475,7 +475,7 @@ unmount와 `Power down`, launcher 종료 결과를 확인한다. **QEMU 종료 �
 ```sh
 ./run_qbox_autosd.sh \
   --autosd build/autosd/demo-minimal-qm-prepared/regular.json \
-  --modules-archive build/tmp_baremetal/deploy/images/apollo-qvp/modules-apollo-qvp.tgz \
+  --modules-archive build/tmp/deploy/images/apollo-qvp/modules-apollo-qvp.tgz \
   --rootfs build/autosd/automotive-demo-run/rootfs.wic \
   --headless --timeout 600 \
   --out-dir build/autosd/automotive-demo-reboot-run \

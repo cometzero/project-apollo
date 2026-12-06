@@ -59,7 +59,7 @@ CentOS CRB의 glibc-static을 사용해 scratch workload 컨테이너용 정적 
 
 첫 명령은 펌웨어·플랫폼을 준비한다. 두 번째 명령은 커널과 HIPC·PFDI 모듈을 함께 빌드하며
 변경 없는 입력은 Yocto 캐시를 재사용한다. AutoSD rootfs는 AIB가 생성한다. 입력은
-`build/tmp_baremetal/deploy/images/apollo-qvp/`에 생성한다.
+`build/tmp/deploy/images/apollo-qvp/`에 생성한다.
 `apollo-autosd-platform-apollo-qvp.qboxconf`와
 `apollo-autosd-platform.json`이 provider 경로와 펌웨어 hash/구성을 전달한다.
 공유 BitBake는 직렬 실행한다.

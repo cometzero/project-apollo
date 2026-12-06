@@ -2,8 +2,8 @@
 # Package Yocto kernel binaries; only small application payloads compile in ARM64.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-deploy=$(realpath -- "${1:-$root/build/tmp_baremetal/deploy/images/apollo-qvp}")
-artifacts=$(realpath -- "${2:-$root/build/tmp_baremetal/work-shared/apollo-qvp/kernel-build-artifacts}")
+deploy=$(realpath -- "${1:-$root/build/tmp/deploy/images/apollo-qvp}")
+artifacts=$(realpath -- "${2:-$root/build/tmp/work-shared/apollo-qvp/kernel-build-artifacts}")
 output=${3:-$root/build/autosd/rpm-yocto}
 if (( $# > 4 )) || { (( $# == 4 )) && [[ "$4" != --prepare-only ]]; }; then
  echo 'Usage: kernel_rpm_build.sh DEPLOY ARTIFACTS OUTPUT [--prepare-only]' >&2; exit 2

@@ -47,8 +47,8 @@ def setup(args):
     if config.get("kernel_input", "yocto-deploy") != "yocto-deploy":
         raise ValueError("Supported kernel input is yocto-deploy; kernel compilation belongs to Yocto")
     args.build_dir = args.build_dir.absolute()
-    args.deploy_dir = (args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp").absolute()
-    args.kernel_artifacts = (args.kernel_artifacts or args.build_dir / "tmp_baremetal/work-shared/apollo-qvp/kernel-build-artifacts").absolute()
+    args.deploy_dir = (args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp").absolute()
+    args.kernel_artifacts = (args.kernel_artifacts or args.build_dir / "tmp/work-shared/apollo-qvp/kernel-build-artifacts").absolute()
     cache = (args.cache_dir or args.build_dir / "autosd").absolute()
     if args.minimal and args.aib_manifest:
         raise ValueError("--minimal and --aib-manifest cannot be combined")

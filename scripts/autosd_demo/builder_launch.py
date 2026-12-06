@@ -62,7 +62,7 @@ def make_plan(args):
     manifest = manifest.absolute()
     inputs = autosd_manifest(manifest)
     source = required(args.rootfs or Path(inputs["rootfs"]), "builder rootfs")
-    deploy = (args.deploy_dir or args.build_dir / "tmp_baremetal/deploy/images/apollo-qvp").absolute()
+    deploy = (args.deploy_dir or args.build_dir / "tmp/deploy/images/apollo-qvp").absolute()
     uki = required(args.uki or deploy / "nexios-bsp-initramfs-a.efi", "builder UKI")
     command = [str(ROOT / "run_qbox_autosd.sh"), "--autosd", str(manifest),
                "--rootfs", str(source), "--uki", str(uki),

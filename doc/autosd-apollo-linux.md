@@ -11,7 +11,7 @@ product/BSP direct Linux boot only; their former AutoSD/EFI options are removed.
 ./yocto_build.sh --keep-conf --bsp
 LIBGUESTFS_BACKEND=direct python3 scripts/prepare_autosd.py
 ./run_qbox_autosd.sh --autosd build/autosd/regular.json \
-  --modules-archive build/tmp_baremetal/deploy/images/apollo-qvp/modules-apollo-qvp.tgz
+  --modules-archive build/tmp/deploy/images/apollo-qvp/modules-apollo-qvp.tgz
 ```
 
 Preparation requires `qemu-img` and `guestfish` with a usable libguestfs

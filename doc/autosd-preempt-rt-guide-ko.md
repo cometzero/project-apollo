@@ -77,10 +77,10 @@ bundle 생성 단계만 `--rt-tools`로 바꾸고 **새 kernel RPM도 다시 만
 ```sh
 ./yocto_build.sh --machine apollo-qvp --bsp
 grep -E 'CONFIG_(PREEMPT_RT|OSNOISE_TRACER|TIMERLAT_TRACER|HWLAT_TRACER|HIST_TRIGGERS)=y' \
-  build/tmp_baremetal/work-shared/apollo-qvp/kernel-build-artifacts/.config
+  build/tmp/work-shared/apollo-qvp/kernel-build-artifacts/.config
 bash scripts/autosd_demo/kernel_rpm_build.sh \
-  build/tmp_baremetal/deploy/images/apollo-qvp \
-  build/tmp_baremetal/work-shared/apollo-qvp/kernel-build-artifacts \
+  build/tmp/deploy/images/apollo-qvp \
+  build/tmp/work-shared/apollo-qvp/kernel-build-artifacts \
   build/autosd/automotive-rt-kernel-rpm
 python3 autosd/customization/prepare.py --rt-tools --out build/autosd/automotive-rt-bundle
 python3 -m pytest -q tests/test_autosd_customization.py \

@@ -137,7 +137,7 @@ def make_plan(args):
         raise ValueError(f"AutoSD manifest not found: {manifest_path}; prepare the image or use --autosd PATH")
     manifest = autosd_manifest(manifest_path)
     prepared = manifest.get("schema_version") == 2
-    deploy = (args.deploy_dir or build / "tmp_baremetal/deploy/images/apollo-qvp").absolute()
+    deploy = (args.deploy_dir or build / "tmp/deploy/images/apollo-qvp").absolute()
     platform = verify_platform(deploy, manifest.get("platform_requirements", {})) if prepared else None
     stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}"
     out = (args.out_dir or build / "qbox-apollo-qvp" / f"autosd-full-{stamp}").absolute()

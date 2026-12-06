@@ -13,7 +13,7 @@ spec.loader.exec_module(module)
 
 def fixture_modules(tmp_path, releases=("test-rt", "test-rt")):
     for driver, release in zip(module.MODULES.values(), releases):
-        path = tmp_path / f"tmp_baremetal/work/apollo_qvp-poky-linux/linux-yocto-rt/6.18/image/usr/lib/modules/{release}/kernel/drivers/{driver}"
+        path = tmp_path / f"tmp/work/apollo_qvp-poky-linux/linux-yocto-rt/6.18/image/usr/lib/modules/{release}/kernel/drivers/{driver}"
         path.parent.mkdir(parents=True)
         path.write_bytes(b"trusted-test-module")
 
@@ -26,7 +26,7 @@ def module_metadata(monkeypatch):
 
 
 def test_inputs_require_both_unambiguous_builds(tmp_path):
-    stale = tmp_path / "tmp_baremetal/work/apollo_qvp-poky-linux/arm-si-rproc-mod/1.0/image/usr/lib/modules/test-rt/updates/arm_si_rproc.ko"
+    stale = tmp_path / "tmp/work/apollo_qvp-poky-linux/arm-si-rproc-mod/1.0/image/usr/lib/modules/test-rt/updates/arm_si_rproc.ko"
     stale.parent.mkdir(parents=True)
     stale.touch()
     with pytest.raises(ValueError, match="Expected one built"):

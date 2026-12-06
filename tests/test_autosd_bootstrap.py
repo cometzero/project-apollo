@@ -22,7 +22,7 @@ def test_clean_dry_run_no_generated_inputs(module, tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["customize"] is True
     assert result["kernel_input"] == "yocto-deploy"
-    assert result["deploy_dir"].endswith("tmp_baremetal/deploy/images/apollo-qvp")
+    assert result["deploy_dir"].endswith("tmp/deploy/images/apollo-qvp")
     assert "source RPM compilation" not in " ".join(result["stages"])
     assert result["builder_reference"].endswith("@sha256:37ce37564e1c76b6db707aa53800a77e112dfdc6167a2da77f93d4ce679f548f")
     assert not list(tmp_path.iterdir())

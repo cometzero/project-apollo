@@ -71,7 +71,7 @@ def _aarch64(path):
 
 
 def pfdi_inputs(build_dir):
-    work = Path(build_dir) / "tmp_baremetal/work"
+    work = Path(build_dir) / "tmp/work"
     root = _one(work.glob("*/platform-fault-detection/*/image"), "PFDI image")
     module = kernel_module_input(build_dir, "misc/pfdi_misc.ko")
     _aarch64(Path(module["path"]))
