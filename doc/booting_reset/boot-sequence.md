@@ -51,8 +51,7 @@ AP router rebind, CL0/CL1 정의 및 enable 순서로 플랫폼을 조합한다.
 근거: [RSE Lua][rse], [CL0 Lua][cl0] `define_loader_and_cpu`,
 [CL1 Lua][cl1] `define_loader_and_cpus`, [AP Lua][ap] CPU 정의.
 RSE의 `0x11000000`은 M-profile vector-table base이며 PC 자체가 아니다.
-CL1 entry와 AP BL2 복원 offset은 고정 상수이므로 실제 firmware ELF와
-일치하는지 별도 확인해야 한다. Hardware RVBAR register write가 곧바로
+AP RVBAR는 RSE가 AP BL2를 적재하는 주소와 일치해야 한다. Hardware RVBAR register write가 곧바로
 이 Lua `rvbar`를 갱신한다고 가정하지 않는다.
 
 CL0/CL1/AP QEMU instance는 `managed_start_in_reset_release=true`를 사용한다.
@@ -97,18 +96,16 @@ hardware settling time이나 firmware 완료 시간으로 해석하지 않는다
 | --- | --- | --- |
 | RSE ROM/OTP/flash | host image를 backing에 준비하고 RSE firmware 실행 | provisioning/authentication 성공은 firmware trace와 실제 backend 검증 필요 |
 | SI CL0/CL1 | host loader가 CPU 실행용 SRAM에 별도 binary 적재 | RSE가 인증하여 global SRAM에 기록한 바이트와 CPU fetch 바이트의 동일성은 자동 보장되지 않음 |
-| AP BL2 | RSE handoff 경로 외에 `ap_bl2_reset_loader`가 ELF의 `.data` 일부 및 stack/BSS/xlat 영역 복원 | 전체 AP BL2를 flash에서 재인증·재적재하는 동작과 같지 않음 |
+| AP BL2 | RSE가 AP secure flash의 BL2를 검증해 SRAM에 적재하고 AP가 `0x82000`에서 실행 | AP 단독 재부팅 때에도 SCP가 RSE runtime의 재적재 완료 통지를 기다림 |
 | AP HIPC/header SRAM | `host_ap_bl2_header_sram.reset` 포함, `init_mem=false` | reset 대상이어도 backing을 zero-clear하지 않음; HIPC buffer 보존 의도 |
 
 Global SI SRAM은 `host_si_cl0_sram/host_si_cl1_sram` 각각 16 MiB,
 실행 SRAM은 `si_cl0_sram/si_cl1_sram` 각각 8 MiB로 별도 생성된다.
 자세한 backing 차이는 [fabric 문서](../fabric/fabric-routing.md)를 따른다.
 
-AP reset loader는 [AP Lua][ap]의 `AP_BL2_RESET`에 따라 `AP_BL2_ELF`의
-파일 offset `0x17000`에서 `0xF35` bytes를 AP `0x98000`에 복원한다.
-Stack `0x98F40`, BSS `0x9A000`, translation table `0xA2000`을 초기화하고
-SDS `0x50`에 reset syndrome `0x8`을 기록한다. 이것은 선택된 BL2 image와
-강하게 결합된 구현이다.
+[AP Lua][ap]의 `ap_bl2_reset_loader`는 SDS의 `0x50`에 reset syndrome
+`0x8`을 쓴다. AP CPU0 전원을 켜면 RSE가 적재한 BL2가 실행되고, TF-A가
+자체 linker symbol에 따라 BSS와 translation table을 초기화한다.
 
 ## 5. CMN-S3AE와 NI-710AE의 boot 역할
 

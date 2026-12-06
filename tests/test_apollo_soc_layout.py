@@ -385,6 +385,10 @@ else
 end
 assert(platform.host_ap_flash.target_socket.bind == "&ap_router.initiator_socket")
 assert(platform.ap_bl2_reset_loader.initiator_socket.bind == "&ap_router.target_socket")
+-- The RSE has authenticated BL2 in AP SRAM before CPU0's power-on pulse.
+local loader = platform.ap_bl2_reset_loader
+assert(#loader == 1 and loader[1].address == 0x50 and loader[1].data[1] == 8)
+assert(platform.ap_cpu_0.rvbar == 0x82000)
 ''', environment={
         "QBOX_APOLLO_NUM_CPUS": str(cpus),
         "QBOX_RDASPEN_SMMU_BACKEND": backend,

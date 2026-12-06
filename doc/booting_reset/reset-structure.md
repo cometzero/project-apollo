@@ -38,7 +38,7 @@ hardware의 모든 reset-source latch, mask merge, retention semantics를
 | RSE SYSCTRL `0x58021108`, bit5 | `rse_sysctrl.system_reset` → `apollo_system_reset_fanout.reset_in` | AP + RSE SYS/RSS subset + SI CL0/CL1 및 지정 주변장치 |
 | AP NS watchdog WS1 | `host_reset_ctrl.ap_ns_watchdog_reset` → `ap_reset` → `ap_cold_reset_fanout` | AP 범위. AP NS WS1 IRQ 경로도 fanout |
 | AP secure watchdog WS1 | `host_reset_ctrl.ap_s_watchdog_reset` → 같은 AP cold fanout | AP 범위 |
-| AP CPU0 PPU power-on load pulse | `host_reset_ctrl.ap_power_reset` → AP cold fanout | AP QEMU reset 및 BL2 복원 준비 |
+| AP CPU0 PPU power-on load pulse | `host_reset_ctrl.ap_power_reset` → AP cold fanout | AP QEMU reset 및 SDS 기록 |
 | AP SCMI MHU system-power 처리 | `host_ap_si_scmi_mhu_pbx.system_reset` → `ap_system_reset_bind_targets()` | 활성 AP core PPU + AP cold 대상. Apollo 전체 reset과 다름 |
 | SI SSU safety status | `host_reset_ctrl.safety_fault_reset` → EXP0 mask가 enable일 때 `ap_reset` | AP cold fanout; syndrome은 mask와 별개로 latch |
 | SI watchdog WS1 | `host_reset_ctrl.si_watchdog_reset` | controller의 `si_reset` 출력이 현재 Lua에서 미연결; SI CPU reset 완료 경로 아님 |
@@ -57,7 +57,7 @@ hardware의 모든 reset-source latch, mask merge, retention semantics를
 | 순서 | Target group | 동작 의미 |
 | --- | --- | --- |
 | 1 | `dma350_0/1`, `pinctrl_peri0/1` | 지정 SystemC 장치 reset |
-| 2 | `ap_bl2_reset_loader`, `host_ap_bl2_header_sram` | BL2 일부 실행 상태 복원; header SRAM은 `init_mem=false`로 내용 보존 |
+| 2 | `ap_bl2_reset_loader`, `host_ap_bl2_header_sram` | SDS reset syndrome 기록, header SRAM은 `init_mem=false`로 내용 보존 |
 | 3 | `ap_reset_gpio.reset_in` | AP QEMU instance의 system reset 요청 |
 | 4 | AP↔SI/RSE MHU endpoints | mailbox 상태 reset |
 | 5 | SystemC MMU backend 선택 시 `ap_smmu_0` | MMU model reset |
@@ -82,8 +82,7 @@ cold reset retention 규칙을 뜻하지는 않는다.
 5. RSE와 SI runtime은 계속 실행되고 AP는 BL2부터 재부팅한다.
 
 참조 문서는 이 standalone reset 지원을 **baremetal use case**로 한정한다.
-QVP의 AP cold fanout, BL2 host 복원 loader, live RSE MHU가 존재한다는 사실만으로
-이 전체 handoff가 현재 product image에서 검증됐다고 볼 수 없다.
+현재 product image의 단독 reset 검증에는 RSE reload/ack와 AP 재부팅 로그가 필요하다.
 일반 guest reboot와 RSE SYSCTRL 전체 reset도 서로 다른 시나리오이다.
 
 ## 4. Apollo full reset의 순서
