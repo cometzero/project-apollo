@@ -1,3 +1,8 @@
+"""v2.3 BL1 main, signed MCUboot images and TF-A use distinct UARTs."""
+
+from pathlib import Path
+
+from scripts.run import qbox_apollo_runtime as runtime
 from scripts.run import run_qbox_apollo_fvp_full as runner
 
 
@@ -8,6 +13,55 @@ def test_login_between_systemd_terminal_sequences():
     assert runner.clean_console_text(text) == "apollo-qvp login: root\nroot@apollo-qvp:~# "
 
 
+def release_rse_log():
+    lines = [
+        "[INF] Starting TF-M BL1 main",
+        "[INF] BL2 image validated successfully",
+        "[INF] BL2 image decrypted successfully",
+        "[INF] BL2 boot measurement submitted successfully",
+        "[INF] Jumping to BL2",
+        "[INF] Starting bootloader",
+        "[INF] BL2: Init SCMI comm to SCP succeeded",
+    ]
+    for image in (4, 3, 2, 0):
+        lines += [
+            f"[INF] Key hash matched for image {image} at slot 0",
+            f"[INF] Image {image} loaded from the primary slot",
+        ]
+    for name in ("SYSCTRL", "Peripheral Block", *(f"DSU Cluster{i}" for i in range(4)), "SMD"):
+        lines.append(f"[INF] BL2: [NI710AE] NCI discovery programming successful: {name}")
+    lines += [
+        "[INF] BL2: RSE to SCP SCMI power on AP succeeded.",
+        "[INF] Jumping to the first image slot",
+        "SCMI Comms subscribed to power state notifications",
+    ]
+    return "\n".join(lines)
+
+
+SECURE = """NOTICE:  BL2: v2.15.0(debug)
+INFO:    SDS reset syndrome = 0x0
+INFO:    FCONF: Config file with image ID:32 loaded at address = 0x2010
+INFO:    Image id=3 loaded: 0x4000 - 0x1cde8
+INFO:    Image id=4 loaded: 0xffc00000 - 0xffcba120
+INFO:    Image id=5 loaded: 0xe0000000 - 0xe009b388
+NOTICE:  BL2: Booting BL31
+NOTICE:  BL31: v2.15.0(debug)"""
+
+
+def test_release_success_requires_rse_and_tf_a_measurements_on_their_own_uarts():
+    logs = {"rse": release_rse_log(), "secure_console": SECURE,
+            "primary_console": "fvp-rd-aspen login:"}
+    assert runtime.evaluate(logs, release_rse_fw=True)["passed"]
+    assert not runtime.evaluate(logs)["passed"]
+    wrong_uart = {**logs, "platform_stdout": logs["primary_console"], "primary_console": ""}
+    assert not runtime.evaluate(wrong_uart, release_rse_fw=True)["passed"]
+    # AP UART text or a passed authentication step cannot establish RSE measurement.
+    for rse, secure in ((logs["rse"] + "\n" + SECURE, ""),
+                        (logs["rse"].replace(runtime.RELEASE_BL2_MEASURED, ""), SECURE)):
+        assert not runtime.evaluate({**logs, "rse": rse, "secure_console": secure},
+                                    release_rse_fw=True)["passed"]
+
+
 def test_release_private_inputs_can_use_an_already_provisioned_otp(tmp_path):
     inputs = tmp_path / "inputs"
     inputs.mkdir()
@@ -16,3 +70,39 @@ def test_release_private_inputs_can_use_an_already_provisioned_otp(tmp_path):
     args = runner.parse_args(["--release-rse-fw", "--rse-otp", str(otp),
                               "--out-dir", str(tmp_path / "run")])
     assert args.release_rse_fw and not args.qbox_performance_preset
+
+
+def test_signed_image_and_selection_must_match():
+    rse = release_rse_log().replace("Image 2 loaded from the primary", "Image 2 loaded from the secondary")
+    assert not runtime.release_boot_marker_hits({"rse": rse})["rse_boot"]["signed_image_2"]
+    rse = rse.replace("matched for image 2 at slot 0", "matched for image 2 at slot 1")
+    assert runtime.release_boot_marker_hits({"rse": rse})["rse_boot"]["signed_image_2"]
+
+
+def test_release_stopped_at_sysctrl_reports_next_missing_handoff(tmp_path: Path):
+    rse = release_rse_log().split("[INF] BL2: [NI710AE]", 1)[0]
+    args = runner.parse_args(["--out-dir", str(tmp_path)])
+    args.release_rse_fw = True
+    status = runtime.evaluate({"rse": rse}, release_rse_fw=True)
+    groups = runner.build_marker_groups(args, status)
+    assert runner.first_failing_marker(groups) == (
+        "rse:[NI710AE] NCI discovery programming successful: SYSCTRL"
+    )
+    hits = {}
+    runtime.update_progress_marker_first_hits({"rse": rse}, hits, 1.0, release_rse_fw=True)
+    timeline = runtime.build_rse_boot_timing_profile(hits, release_rse_fw=True)
+    seen = {item["name"] for item in timeline["markers"] if item["seen"]}
+    assert {"rse_bl1_main", "rse_bl2_validated", "rse_bl2_decrypted", "rse_bl2_measured"} <= seen
+    assert "rse_first_image_slot" not in seen
+
+
+def test_release_cold_boot_requires_ordered_images_and_completed_transfer():
+    logs = {"rse": release_rse_log(), "primary_console": "fvp-rd-aspen login:"}
+    for secure in (
+        SECURE.replace("syndrome = 0x0", "syndrome = 0x8"),
+        SECURE.replace("Image id=3 loaded:", "Image id=4 loaded:", 1),
+        SECURE.replace("Image id=4 loaded:", "NOTICE:  BL2: v2.15.0\nImage id=4 loaded:"),
+        SECURE.split("NOTICE:  BL2: Booting BL31")[0],
+        SECURE + "\nERROR:   dpe_derive_context failed: -133",
+    ):
+        assert not runtime.evaluate({**logs, "secure_console": secure}, release_rse_fw=True)["passed"]

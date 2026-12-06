@@ -262,6 +262,103 @@ RSE_BOOT_PROFILE_MARKERS = [
     ("primary_login_prompt", "Linux login prompt"),
 ]
 
+RELEASE_BL1_MAIN = "Starting TF-M BL1 main"
+RELEASE_BL2_MEASURED = "BL2 boot measurement submitted successfully"
+RELEASE_SI_MBIST = "BL2: SI MBIST trigger"
+RELEASE_NCI_BANKS = ("SYSCTRL", "Peripheral Block", *(f"DSU Cluster{i}" for i in range(4)), "SMD")
+
+
+# On RD-Aspen bit 3 requests a warm reset, where TF-A reuses previous attestation.
+RELEASE_WARM_RESET_BIT = 1 << 3
+RELEASE_AP_STAGES = {
+    "fw_config": "FCONF: Config file with image ID:32 loaded at address = ",
+    "bl31_loaded": "Image id=3 loaded:",
+    "bl32_loaded": "Image id=4 loaded:",
+    "bl33_loaded": "Image id=5 loaded:",
+    "bl31_handoff": "NOTICE:  BL2: Booting BL31",
+    "bl31_entry": "NOTICE:  BL31: v",
+}
+RELEASE_AP_ERRORS = (
+    "Failed to record in DPE", "dpe_derive_context failed",
+    "Measure and record failed", "Loading of FW_CONFIG failed",
+    "BL2: Failed to load image id", "Attestation skipped due to warm reboot",
+)
+
+
+def release_ap_boot_marker_hits(secure: str) -> dict[str, bool]:
+    # A reset can restart BL2 on the same UART. Keep one boot attempt together.
+    attempt = secure.rsplit("NOTICE:  BL2: v", 1)[-1]
+    syndrome = re.search(r"^INFO:\s+SDS reset syndrome = (0x[0-9a-fA-F]+)$", attempt, re.MULTILINE)
+    cold = bool(syndrome and not (int(syndrome[1], 16) & RELEASE_WARM_RESET_BIT))
+    hits = {"cold_boot": cold}
+    position = syndrome.end() if cold else -1
+    # Load messages alone precede authentication and DPE. BL2 reaches its
+    # final transfer only after all measured images returned successfully.
+    for name, marker in RELEASE_AP_STAGES.items():
+        position = attempt.find(marker, position) if position >= 0 else -1
+        hits[name] = position >= 0
+    return hits
+
+
+def release_boot_marker_hits(logs: dict[str, str]) -> dict[str, dict[str, bool]]:
+    """Use the producing UART for v2.3 authentication, discovery and measurement."""
+    rse = clean_text(logs.get("rse", ""))
+    secure = clean_text(logs.get("secure_console", ""))
+    boot = {
+        marker: marker in rse for marker in (
+            RELEASE_BL1_MAIN, "BL2 image validated successfully",
+            "BL2 image decrypted successfully", RELEASE_BL2_MEASURED,
+            "Jumping to BL2", "Starting bootloader",
+        )
+    }
+    # MCUboot can authenticate either slot. Require the key and load receipts
+    # to agree on the image and slot before attributing a signed handoff.
+    for image in (4, 3, 2, 0):
+        if image == 2:
+            init_scmi = "Init SCMI comm to SCP succeeded"
+            boot[init_scmi] = init_scmi in rse
+        boot[f"signed_image_{image}"] = any(
+            f"Key hash matched for image {image} at slot {slot}" in rse
+            and f"Image {image} loaded from the {label} slot" in rse
+            for slot, label in enumerate(("primary", "secondary"))
+        )
+    for name in RELEASE_NCI_BANKS:
+        marker = f"[NI710AE] NCI discovery programming successful: {name}"
+        boot[marker] = marker in rse
+    for marker in ("RSE to SCP SCMI power on AP succeeded", "Jumping to the first image slot"):
+        boot[marker] = marker in rse
+    return {
+        "rse_boot": boot,
+        "rse_scp_handoff": {marker: marker in rse for marker in REQUIRED_MARKERS["rse_scp_handoff"]},
+        "measured_boot": {"BL2": RELEASE_BL2_MEASURED in rse},
+        "ap_authenticated_boot": release_ap_boot_marker_hits(secure),
+    }
+
+
+def release_boot_progress() -> list[tuple[str, str, str]]:
+    common = {key: (key, label, PROGRESS_MARKERS[key]) for key, label in RSE_BOOT_PROFILE_MARKERS}
+    return [
+        ("rse_bl1_main", "TF-M BL1 main start", RELEASE_BL1_MAIN),
+        ("rse_attempt_image_0", "BL1 main image 0 selection", PROGRESS_MARKERS["rse_attempt_image_0"]),
+        common["rse_bl2_validated"],
+        common["rse_bl2_decrypted"],
+        ("rse_bl2_measured", "BL2 measurement submitted", RELEASE_BL2_MEASURED),
+        ("rse_jump_bl2", "BL1 main to BL2 handoff", PROGRESS_MARKERS["rse_jump_bl2"]),
+        *((f"rse_image_{i}_loaded", label, f"Image {i} loaded from the ")
+          for i, label in ((4, "SI CL1 image loaded"), (3, "SI CL0 image loaded"),
+                           (2, "AP BL2 image loaded"), (0, "RSE runtime image loaded"))),
+        *((f"rse_nci_{i}", f"{name} NCI discovery complete",
+           f"[NI710AE] NCI discovery programming successful: {name}")
+          for i, name in enumerate(RELEASE_NCI_BANKS)),
+        common["rse_scp_power_on_ap"],
+        common["rse_first_image_slot"],
+        ("ap_bl33_loaded", "BL2 loaded U-Boot", RELEASE_AP_STAGES["bl33_loaded"]),
+        ("ap_bl31_handoff", "BL2 completed authenticated image loading", RELEASE_AP_STAGES["bl31_handoff"]),
+        common["primary_linux_cpu"],
+        common["primary_login_prompt"],
+    ]
+
+
 SERVICE_MODEL_GAPS = [
     "Safety Island CL0/SCP firmware is represented by a protocol-correct "
     "SystemC/TLM service model, not by a live SCP CPU.",
@@ -1977,14 +2074,21 @@ def clean_text(text: str) -> str:
 
 
 def evaluate(
-    logs: dict[str, str], *, rse_sram_dmi_smoke: bool = False
+    logs: dict[str, str], *, rse_sram_dmi_smoke: bool = False, release_rse_fw: bool = False
 ) -> dict[str, object]:
     combined = clean_text("\n".join(logs.values()))
     marker_hits = {
         group: {marker: marker in combined for marker in markers}
         for group, markers in REQUIRED_MARKERS.items()
     }
+    if release_rse_fw:
+        marker_hits.update(release_boot_marker_hits(logs))
+        primary = clean_text(logs.get("primary_console", ""))
+        marker_hits["linux_boot"] = {marker: marker in primary for marker in REQUIRED_MARKERS["linux_boot"]}
     fail_hits = {pattern: pattern in combined for pattern in FAIL_PATTERNS}
+    if release_rse_fw:
+        secure = clean_text(logs.get("secure_console", ""))
+        fail_hits.update({pattern: pattern in secure for pattern in RELEASE_AP_ERRORS})
     linux_hit = any(marker_hits["linux_boot"].values())
     all_non_linux = all(
         hit
@@ -1992,12 +2096,11 @@ def evaluate(
         if group != "linux_boot"
         for hit in hits.values()
     )
-    rse_sram_dmi_smoke_hit = (
-        "BL2 image validated successfully" in combined
-        and "Jumping to BL2" in combined
-        and "Image 4 loaded from the primary slot" in combined
-        and "BL2: SI MBIST happens here" in combined
-    )
+    smoke_console = clean_text(logs.get("rse", "")) if release_rse_fw else combined
+    smoke_markers = ("BL2 image validated successfully", "Jumping to BL2",
+                     "Image 4 loaded from the primary slot",
+                     RELEASE_SI_MBIST if release_rse_fw else "BL2: SI MBIST happens here")
+    rse_sram_dmi_smoke_hit = all(marker in smoke_console for marker in smoke_markers)
     pass_mode = "full_system"
     passed = all_non_linux and linux_hit
     if rse_sram_dmi_smoke and rse_sram_dmi_smoke_hit:
@@ -2037,10 +2140,16 @@ def string_list(value: object) -> list[str]:
 def update_progress_marker_first_hits(
     logs: dict[str, str],
     first_hits: dict[str, dict[str, object]],
-    elapsed_s: float,
+    elapsed_s: float, *, release_rse_fw: bool = False,
 ) -> None:
     combined = clean_text("\n".join(logs.values()))
-    for name, marker in PROGRESS_MARKERS.items():
+    markers = PROGRESS_MARKERS
+    if release_rse_fw:
+        markers = {key: marker for key, marker in PROGRESS_MARKERS.items()
+                   if key not in ("rse_bl1_1", "rse_jump_bl1_2", "rse_bl1_2")}
+        markers.update({key: marker for key, _, marker in release_boot_progress()})
+        markers["rse_si_mbist"] = RELEASE_SI_MBIST
+    for name, marker in markers.items():
         if name not in first_hits and marker in combined:
             first_hits[name] = {
                 "elapsed_s": elapsed_s,
@@ -2068,7 +2177,7 @@ def rounded_s(value: float | None) -> float | None:
 
 
 def build_rse_boot_timing_profile(
-    first_hits: dict[str, dict[str, object]] | None,
+    first_hits: dict[str, dict[str, object]] | None, *, release_rse_fw: bool = False,
 ) -> dict[str, object]:
     first_hits = first_hits or {}
     markers: list[dict[str, object]] = []
@@ -2077,12 +2186,14 @@ def build_rse_boot_timing_profile(
     previous_label: str | None = None
     previous_elapsed: float | None = None
 
-    for name, label in RSE_BOOT_PROFILE_MARKERS:
+    profile = (release_boot_progress() if release_rse_fw else
+               [(key, label, PROGRESS_MARKERS[key]) for key, label in RSE_BOOT_PROFILE_MARKERS])
+    for name, label, marker in profile:
         elapsed = progress_elapsed_s(first_hits, name)
         entry: dict[str, object] = {
             "name": name,
             "label": label,
-            "marker": PROGRESS_MARKERS[name],
+            "marker": marker,
             "seen": elapsed is not None,
             "elapsed_s": rounded_s(elapsed),
         }
@@ -2111,6 +2222,8 @@ def build_rse_boot_timing_profile(
             key=progress_hit_elapsed_s,
         )
 
+    start_marker = "rse_bl1_main" if release_rse_fw else "rse_bl1_1"
+
     def span(start: str, end: str) -> float | None:
         start_elapsed = progress_elapsed_s(first_hits, start)
         end_elapsed = progress_elapsed_s(first_hits, end)
@@ -2123,21 +2236,21 @@ def build_rse_boot_timing_profile(
         "deltas": deltas,
         "slowest_delta": slowest_delta,
         "summary": {
-            "bl1_1_to_bl2_s": rounded_s(span("rse_bl1_1", "rse_jump_bl2")),
+            ("bl1_main_to_bl2_s" if release_rse_fw else "bl1_1_to_bl2_s"): rounded_s(span(start_marker, "rse_jump_bl2")),
             "bl2_to_rse_runtime_handoff_s": rounded_s(
                 span("rse_jump_bl2", "rse_first_image_slot")
             ),
             "rse_start_to_runtime_handoff_s": rounded_s(
-                span("rse_bl1_1", "rse_first_image_slot")
+                span(start_marker, "rse_first_image_slot")
             ),
             "rse_start_to_ap_power_on_s": rounded_s(
-                span("rse_bl1_1", "rse_scp_power_on_ap")
+                span(start_marker, "rse_scp_power_on_ap")
             ),
             "rse_start_to_linux_boot_s": rounded_s(
-                span("rse_bl1_1", "primary_linux_cpu")
+                span(start_marker, "primary_linux_cpu")
             ),
             "rse_start_to_login_prompt_s": rounded_s(
-                span("rse_bl1_1", "primary_login_prompt")
+                span(start_marker, "primary_login_prompt")
             ),
         },
     }
@@ -4634,11 +4747,11 @@ def run_platform(
                 update_progress_marker_first_hits(
                     live_logs,
                     progress_marker_first_hits,
-                    time.monotonic() - start,
+                    time.monotonic() - start, release_rse_fw=args.release_rse_fw,
                 )
                 status = evaluate(
                     live_logs,
-                    rse_sram_dmi_smoke=args.rse_sram_dmi_smoke,
+                    rse_sram_dmi_smoke=args.rse_sram_dmi_smoke, release_rse_fw=args.release_rse_fw,
                 )
                 required_markers_missing = missing_required_pass_markers(
                     args.required_pass_marker
@@ -4751,7 +4864,7 @@ def run_platform(
     update_progress_marker_first_hits(
         {**logs, "platform_stdout": platform_stdout},
         progress_marker_first_hits,
-        elapsed_s,
+        elapsed_s, release_rse_fw=args.release_rse_fw,
     )
 
     assert proc is not None
@@ -4875,7 +4988,7 @@ def write_result(
         args.rse_flash_state_status,
     )
     runtime_artifacts = artifacts if runtime_artifacts is None else runtime_artifacts
-    status = evaluate(logs, rse_sram_dmi_smoke=args.rse_sram_dmi_smoke)
+    status = evaluate(logs, rse_sram_dmi_smoke=args.rse_sram_dmi_smoke, release_rse_fw=args.release_rse_fw)
     if blocker:
         status["passed"] = False
     marker_hits = nested_bool_dict(status.get("marker_hits"))
@@ -4888,7 +5001,7 @@ def write_result(
         else ("partial-model" if ap_boot_started else "not-modeled")
     )
     rse_boot_timing_profile = build_rse_boot_timing_profile(
-        progress_marker_first_hits
+        progress_marker_first_hits, release_rse_fw=args.release_rse_fw,
     )
     cc3xx_backend = "qemu-native" if args.cc3xx_qemu_native_backend else "systemc"
     cc3xx_label = (
@@ -6832,7 +6945,7 @@ def main(argv: list[str] | None = None) -> int:
     first_fault = parse_qemu_trace(args.out_dir, qemu_trace_enabled(args))
     if first_fault is None:
         first_fault = parse_platform_translation_error(args.out_dir)
-    current_status = evaluate(logs, rse_sram_dmi_smoke=args.rse_sram_dmi_smoke)
+    current_status = evaluate(logs, rse_sram_dmi_smoke=args.rse_sram_dmi_smoke, release_rse_fw=args.release_rse_fw)
     required_markers_missing = missing_required_pass_markers(
         args.required_pass_marker
     )

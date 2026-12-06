@@ -106,11 +106,6 @@ def test_run_platform_executes_registry_driver_and_cleans_fifo(
         lambda logs, **options: {"passed": True, "fail_patterns": {}},
     )
     monkeypatch.setattr(runtime, "missing_required_pass_markers", lambda items: [])
-    monkeypatch.setattr(
-        runtime,
-        "update_progress_marker_first_hits",
-        lambda logs, hits, elapsed: None,
-    )
 
     # When: the real production launch loop executes the selected profile.
     result = runtime.run_platform(Path.cwd(), args, {})
@@ -188,7 +183,6 @@ def test_boot_and_probe_completion_wait_for_outer_profile_marker(
     monkeypatch.setattr(runtime, "drive_post_login_probe", completed_probe)
     monkeypatch.setattr(runtime, "stop_process", stop)
     monkeypatch.setattr(runtime, "evaluate", lambda *a, **kw: {"passed": True, "fail_patterns": {}})
-    monkeypatch.setattr(runtime, "update_progress_marker_first_hits", lambda *a: None)
     try:
         result = runtime.run_platform(Path.cwd(), args, {})
     finally:

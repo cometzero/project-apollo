@@ -532,7 +532,7 @@ def keep_running_probe_state(
 
 def keep_running_progress_marker_first_hits(
     logs: dict[str, str],
-    login_prompt: str,
+    login_prompt: str, *, release_rse_fw: bool = False,
 ) -> dict[str, dict[str, Any]]:
     combined = clean_console_text("\n".join(logs.values()))
     return {
@@ -540,23 +540,24 @@ def keep_running_progress_marker_first_hits(
             "elapsed_s": None,
             "marker": marker,
         }
-        for name, _label, marker in keep_running_progress_markers(login_prompt)
+        for name, _label, marker in keep_running_progress_markers(login_prompt, release_rse_fw)
         if marker in combined
     }
 
 
-def keep_running_progress_markers(login_prompt: str) -> list[tuple[str, str, str]]:
+def keep_running_progress_markers(login_prompt: str, release_rse_fw: bool = False) -> list[tuple[str, str, str]]:
+    profile = runtime_engine.release_boot_progress() if release_rse_fw else KEEP_RUNNING_PROGRESS_MARKERS
     return [
-        *KEEP_RUNNING_PROGRESS_MARKERS[:-1],
+        *profile[:-1],
         ("primary_login_prompt", "Linux login prompt", login_prompt),
     ]
 
 
 def keep_running_rse_boot_timing_profile(
     logs: dict[str, str],
-    login_prompt: str,
+    login_prompt: str, *, release_rse_fw: bool = False,
 ) -> dict[str, Any]:
-    first_hits = keep_running_progress_marker_first_hits(logs, login_prompt)
+    first_hits = keep_running_progress_marker_first_hits(logs, login_prompt, release_rse_fw=release_rse_fw)
     markers = [
         {
             "name": name,
@@ -565,14 +566,14 @@ def keep_running_rse_boot_timing_profile(
             "seen": name in first_hits,
             "elapsed_s": None,
         }
-        for name, label, marker in keep_running_progress_markers(login_prompt)
+        for name, label, marker in keep_running_progress_markers(login_prompt, release_rse_fw)
     ]
     return {
         "markers": markers,
         "deltas": [],
         "slowest_delta": None,
         "summary": {
-            "bl1_1_to_bl2_s": None,
+            ("bl1_main_to_bl2_s" if release_rse_fw else "bl1_1_to_bl2_s"): None,
             "bl2_to_rse_runtime_handoff_s": None,
             "rse_start_to_ap_power_on_s": None,
             "rse_start_to_linux_boot_s": None,
@@ -601,9 +602,13 @@ def synthesize_keep_running_child_status(
         group: {marker: marker in combined for marker in markers}
         for group, markers in CHILD_REQUIRED_MARKERS.items()
     }
+    release_rse_fw = getattr(args, "release_rse_fw", False)
+    if release_rse_fw:
+        marker_groups.update(runtime_engine.release_boot_marker_hits(logs))
+    login_console = clean_console_text(logs.get("primary_console", "")) if release_rse_fw else combined
     marker_groups["linux_boot"] = {
-        args.primary_login_prompt: args.primary_login_prompt in combined,
-        args.primary_shell_marker: args.primary_shell_marker in combined,
+        args.primary_login_prompt: args.primary_login_prompt in login_console,
+        args.primary_shell_marker: args.primary_shell_marker in login_console,
     }
     if getattr(args, "xen_domains", False):
         # DomC can report its first heartbeat before Linux has started VirtIO.
@@ -625,6 +630,9 @@ def synthesize_keep_running_child_status(
         for marker in SI_CL0_REQUIRED_MARKERS.values()
     }
     fail_hits = {pattern: pattern in combined for pattern in CHILD_FAIL_PATTERNS}
+    if release_rse_fw:
+        secure = clean_console_text(logs.get("secure_console", ""))
+        fail_hits.update({pattern: pattern in secure for pattern in runtime_engine.RELEASE_AP_ERRORS})
     fail_hits.update(
         {pattern: pattern in cl1_log for pattern in LIVE_CL1_FAIL_PATTERNS.values()}
     )
@@ -674,11 +682,11 @@ def synthesize_keep_running_child_status(
         or {"enabled": False, "action": "ephemeral"},
         "progress_marker_first_hits": keep_running_progress_marker_first_hits(
             logs,
-            args.primary_login_prompt,
+            args.primary_login_prompt, release_rse_fw=release_rse_fw,
         ),
         "rse_boot_timing_profile": keep_running_rse_boot_timing_profile(
             logs,
-            args.primary_login_prompt,
+            args.primary_login_prompt, release_rse_fw=release_rse_fw,
         ),
         "cc3xx_stats": None,
         "qbox_perf_profile": None,
@@ -1308,9 +1316,20 @@ def build_marker_groups(
         ),
         "scmi_handoff": all_hits(rse_scp),
     }
+    ap_bl2_loaded = measured_boot.get("AP_BL2")
+    if getattr(args, "release_rse_fw", False):
+        boot = groups.get("rse_boot", {})
+        groups["rse"] = {**boot, "scmi_handoff": all_hits(rse_scp)}
+        ap_bl2_loaded = boot.get("signed_image_2")
+        ap_boot = groups.get("ap_authenticated_boot", {})
+        measured_boot = {
+            "SECURE_RT_EL3": ap_boot.get("bl31_entry"),
+            "SECURE_RT_EL1_SPMD": ap_boot.get("bl31_entry") and ap_boot.get("bl32_loaded"),
+            "BL_33": ap_boot.get("bl31_entry") and ap_boot.get("bl33_loaded"),
+        }
     groups["ap_firmware"] = {
         "ap_cpus_enabled": bool(platform_obs["ap_cpus_enabled_for_full_system"]),
-        "ap_bl2": bool(measured_boot.get("AP_BL2") and secure_obs["ap_bl2_console"]),
+        "ap_bl2": bool(ap_bl2_loaded and secure_obs["ap_bl2_console"]),
         "bl31": bool(measured_boot.get("SECURE_RT_EL3") and secure_obs["bl31_console"]),
         "optee": bool(
             measured_boot.get("SECURE_RT_EL1_SPMD") and secure_obs["optee_console"]
