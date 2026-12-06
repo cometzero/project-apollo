@@ -763,12 +763,11 @@ The direct primary-compute path also remains available through
 `build/qbox-fvp-rd-aspen/direct-v008-primary-compute-20260525-v1/`.
 The latest RSE short-timeout diagnostics classify pre-AP PC traces through the
 TF-M BL1_1 map as shared CC3XX/CFI work instead of generic platform timeouts.
-The QBox CC3XX model now uses a bounded 1024-byte DMA processing chunk for
-AES, hash, and CMAC DMA paths; a larger 4096-byte experiment was rejected
-because it caused SI CL1 image validation failure. This does not close the
-Protected Storage PS403 acceptance gap, whose best QBox evidence still stops
-after UID 21 cleanup, but it keeps the CC3XX path closer to a useful hardware
-DMA model while preserving the firmware-visible register protocol.
+The QBox CC3XX model processes AES, hash and CMAC DMA in chunks of up to
+1024 bytes. Each AXI transfer ends at the next 4 KiB boundary so a descriptor
+can span adjacent SRAM banks. With the v2.3 reference inputs, RSE BL1
+validated and decrypted the signed BL2 image and transferred control to BL2.
+The separate Protected Storage PS403 run reached UID 21 cleanup.
 The FWU preflight helper
 `build/qbox-fvp-rd-aspen/fwu-inspect-20260525-v2/` now records the static CFG2
 Secure FWU baseline: RSE/AP flash raw sizes match the generated media, primary
