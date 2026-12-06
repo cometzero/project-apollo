@@ -420,7 +420,7 @@ SECURE_SERVICE_FAILURE_PATTERNS = {
     "uefi_variable_error": r"Failed to set EFI variable|Can't populate EFI variables",
 }
 
-ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\a]*(?:\a|\x1b\\)")
+ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\a\x1b]*(?:\a|\x1b\\)")
 TRACE_RESET_RE = re.compile(
     r"Loaded reset SP (0x[0-9a-fA-F]+) PC (0x[0-9a-fA-F]+) from vector table"
 )

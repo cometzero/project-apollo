@@ -498,7 +498,7 @@ def read_log(path: Path) -> str:
 
 
 def clean_console_text(text: str) -> str:
-    return re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "")
+    return runtime_engine.clean_text(text)
 
 
 def keep_running_child_logs(out_dir: Path) -> dict[str, str]:
