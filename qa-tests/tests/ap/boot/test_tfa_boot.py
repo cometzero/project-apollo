@@ -11,3 +11,10 @@ def test_tfa_boot_and_normal_world_handoff(platform_base_obj):
         "BL31: Initializing runtime services",
         "BL31: Preparing for EL3 exit to normal world",
     ))
+
+
+def test_tfa_crypto_library_initialization(platform_base_obj):
+    """Observe TF-A's library selection on this boot's secure console."""
+    mgr = platform_base_obj.mgr
+    secure = mgr.read_log(mgr.get_port("secure"))
+    assert "INFO: Using crypto library 'mbed TLS'" in " ".join(secure.split())
