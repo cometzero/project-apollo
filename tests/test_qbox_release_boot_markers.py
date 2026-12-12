@@ -71,6 +71,10 @@ def test_release_private_inputs_can_use_an_already_provisioned_otp(tmp_path):
                               "--out-dir", str(tmp_path / "run")])
     assert args.release_rse_fw and not args.qbox_performance_preset
     assert args.rse_flash_backend == "systemc-strata"
+    assert args.rse_fast_boot_sram_dmi
+    legacy = runner.parse_args(["--release-rse-fw", "--rse-otp", str(otp),
+                                "--out-dir", str(tmp_path / "run"), "--legacy-file-backed-sram"])
+    assert not legacy.rse_fast_boot_sram_dmi
 
 
 def test_signed_image_and_selection_must_match():

@@ -3054,6 +3054,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         or (otp.is_file() and otp.stat().st_size == 0)
     )
     runtime_engine.select_rse_flash_backend(args)
+    if (args.release_rse_fw and args.range_limited_flash_dmi
+            and not args.legacy_file_backed_sram and not args.rse_fast_boot_aliases
+            and not any(os.environ.get(key) for key in runtime_engine.SRAM_DMI_FORBIDDEN_ENV)):
+        args.rse_fast_boot_sram_dmi = True
     if args.qbox_performance_preset is None:
         args.qbox_performance_preset = not args.release_rse_fw
     if args.release_rse_fw:
