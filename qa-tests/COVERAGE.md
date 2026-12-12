@@ -66,14 +66,16 @@ RSE console과 구분합니다.
 
 ## 이미지 적용 범위
 
-현재 28개 case 중 `bsp-only` 0개, `product-only` 3개, `any` 25개입니다.
+현재 43개 case 중 `bsp-only` 0개, `product-only` 6개, `any` 37개입니다.
+[v2.3 이식 범위](PORTING-v2.3.md)의 신규 검사 15개는 기존 profile assertion과 별도로 집계합니다.
 
 | 분류 | Case / 이유 |
 |---|---|
 | `product-only` | `ap/devices/test_platform_devices.py`: OVS bridge와 systemd boot 로그 |
 | `product-only` | `ap/security/test_trusted_services.py`: PSA crypto/PS/ITS/IAT 테스트 바이너리 |
 | `product-only` | `ap/safety/test_cpu_ras.py`: ts-ras-inject 및 rasdaemon/systemd journal |
-| `any` | 나머지 25개; 공통 boot/kernel/firmware/UART/SSH 기능과 미구현 placeholder |
+| `product-only` | `ap/devices/test_system_telemetry.py`의 discovery, inventory, 활성화·샘플·복구 3개 검사에 `stlm` 필요 |
+| `any` | 나머지 37개. 공통 boot/kernel/firmware/UART/SSH 기능과 미구현 항목 |
 
 기존 BSP 전용 6개(cpufreq, cpuidle, AP/CL1 PFDI, FMU/SSU, SMCF)를 `any`로 바꿨습니다.
 CPU idle의 BSP 전용 CPU 설정 파일 의존성은 kernel sysfs로 교체하고,
@@ -84,9 +86,12 @@ AP PFDI는 Product의 systemd 서비스/journal과 BSP의 process/log 파일 경
 이미지 범위 확대 중 드러난 두 판정 오류도 수정했습니다.
 
 - CPU frequency의 범위 밖 숫자 요청은 Linux QoS가 허용하고 실제 policy를 한계 안으로
-  보정합니다. `cpufreq-min-max-negative`는 2.6 GHz 최소 요청 → 2.5/2.5 GHz,
-  1.7 GHz 최대 요청 → 1.8/1.8 GHz와 원래 설정 복원을 확인합니다. 무시된 요청이나
-  범위 밖 실제 값은 FAIL이며, 비동기 policy 반영은 제한 시간 안에서 기다립니다.
+  보정합니다. `cpufreq-min-max-negative`는 상한보다 100 MHz 높은 최소 요청과
+  하한보다 100 MHz 낮은 최대 요청이 각각 상한과 하한에 고정되는지 확인합니다.
+  비동기 반영을 기다린 뒤 원래 설정을 복원합니다. 기존 이미지는 1.8·2.0·2.5 GHz를
+  사용합니다. [v2.3](PORTING-v2.3.md)에서 2.5 GHz가 별도로 분리된 경우 모든
+  policy에서 해당 부스트 주파수와 비활성 상태를 확인하고 일반 1.8·2.0 GHz에 대해
+  한계값을 검사합니다. 2.5 GHz 항목이 두 목록 모두에서 빠지면 FAIL입니다.
 - SI CL1은 Zephyr `arch/arm64/core/reset.S`의 primary 선출 및 `smp.c`의 DT CPU 순서를
   따릅니다. 논리 secondary CPU 1–3은 primary를 제외한 세 MPID여야 하며, physical
   CPU 0만 primary라고 가정하지 않습니다. 누락·중복·잘못된 MPID/순서는 계속 FAIL입니다.

@@ -3,7 +3,7 @@
 `qa-tests`는 QBox에서 Apollo QVP를 실제 부팅하고 UART/SSH 명령과 부팅 로그로
 기능을 검사하는 pytest suite입니다. `sw-ref-stack/documentation/test_automation`
 가이드의 `Device`, `DriverBundle`, `platform_base_obj`, `session_manager` API를
-사용합니다. [설계](DESIGN.md), [기능 대응표](COVERAGE.md), [원본 revision](upstream.json)을
+사용합니다. [v2.3 이식 범위](PORTING-v2.3.md), [설계](DESIGN.md), [기능 대응표](COVERAGE.md), [원본 revision](upstream.json)을
 함께 관리합니다.
 
 ## 실행
@@ -27,7 +27,7 @@ python3 -m pytest --image=product -v
 | 테스트 분류 | BSP 실행 | Product 실행 | 현재 분류 기준 |
 |---|---|---|---|
 | `bsp-only` | 실행 | SKIP | BSP에만 존재하는 인터페이스; 현재 해당 case 없음 |
-| `product-only` | SKIP | 실행 | OVS/systemd 장치 profile, PSA 테스트 도구, RAS 서비스 |
+| `product-only` | SKIP | 실행 | OVS/systemd 장치 profile, PSA 테스트 도구, RAS 서비스, SCMI 텔레메트리 도구 |
 | `any` | 실행 | 실행 | 공통 firmware/kernel 기능, boot, UART/SSH, power, PFDI, SI 진단 |
 
 `any`는 양쪽 이미지에 적용된다는 의미이며 PASS를 보장하지 않습니다. 미구현 crypto
@@ -84,7 +84,7 @@ qa-tests/
   tests/
     ap/{boot,devices,network,power,safety,security}/test_*.py
     rse/boot/test_*.py
-    si_cl0/{boot,safety}/test_*.py
+    si_cl0/{boot,devices,safety}/test_*.py
     si_cl1/{boot,devices,network,safety}/test_*.py
   unittests/                  # host unit/regression tests
 ```
@@ -155,11 +155,12 @@ generation의 UART 로그를 사용하며, 부팅 중간 배너뿐 아니라 다
 
 | 도메인/단계 | 로그 확인 내용 |
 |---|---|
-| RSE | TF-M BL1_1/BL1_2, SCP SCMI 연결·AP power-on, image slot 진입, TF-M runtime 시작 |
-| RSE measured boot | BL2 및 BL_33 measurement 확장 |
+| RSE | v2.3 BL1 main, BL2 복호화·검증, MCUboot 이미지와 슬롯, SCP SCMI 연결·AP power-on, TF-M runtime 시작 |
+| RSE measured boot | RSE의 BL2 측정 제출과 secure UART의 TF-A cold boot 및 BL31 진입. 이전 BL1_1/BL1_2 구성은 BL2와 BL_33 확장 로그 확인 |
+| RSE NI-710AE | NCI 7개 인스턴스별 APU 설정과 탐색 완료, 전체 순서, 오류 로그 부재 |
 | SI CL0 | SCP 시작, FWK 초기화 완료, CMN discovery 완료 |
 | SI CL1 | Zephyr 시작, secondary CPU 1–3 시작, UART shell prompt |
-| AP TF-A | BL2→BL31, runtime services 초기화, EL3→normal world handoff |
+| AP TF-A | mbed TLS 초기화, BL2→BL31, runtime services 초기화, EL3→normal world handoff |
 | AP U-Boot | U-Boot 시작, autoboot, Linux에서 확인한 U-Boot EFI handoff |
 | AP Linux | kernel entry, Linux version, init process 실행 |
 | AP OP-TEE | primary 및 secondary CPU 1–3의 normal world handoff |
@@ -167,7 +168,7 @@ generation의 UART 로그를 사용하며, 부팅 중간 배너뿐 아니라 다
 SI CL1은 Zephyr의 primary 선출을 허용하되, secondary 1–3의 MPID가 DT에 속하고
 중복 없이 나머지 CPU 순서와 일치하는지 검사합니다. 특정 physical CPU를 primary로 고정하지 않습니다.
 
-8개 부팅 case를 각각 보고합니다. Linux `uname`과 Zephyr `kernel version`은 각 도메인의
+19개 부팅 case를 각각 보고합니다. Linux `uname`, SCP `uptime`, Zephyr `kernel version`은 각 도메인의
 `devices/`에서 별도 명령 검사로 실행합니다. 현재 공통 fixture는 AP readiness/login까지
 기다리므로 Linux 부팅 자체가 실패하면 boot case도 setup ERROR로 기록되며 UART 로그가 보존됩니다.
 

@@ -33,7 +33,8 @@ marker를 생략하면 `any`이며 잘못된 값은 collection 오류로 처리�
 이미지 불일치는 collection에서 skip marker를 부여하여 session fixture도 시작하지 않는다.
 `--test-scope`는 한 분류만 선택하며 나머지는 deselected로 보고한다.
 공통 kernel/firmware 검사는 `any`가 기본이고 실제 image 의존 도구·서비스가 있는 경우만 전용으로 지정한다.
-현재 `bsp-only`는 없으며 OVS/systemd 장치 profile, PSA 도구, RAS 서비스의 3개 case만 `product-only`다.
+현재 `bsp-only`는 없다. OVS/systemd 장치 profile, PSA 도구, RAS 서비스와
+SCMI System Telemetry 3개 검사를 합한 6개 case가 `product-only`다.
 
 가이드의 fixture graph를 유지한다:
 `cfg -> auto_platform_config_data -> platform_bundle -> platform_driver/session_manager -> platform_base_obj`.
