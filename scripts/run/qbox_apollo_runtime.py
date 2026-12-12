@@ -352,6 +352,7 @@ def release_boot_progress() -> list[tuple[str, str, str]]:
           for i, name in enumerate(RELEASE_NCI_BANKS)),
         common["rse_scp_power_on_ap"],
         common["rse_first_image_slot"],
+        ("ap_bl2_start", "AP BL2 version banner", "NOTICE:  BL2: v"),
         ("ap_bl33_loaded", "BL2 loaded U-Boot", RELEASE_AP_STAGES["bl33_loaded"]),
         ("ap_bl31_handoff", "BL2 completed authenticated image loading", RELEASE_AP_STAGES["bl31_handoff"]),
         common["primary_linux_cpu"],
@@ -2150,7 +2151,8 @@ def update_progress_marker_first_hits(
         markers.update({key: marker for key, _, marker in release_boot_progress()})
         markers["rse_si_mbist"] = RELEASE_SI_MBIST
     for name, marker in markers.items():
-        if name not in first_hits and marker in combined:
+        console = logs.get("secure_console", "") if name == "ap_bl2_start" else combined
+        if name not in first_hits and marker in console:
             first_hits[name] = {
                 "elapsed_s": elapsed_s,
                 "marker": marker,

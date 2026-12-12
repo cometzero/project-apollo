@@ -101,6 +101,13 @@ def test_release_stopped_at_sysctrl_reports_next_missing_handoff(tmp_path: Path)
     assert "rse_first_image_slot" not in seen
 
 
+def test_ap_bl2_timing_uses_first_secure_console_banner():
+    hits = {}
+    for t, uart in enumerate(("rse", "secure_console", "secure_console")):
+        runtime.update_progress_marker_first_hits({uart: SECURE}, hits, t, release_rse_fw=True)
+    assert hits["ap_bl2_start"]["elapsed_s"] == 1
+
+
 def test_release_cold_boot_requires_ordered_images_and_completed_transfer():
     logs = {"rse": release_rse_log(), "primary_console": "fvp-rd-aspen login:"}
     for secure in (
