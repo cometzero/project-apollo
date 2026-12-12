@@ -43,3 +43,16 @@ def test_rse_measured_boot(platform_base_obj):
         "MeasuredBoot: Extending measurement for sw_type: BL2",
         "MeasuredBoot: Extending measurement for sw_type: BL_33",
     ))
+
+
+def test_rse_fw_encryption_during_boot(platform_base_obj):
+    """Check the v2.3 default boot slot, independently of build-time metadata."""
+    mgr = platform_base_obj.mgr
+    rse = mgr.read_log(mgr.get_port("rse"))
+    if "Starting TF-M BL1_1" in rse and RELEASE_BL1_MAIN not in rse:
+        pytest.skip("Firmware encryption evidence requires v2.3 BL1 main")
+    for marker in (RELEASE_BL1_MAIN, "BL2 image validated successfully",
+                   "BL2 image decrypted successfully", "Jumping to BL2", "Starting bootloader",
+                   "PSA Crypto init done, sig_type: EC-P256", "Key hash matched for image 0 at slot 0",
+                   "Image 0 loaded from the primary slot", "Booting TF-M"):
+        assert marker in rse, f"rse: missing {marker}"
