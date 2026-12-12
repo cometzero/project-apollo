@@ -63,10 +63,13 @@ def test_systemd_script_selects_the_matching_ab_entry() -> None:
     # Then: U-Boot supplies a UTF-16 LoaderEntryOneShot under systemd's GUID,
     # chainloads systemd-boot, and retries the validated alternate slot.
     assert "4a67b082-0a4c-41cf-b6c7-440b29bb8c4f" in script
-    assert "LoaderEntryOneShot" in script
+    # Use a volatile handoff first. Retain the NV retry for a pending OS request.
+    for value in ("${aanx_systemd_entry}", "${aanx_fallback_systemd_entry}"):
+        setter = "env set -e -guid ${aanx_loader_guid}"
+        entry = f"-bs -rt LoaderEntryOneShot {value}"
+        assert f"if {setter} {entry} || {setter} -nv {entry}; then" in script
     assert "EFI/Linux/nexios-a.efi" in script
     assert "EFI/Linux/nexios-b.efi" in script
     assert "EFI/BOOT/bootaa64.efi" in script
     assert "auto-ad-nexios: chainloading systemd-boot for slot" in script
     assert "auto-ad-nexios: trying fallback" in script
-    assert "\\\n        -nv -bs -rt LoaderEntryOneShot" not in script
