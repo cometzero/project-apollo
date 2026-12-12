@@ -29,3 +29,24 @@ NOTICE:  BL31: v2.14"""
     mgr.logs.update(secure=secure, rse=rse.splitlines()[0])
     with pytest.raises(AssertionError, match="rse:"):
         case.test_rse_measured_boot(platform)
+
+
+def test_ni710_requires_ordered_apu_receipts_and_no_errors():
+    case = load_case("rse/boot/test_ni710_nci_discovery.py")
+    logs = []
+    for bank, apu in (("SYSCTRL", "Sysctrl"), ("Peripheral Block", "Peripheral"),
+                      ("DSU Cluster0", None), ("DSU Cluster1", None),
+                      ("DSU Cluster2", None), ("DSU Cluster3", None), ("SMD", "SMD")):
+        part = [f"[NI710AE] Starting NI710AE element: {bank}",
+                f"[NI710AE] Starting NCI discovery: {bank}"]
+        if apu:
+            part.append(f"NCI {apu} APU programming successful")
+        part.append(f"[NI710AE] NCI discovery programming successful: {bank}")
+        logs.append("\n".join(part))
+    valid = "\n".join(logs)
+    case.test_ni710_nci_discovery_sequence(valid)
+    for invalid in ("\n".join(reversed(logs)), valid.replace("SMD APU", "Sysctrl APU")):
+        with pytest.raises(AssertionError, match="rse:"):
+            case.test_ni710_nci_discovery_sequence(invalid)
+    with pytest.raises(AssertionError, match="NI710AE failure"):
+        case.test_ni710_no_unexpected_errors(valid + "\nInvalid child node type")
