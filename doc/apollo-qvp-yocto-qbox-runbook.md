@@ -1,6 +1,6 @@
 # Apollo QVP Yocto/QBox Runbook
 
-Updated 2026-12-06
+Updated 2026-12-12
 
 This runbook covers building the Apollo QVP baremetal image, launching its
 Yocto-built QBox provider and checking the guest. The
@@ -26,6 +26,48 @@ Canonical names:
 | Apollo QVP QBox provider recipe | `qbox-apollo-qvp-native` |
 
 ## Setup
+
+### Baremetal RSE and MCUboot
+
+For an existing checkout, initialize the two firmware submodules from
+the project root. The standard bootstrap script already does this for
+new clones.
+
+```bash
+git submodule update --init -- hsoc-stack/components/system_mgmt/{rse-fw,mcuboot}
+```
+
+Both private repositories use the `apollo-qvp-aas-v2.3` branch.
+The superproject pins the exact commits. Switch to the branch in a
+submodule before editing it. Leave the nested RSE submodules uninitialized.
+
+| Path under `hsoc-stack/components/system_mgmt` | Repository | Upstream base |
+|---|---|---|
+| `rse-fw` | `cometzero/rse-fw` | Arm `rse_fw` tag `aas_v2.3` at `278175cc0cf5` |
+| `mcuboot` | `cometzero/mcuboot` | MCUboot `tfm-2.3.0` at `3f229571c5aa` |
+
+The QVP Baremetal `rse-fw` recipe uses `externalsrc` for the RSE source
+and passes the adjacent MCUboot checkout to the same CMake build through
+`MCUBOOT_PATH`. Both trees contribute to the BitBake compile signature.
+The six Apollo RSE patches and nine MCUboot patches are in Git. BitBake
+fetches the other seven pinned repositories and patches them under
+`${UNPACKDIR}`. The FVP, Xen and `rse-fw-scripts-native` recipes retain
+their release sources.
+
+After editing either tree, check the firmware and then build the full
+image so the signed images, provisioning data and flash contents are
+assembled together.
+
+```bash
+./yocto_build.sh --keep-conf --machine apollo-qvp rse-fw -c deploy
+./yocto_build.sh --keep-conf --machine apollo-qvp
+```
+
+Check `CMAKE_HOME_DIRECTORY` and
+`MCUBOOT_PATH` in `build/tmp/work/apollo_qvp-poky-linux/rse-fw/*/build/CMakeCache.txt`
+to confirm the two source paths.
+
+### Yocto environment
 
 Initialize the shared Apollo build directory:
 
