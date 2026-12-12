@@ -255,6 +255,59 @@ Baremetal QVP용 TF-A는 AES 라운드 키의 32비트 정렬을 활용해 명�
 ./run_qbox_yocto.sh
 ```
 
+#### U-Boot 배너에서 Linux 첫 출력까지
+
+2026-12-12에 4코어 Baremetal `apollo-qvp`로 측정했다. 아래는 실행별로
+`U-Boot 2026` 배너부터 `Booting Linux on physical CPU`까지 호스트에서
+UART를 50 ms 간격으로 관측한 구간 시간이다. 모두 슬롯 A로 부팅했다.
+앞 세 열은 새 RSE 플래시를 사용했고 마지막 열은 직전 실행의 플래시와
+실행용 OTP를 함께 복사해 사용했다. 각 열은 1회 측정값이며 호스트 부하에 따라 달라진다.
+
+| 구간 | 변경 전 | 인덱스 갱신만 변경 | 최종 설정 첫 부팅 | 최종 설정 상태 재사용 |
+|---|---:|---:|---:|---:|
+| U-Boot → FWU Regular State | 12.86초 | 9.85초 | 10.25초 | 0.71초 |
+| FWU → systemd-boot 호출 직전 | 2.51초 | 2.56초 | 2.51초 | 2.62초 |
+| systemd-boot 호출 직전 → ExitBootServices | 12.71초 | 9.29초 | 4.02초 | 4.17초 |
+| ExitBootServices → Linux 첫 출력 | 3.16초 | 3.16초 | 3.17초 | 4.12초 |
+| **전체** | **31.24초** | **24.87초** | **19.95초** | **11.62초** |
+
+U-Boot의 EFI 변수 호출을 별도로 계측했다. 새 플래시에서는 `Boot0000`,
+`Boot0001`, `BootOrder` 두 번과 `PlatformLang` 저장에 약 11초가 걸렸다.
+이어 U-Boot가 `LoaderEntryOneShot`을 영구 저장하고 systemd-boot가 읽고
+삭제하면서 RSE의 보호 저장소를 다시 두 번 갱신했다.
+
+- QVP Baremetal의 SMM Gateway는 비활성 인덱스를 PSA `set`으로 바로
+  교체한다. 기존 활성 인덱스는 유지하고 쓰기에 성공한 뒤에만 전환한다.
+- Apollo 제품용 U-Boot 스크립트는 같은 부팅에서 소비할 슬롯을 휘발성
+  EFI 변수로 전달한다. 기존 영구 변수의 속성을 바꿀 수 없는 경우를 위해
+  첫 쓰기가 실패하면 기존 NV 속성으로 재시도한다. 두 쓰기가 모두 실패하면
+  해당 항목을 실행하지 않는다. 기본 슬롯과 대체 슬롯의 처리 방식은 같다.
+
+U-Boot에서 Linux 첫 출력까지 Strata 통계의 `total_accesses` 증가량은
+새 상태에서 약 99.3만 건에서 55.5만 건으로 줄었다. 상태를 재사용하자
+약 4천 건만 발생했고, 플래시에 데이터를 다시 쓰지 않았다. 통계는 1,000건
+단위로 수집했다. 이 구간의 측정에는 프로비저닝과 디스크 복사가 포함되지 않는다.
+자동 부팅 중단 대기 2초, FWU 확인, systemd-boot와 dm-verity는 유지했다.
+
+이전 상태 재사용·추적 실행에서 같은 구간은 28.99초였다. 아래 이전 측정
+기록과 이번 측정은 통계 수집 주기와 호스트 부하가 달라 비교 시 주의가 필요하다.
+최종 설정으로 단독 실행한 두 경우 모두 AP 4코어, dm-verity, CL1의
+`RPMSG Endpoint: ATTACHED`, `ethsi1` 및 로그인 프롬프트를 확인했다.
+로그인 후 기능 시험은 수행하지 않았다.
+
+별도 재사용 시험에서는 Linux 첫 출력까지 11.32초가 걸렸다. 이 시점 이후에
+두 번째 QVP를 함께 실행했고 첫 번째 QVP에서 `si-cl1: probe failed with error -19`와
+SCMI 응답 시간 초과가 발생했다. 로그인 프롬프트는 출력됐으나 RPMsg 연결에
+실패했다. 같은 초기 상태로 단독 실행한 결과가 표의 마지막 열이다.
+
+슬롯 B는 WIC 사본의 `misc` 슬롯 값과 CRC를 바꿔 검증했다. U-Boot가 B를
+선택하고 Linux가 `root=PARTLABEL=rootro_b`로 부팅했다. 별도 사본에서 A의
+EFI 별칭을 제거한 경우에도 대체 슬롯 B로 로그인까지 진행했다.
+기존 NV 속성의 `LoaderEntryOneShot`을 미리 설정한 시험에서는 첫 쓰기에
+`invalid parameter`가 한 번 출력됐다. NV 속성으로 재시도한 뒤 선택한 A의
+`rootro_a`로 부팅했다. 이때 갱신된 상태로 다음 부팅에서 FWU Regular State까지
+확인했으며 RSE 플래시 쓰기는 0바이트였다.
+
 #### 이전 측정 기록 — U-Boot에서 Linux 로그인까지
 
 4코어 Baremetal QVP에서 `./run_qbox_yocto.sh --headless --multi-session --exit-after-pass --copy-disks`로
