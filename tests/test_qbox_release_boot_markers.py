@@ -70,6 +70,7 @@ def test_release_private_inputs_can_use_an_already_provisioned_otp(tmp_path):
     args = runner.parse_args(["--release-rse-fw", "--rse-otp", str(otp),
                               "--out-dir", str(tmp_path / "run")])
     assert args.release_rse_fw and not args.qbox_performance_preset
+    assert args.rse_flash_backend == "systemc-strata"
 
 
 def test_signed_image_and_selection_must_match():

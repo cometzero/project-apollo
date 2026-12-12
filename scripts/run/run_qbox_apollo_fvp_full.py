@@ -2789,8 +2789,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--rse-flash-backend",
         choices=("systemc-strata", "qemu-cfi-local"),
-        default="qemu-cfi-local",
-        help="RSE boot flash backend used by the child QBox runner.",
+        help="RSE flash backend (systemc-strata for release BL2, qemu-cfi-local for legacy).",
     )
     parser.add_argument(
         "--qbox-perf-profile",
@@ -3054,6 +3053,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         or firmware["rse_bl1_2_elf"].name == "bl1_main.elf"
         or (otp.is_file() and otp.stat().st_size == 0)
     )
+    runtime_engine.select_rse_flash_backend(args)
     if args.qbox_performance_preset is None:
         args.qbox_performance_preset = not args.release_rse_fw
     if args.release_rse_fw:

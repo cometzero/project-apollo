@@ -685,8 +685,8 @@ sector with timer/reset/migration flush boundaries. Local cold RSE handoff to
 FWU Regular State fell from 32.792 to 6.940 seconds without a performance
 pass/fail threshold. Local and Yocto cold/reuse runs preserve PS/ITS hashes,
 and the same Yocto image passes FVP with the same measured-boot and U-Boot FWU
-marker order. `qemu-cfi-local` is now the default; `systemc-strata` remains an
-explicit rollback backend. See
+marker order. Those measurements used the legacy `qemu-cfi-local` default.
+See
 `doc/apollo-qvp-cold-initialization-profile-report-2026-07-18-ko.md`.
 The temporary QBox initiator, QEMU CFI JSON, and Strata wall-time profiling
 code used to make that decision was removed after the final clean runtime

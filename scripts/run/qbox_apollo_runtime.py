@@ -3969,6 +3969,9 @@ def qbox_env(root: Path, args: argparse.Namespace, artifacts: dict[str, Path]) -
         "false" if args.no_copy_writable_flash else "true"
     )
     env["QBOX_RDASPEN_RSE_FLASH_BACKEND"] = args.rse_flash_backend
+    if args.release_rse_fw and args.rse_flash_backend == "systemc-strata":
+        # BL2's DMA-350 master can only see flash on the RSE system router.
+        env["QBOX_RDASPEN_RSE_LOCAL_BOOT_FLASH"] = "false"
     env["QBOX_RDASPEN_SMMU_BACKEND"] = args.smmu_backend
     env["QBOX_RDASPEN_AP_FLASH"] = str(artifacts["ap_flash"])
     if args.ap_bl2_elf:
@@ -5543,10 +5546,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--rse-flash-backend",
         choices=("systemc-strata", "qemu-cfi-local"),
-        default="qemu-cfi-local",
         help=(
-            "RSE boot flash model. qemu-cfi-local maps one QEMU CFI01 "
-            "MemoryRegion into the RSE CPU and exports that same state to TLM."
+            "RSE boot flash model. Release BL2 uses systemc-strata for boot DMA. "
+            "Legacy firmware defaults to qemu-cfi-local."
         ),
     )
     parser.add_argument("--rse-otp", type=Path, default=deploy / "rse-otp-image.img")
@@ -6402,10 +6404,16 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def select_rse_flash_backend(args: argparse.Namespace) -> None:
+    if args.rse_flash_backend is None:
+        args.rse_flash_backend = "systemc-strata" if args.release_rse_fw else "qemu-cfi-local"
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     root = workspace_root()
     parser = build_parser()
     args = parser.parse_args(argv)
+    select_rse_flash_backend(args)
     matrix_path = root / "scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml"
     try:
         selection = select_profile(
