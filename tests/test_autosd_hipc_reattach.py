@@ -70,7 +70,7 @@ static int rpmsg_trysend(void *ept, void *buf, size_t size) {
     assert(veth_link_lock && rpmsg_ready); sent++; return send_result;
 }
 static struct fw_resource_table template = {{1,1}, 42}, shared;
-static unsigned char rings[128];
+static uint64_t rings[16];
 static int size = sizeof(template), seq, destroyed, fenced, acked, setup, notified;
 #define ZEPHYR_VERSION(a,b,c) (((a) << 16) | ((b) << 8) | (c))
 #define ZEPHYR_VERSION_CODE ZEPHYR_VERSION(4, MOCK_ZEPHYR_MINOR, 0)
@@ -86,7 +86,7 @@ static int rproc_virtio_notified(void *v, int id) { notified++; return 0; }
 static void barrier_dmem_fence_full(void) { fenced=++seq; }
 static int mbox_send_dt(void *p, void *m) {
     assert(shared.hdr.num == 1 && shared.data == 42);
-    for (unsigned i=0;i<sizeof(rings);i++) assert(rings[i] == 0);
+    for (unsigned i=0;i<sizeof(rings)/sizeof(rings[0]);i++) assert(rings[i] == 0);
     assert(fenced > destroyed); acked=++seq; return 0;
 }
 static unsigned atomic_set(unsigned *p, unsigned n) { unsigned old=*p; *p=n; return old; }
