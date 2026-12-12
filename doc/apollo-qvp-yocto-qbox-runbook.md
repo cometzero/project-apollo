@@ -195,6 +195,24 @@ protocol version = 0x20000`과 이어지는 `AP BL2 pre load complete`로 이
 build/qbox-apollo-fvp/state/yocto-apollo-qvp/rse-flash-image.img
 ```
 
+`--multi-session`이나 대시보드를 사용하면 기본 위치가 `$OUT_DIR/state`로
+바뀐다. 출력 경로가 달라져도 상태를 재사용하려면 같은 `--rse-state-dir`을
+지정해 순차 실행한다. 동시에 실행하는 모델은 각각 다른 상태 경로를 사용한다.
+
+v2.3 Baremetal에서 플래시와 `rse-flash-image.img.runtime-otp`를 같은 잠금으로
+관리한다. TF-M은 보호 저장소를 갱신하면서 OTP의 롤백 방지 카운터도 올린다.
+이전 실행의 플래시와 최초 프로비저닝 시점의 OTP를 조합하면 카운터가 맞지
+않아 EFI 변수를 다시 저장하게 된다. 프로비저닝 캐시인 `.otp/`는 초기값으로
+유지하고 실행 중에는 별도 파일에 기록한다. `rse-flash-state.json`의
+`runtime_otp`가 이 파일의 경로다. RSE의 Strata 모델도 완료된 쓰기를
+즉시 파일 매핑에 반영한다. 이전에는 1,024건씩 모아 기록하는 동안 모델을
+종료하면 플래시가 OTP보다 이전 상태로 남을 수 있었다.
+
+상태를 백업하거나 이동할 때는 모델을 종료한 뒤 상태 디렉터리를 통째로
+복사한다. 이전 형식은 첫 실행에서 실행용 OTP를 한 번 생성한다. 이미 쌍으로
+관리하던 OTP가 누락되거나 검증에 실패하면 부팅을 중단한다. 이 경우 일치하는
+백업을 복원한다. `--reset-rse-state`는 저장된 상태까지 초기화한다.
+
 source RSE flash의 SHA-256 또는 크기가 바뀌더라도 저장소 schema, PS/ITS layout,
 RSE OTP identity가 호환되면 새 firmware 영역과 기존 PS/ITS를 자동 병합한다.
 `result.json`의 `rse_flash_state.action`은 이 경우 `storage-preserved`다. schema,

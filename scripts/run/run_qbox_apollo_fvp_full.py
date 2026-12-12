@@ -2239,6 +2239,12 @@ def full_system_platform_params(args: argparse.Namespace) -> list[str]:
     params = list(args.platform_param)
     explicit_keys = {param.partition("=")[0] for param in params}
     defaults = []
+    # LCM updates OTP immediately. Keep the matching flash writes on process exit.
+    defer_flash = "platform.rse_boot_flash.defer_backing_write"
+    if (getattr(args, "rse_flash_state", None) and args.release_rse_fw
+            and args.rse_flash_backend == "systemc-strata" and not args.build_only
+            and defer_flash not in explicit_keys):
+        defaults.append(f"{defer_flash}=false")
     for key, selection in getattr(args, "si_cl1_boot", {}).get("cpus", {}).items():
         if key not in explicit_keys:
             defaults.append(f"{key}={selection['value']}")

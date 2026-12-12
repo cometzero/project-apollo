@@ -1,12 +1,64 @@
 # SPDX-License-Identifier: MIT
 from concurrent.futures import ThreadPoolExecutor
 import fcntl
+from pathlib import Path
+import struct
 from threading import Event
 
 import pytest
 
 from scripts.run import provision_qvp_rse_otp as provisioner
+from scripts.run import qbox_apollo_runtime as runtime
 from scripts.run import run_qbox_apollo_fvp_full as runner
+
+
+def test_flash_and_runtime_otp_share_lifetime(tmp_path):
+    seed = tmp_path / "seed"
+    image = bytearray(provisioner.OTP_SIZE)
+    struct.pack_into("<4I", image, 0xE0, 0xFFFF, 1, 1, 1)
+    struct.pack_into("<HH", image, 0x100, 0x120, 60)
+    image[0x12C] = 1
+    seed.write_bytes(image)
+    source = tmp_path / "firmware"
+    source.write_bytes(b"v1")
+    state = tmp_path / "flash"
+
+    def boot(expected, *, reset=False, otp=seed):
+        _, status, lock = runtime.prepare_persistent_rse_flash(
+            source, state, reset=reset, minimum_size=runtime.RSE_BOOT_FLASH_SIZE,
+            storage_compatibility=runtime.rse_storage_compatibility(seed), otp_seed=otp,
+        )
+        with lock:
+            assert status["action"] == expected
+            return Path(status["runtime_otp"]) if otp else None
+
+    # A pre-upgrade state has no counter file. Pair it once without replacing flash.
+    assert boot("created", otp=None) is None
+    counter_file = boot("reused")
+    assert counter_file.stat().st_mode & 0o777 == 0o600
+    advanced = bytearray(image)
+    advanced[0] = 1
+    counter_file.write_bytes(advanced)
+    assert boot("reused").read_bytes() == advanced
+    source.write_bytes(b"v2")
+    assert boot("storage-preserved").read_bytes() == advanced
+    assert seed.read_bytes() == image
+
+    counter_file.unlink()
+    with pytest.raises(RuntimeError, match="rse_runtime_otp_invalid"):
+        boot("reused")
+    assert boot("reset", reset=True).read_bytes() == image
+    counter_file.write_bytes(advanced)
+    image[1] = 2
+    seed.write_bytes(image)
+    assert boot("refreshed").read_bytes() == image
+    counter_file.write_bytes(advanced)
+    with pytest.raises(RuntimeError, match="rse_runtime_otp_invalid"):
+        boot("reused")
+    counter_file.unlink()
+    counter_file.symlink_to(seed)
+    with pytest.raises(RuntimeError, match="rse_runtime_otp_unsafe_path"):
+        boot("reset", reset=True)
 
 
 @pytest.fixture

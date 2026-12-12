@@ -26,6 +26,7 @@ import sys
 import time
 import tempfile
 
+from scripts.run.provision_qvp_rse_otp import is_provisioned_otp
 from scripts.run.qbox_load_stats import LoadStats, add_arguments as add_stats_arguments, interval_from_args, read_stat
 from scripts.run.qbox_monitor_manifest import monitor_plan
 from scripts.run.qbox_vmcu_boot import prepare_vmcu_rootfs
@@ -1123,6 +1124,26 @@ def write_json_atomic(path: Path, value: dict[str, object]) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def prepare_persistent_rse_otp(seed: Path, path: Path, *, reuse: bool) -> None:
+    """Keep TF-M rollback counters with their flash under the flash lock."""
+    if path.is_symlink() or (path.exists() and (path.samefile(seed) or path.stat().st_nlink != 1)):
+        raise RuntimeError(f"rse_runtime_otp_unsafe_path:{path}")
+    if reuse:
+        # LCM can set OTP bits, never clear bits programmed during provisioning.
+        if not is_provisioned_otp(path) or any(
+            original & ~current
+            for original, current in zip(seed.read_bytes(), path.read_bytes(), strict=True)
+        ):
+            raise RuntimeError(f"rse_runtime_otp_invalid:{path}")
+        return
+
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        candidate = Path(tmp) / path.name
+        shutil.copyfile(seed, candidate)
+        candidate.chmod(0o600)
+        os.replace(candidate, path)
+
+
 def prepare_persistent_rse_flash(
     source: Path,
     state: Path,
@@ -1130,6 +1151,7 @@ def prepare_persistent_rse_flash(
     reset: bool,
     minimum_size: int,
     storage_compatibility: dict[str, object],
+    otp_seed: Path | None = None,
 ) -> tuple[Path, dict[str, object], object]:
     source = source.resolve()
     state = state.resolve()
@@ -1186,9 +1208,12 @@ def prepare_persistent_rse_flash(
     else:
         action = "created"
 
-    if action != "reused":
-        temporary = state.with_name(f".{state.name}.tmp-{os.getpid()}")
-        try:
+    runtime_otp = state.with_name(state.name + ".runtime-otp")
+    paired = metadata.get("runtime_otp") is True
+    temporary = None
+    try:
+        if action != "reused":
+            temporary = state.with_name(f".{state.name}.tmp-{os.getpid()}")
             copy_sparse(source, temporary)
             pad_flash_image(temporary, minimum_size)
             if action == "storage-preserved":
@@ -1198,9 +1223,20 @@ def prepare_persistent_rse_flash(
                     offset=RSE_BOOT_FLASH_STORAGE_OFFSET,
                     size=RSE_BOOT_FLASH_STORAGE_SIZE,
                 )
+        if otp_seed is not None:
+            prepare_persistent_rse_otp(
+                otp_seed, runtime_otp,
+                reuse=paired and action in {"reused", "storage-preserved"},
+            )
+        if temporary is not None:
             os.replace(temporary, state)
-        finally:
+    except (OSError, RuntimeError) as exc:
+        lock.close()
+        raise RuntimeError(f"rse_flash_state_prepare:{exc}") from exc
+    finally:
+        if temporary is not None:
             temporary.unlink(missing_ok=True)
+    if action != "reused":
         metadata = {
             "format_version": RSE_STORAGE_METADATA_FORMAT_VERSION,
             "source_sha256": source_hash,
@@ -1210,6 +1246,9 @@ def prepare_persistent_rse_flash(
             "storage_fingerprint": expected_fingerprint,
             "storage_compatibility": storage_compatibility,
         }
+    if action != "reused" or (otp_seed is not None and not paired):
+        if otp_seed is not None:
+            metadata["runtime_otp"] = True
         write_json_atomic(metadata_path, metadata)
 
     status: dict[str, object] = {
@@ -1247,6 +1286,8 @@ def prepare_persistent_rse_flash(
             },
         },
     }
+    if otp_seed is not None:
+        status["runtime_otp"] = str(runtime_otp)
     return state, status, lock
 
 
@@ -6674,6 +6715,8 @@ def main(argv: list[str] | None = None) -> int:
     copy = not args.no_copy_writable_flash
     if args.rse_flash_state is not None:
         try:
+            otp = artifacts["rse_otp"]
+            pair_otp = args.release_rse_fw and copy and is_provisioned_otp(otp)
             (
                 copied["rse_flash"],
                 args.rse_flash_state_status,
@@ -6683,9 +6726,8 @@ def main(argv: list[str] | None = None) -> int:
                 args.rse_flash_state,
                 reset=args.reset_rse_flash_state,
                 minimum_size=RSE_BOOT_FLASH_SIZE,
-                storage_compatibility=rse_storage_compatibility(
-                    artifacts["rse_otp"]
-                ),
+                storage_compatibility=rse_storage_compatibility(otp),
+                otp_seed=otp if pair_otp else None,
             )
         except RuntimeError as exc:
             blocker = str(exc)
@@ -6716,7 +6758,11 @@ def main(argv: list[str] | None = None) -> int:
         min_size=RSE_BOOT_FLASH_SIZE,
         allow_pad=copy or args.rse_flash_state is not None,
     )
-    copied["rse_otp"] = copy_if_requested(artifacts["rse_otp"], image_dir, copy=copy)
+    runtime_otp = args.rse_flash_state_status.get("runtime_otp")
+    copied["rse_otp"] = (
+        Path(runtime_otp) if runtime_otp
+        else copy_if_requested(artifacts["rse_otp"], image_dir, copy=copy)
+    )
     copied["ap_flash"] = copy_if_requested(artifacts["ap_flash"], image_dir, copy=copy)
     copied["ap_flash"], ap_flash_image_preparation = prepare_flash_for_qbox(
         copied["ap_flash"],

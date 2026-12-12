@@ -723,8 +723,11 @@ RSE-SCP SCMI init, AP BL2 load, AP ATU programming, RSE runtime image load, AP
 power-domain SCMI success, RSE runtime chainload, modeled AP0 reset release,
 and AP BL2 secure-console output. The LCM/OTP model exposes the generated
 `rse-otp-image.img` at the TF-M-visible LCM OTP window, uses the active TCI
-mode value, writes OTP updates back to per-run copied OTP images, and locks
-later OTP writes after secure-provisioning completion. The RSE TCM model now
+mode value, writes OTP updates to a private image, and locks later OTP writes
+after secure provisioning. For v2.3 Baremetal with persistent RSE flash, the
+runner keeps the writable OTP beside the flash so TF-M sees the matching
+rollback counters on the next launch. Ephemeral runs use a per-run copy.
+The RSE TCM model now
 defaults CPU0 DTCM aliases to the same
 backing store after GDB proved the split alias path made CC3XX hash DMA read
 stale `0xa4093822` TRAM-fill data from `0x34003820`. The latest focused

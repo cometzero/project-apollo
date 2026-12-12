@@ -56,6 +56,17 @@ def test_full_system_uses_requested_qemu_defaults(
     assert params == REQUESTED_QEMU_PARAMS
 
 
+def test_persistent_rse_writes_follow_otp(tmp_path: Path) -> None:
+    key = "platform.rse_boot_flash.defer_backing_write"
+    args = full_runner.parse_args(["--release-rse-fw", "--out-dir", str(tmp_path)])
+    assert not any(p.startswith(key) for p in full_runner.full_system_platform_params(args))
+    args.rse_flash_state = tmp_path / "state" / "flash"
+    assert f"{key}=false" in full_runner.full_system_platform_params(args)
+    args.platform_param.append(f"{key}=true")
+    params = full_runner.full_system_platform_params(args)
+    assert [p for p in params if p.startswith(key)] == [f"{key}=true"]
+
+
 def test_ap_quantum_override_replaces_freerunning_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
