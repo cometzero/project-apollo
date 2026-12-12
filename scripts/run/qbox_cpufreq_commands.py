@@ -59,6 +59,11 @@ def cpufreq_probe_commands() -> tuple[str, ...]:
         "for policy in $policies; do path=$root/$policy; "
         "available=$(cat $path/scaling_available_governors | xargs | tr ' ' ','); "
         "freqs=$(cat $path/scaling_available_frequencies | xargs | tr ' ' ','); "
+        "if test -r $path/scaling_boost_frequencies; then "
+        "boost=$(cat $path/scaling_boost_frequencies | xargs | tr ' ' ','); "
+        "if test -n \"$boost\"; then "
+        "printf 'CPUFREQ_BOOST policy=%s frequencies=%s enabled=%s\\n' "
+        "$policy $boost $(cat $path/boost); fi; fi; "
         "affected=$(cat $path/affected_cpus | xargs | tr ' ' ','); "
         "printf 'CPUFREQ_POLICY policy=%s governors=%s frequencies=%s "
         "driver=%s affected=%s min=%s max=%s current=%s\\n' $policy "
@@ -109,18 +114,20 @@ def cpufreq_probe_commands() -> tuple[str, ...]:
         "$policy $rejected; done"
     )
     minimum = _mutate(
-        "for policy in $policies; do path=$root/$policy; for frequency in "
-        "$opps; do printf '%s\\n' 2500000 > $path/scaling_max_freq; "
+        "for policy in $policies; do path=$root/$policy; "
+        "ceiling=$(cat $path/scaling_max_freq); "
+        "for frequency in $(cat $path/scaling_available_frequencies); do "
         "printf '%s\\n' $frequency > $path/scaling_min_freq; "
-        "test x$(cat $path/scaling_min_freq) = x$frequency; printf "
+        "wait_limits $frequency $ceiling; printf "
         "'CPUFREQ_MIN policy=%s frequency=%s applied=1\\n' $policy $frequency; "
         "done; done"
     )
     maximum = _mutate(
-        "for policy in $policies; do path=$root/$policy; for frequency in "
-        "$opps; do printf '%s\\n' 1800000 > $path/scaling_min_freq; "
+        "for policy in $policies; do path=$root/$policy; "
+        "floor=$(cat $path/scaling_min_freq); "
+        "for frequency in $(cat $path/scaling_available_frequencies); do "
         "printf '%s\\n' $frequency > $path/scaling_max_freq; "
-        "test x$(cat $path/scaling_max_freq) = x$frequency; printf "
+        "wait_limits $floor $frequency; printf "
         "'CPUFREQ_MAX policy=%s frequency=%s applied=1\\n' $policy $frequency; "
         "done; done"
     )

@@ -81,7 +81,7 @@ def _by_policy(
     return mapped if set(mapped) == set(policies) else None
 
 
-def _restored(output: str, policies: tuple[str, ...]) -> bool:
+def _restored(output: str, policies: tuple[str, ...], ceiling: str) -> bool:
     records = _by_policy(
         _records(output, "CPUFREQ_RESTORE"),
         frozenset({"policy", "governor", "min", "max", "restored"}),
@@ -90,7 +90,7 @@ def _restored(output: str, policies: tuple[str, ...]) -> bool:
     return records is not None and all(
         record.value("governor") == "schedutil"
         and record.value("min") == "1800000"
-        and record.value("max") == "2500000"
+        and record.value("max") == ceiling
         and record.value("restored") == "1"
         for record in records.values()
     )
@@ -137,6 +137,19 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
         ),
         policies,
     )
+    # Linux exposes levels above the SCMI sustained frequency separately.
+    boost = _records(padded[0], "CPUFREQ_BOOST")
+    has_boost = any(line.startswith("CPUFREQ_BOOST ") for line in padded[0].splitlines())
+    normal_opps = OPPS - {2500000} if has_boost else OPPS
+    ceiling = str(max(normal_opps))
+    boost_ok = not has_boost or (
+        _by_policy(boost, frozenset({"policy", "frequencies", "enabled"}), policies)
+        is not None
+        and all(
+            item.value("frequencies") == "2500000" and item.value("enabled") == "0"
+            for item in boost
+        )
+    )
     policy_ok = (
         len(outputs) == 10
         and _fields(
@@ -144,10 +157,11 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
         )
         and meta.value("guest_contract") == "identical"
         and meta.value("performance_coupling") == "unsupported"
+        and boost_ok
         and policy_records is not None
         and all(
-            frozenset(_csv(record, "governors")) == GOVERNORS
-            and _integer_csv(record, "frequencies") == OPPS
+            frozenset(_csv(record, "governors")) in (GOVERNORS, GOVERNORS | {"userspace"})
+            and _integer_csv(record, "frequencies") == normal_opps
             and record.value("driver") == "scmi"
             and _csv(record, "affected")
             == tuple(
@@ -158,8 +172,8 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
                 )
             )
             and record.value("min") == "1800000"
-            and record.value("max") == "2500000"
-            and _integer(record, "current") in OPPS
+            and record.value("max") == ceiling
+            and _integer(record, "current") in normal_opps
             for policy, record in policy_records.items()
         )
     )
@@ -198,7 +212,7 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
         policies,
     )
     governor_values = frozenset(GOVERNORS)
-    opp_values = frozenset(str(item) for item in OPPS)
+    opp_values = frozenset(str(item) for item in normal_opps)
     return (
         policy_ok,
         defaults is not None
@@ -211,7 +225,7 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
             "requested",
         )
         and all(item.value("actual") == item.value("requested") for item in governors)
-        and _restored(padded[2], policies),
+        and _restored(padded[2], policies, ceiling),
         drivers is not None
         and all(item.value("driver") == "scmi" for item in drivers.values()),
         _matrix(
@@ -221,8 +235,8 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
             governor_values,
             "governor",
         )
-        and all(_integer(item, "frequency") in OPPS for item in current)
-        and _restored(padded[4], policies),
+        and all(_integer(item, "frequency") in normal_opps for item in current)
+        and _restored(padded[4], policies, ceiling),
         affected is not None
         and all(
             _csv(item, "cpus")
@@ -240,7 +254,7 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
             item.value("rejected") == "1" and item.value("unchanged") == "1"
             for item in invalid.values()
         )
-        and _restored(padded[6], policies),
+        and _restored(padded[6], policies, ceiling),
         _matrix(
             minimum,
             frozenset({"policy", "frequency", "applied"}),
@@ -249,7 +263,7 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
             "frequency",
         )
         and all(item.value("applied") == "1" for item in minimum)
-        and _restored(padded[7], policies),
+        and _restored(padded[7], policies, ceiling),
         _matrix(
             maximum,
             frozenset({"policy", "frequency", "applied"}),
@@ -258,18 +272,18 @@ def evaluate_cpufreq_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
             "frequency",
         )
         and all(item.value("applied") == "1" for item in maximum)
-        and _restored(padded[8], policies),
+        and _restored(padded[8], policies, ceiling),
         negative is not None
         and all(
-            item.value("requested_min") == "2600000"
+            item.value("requested_min") == str(max(normal_opps) + 100000)
             and item.value("requested_max") == "1700000"
             and item.value("before_min") == "1800000"
-            and item.value("before_max") == "2500000"
-            and item.value("high_min") == "2500000"
-            and item.value("high_max") == "2500000"
+            and item.value("before_max") == ceiling
+            and item.value("high_min") == ceiling
+            and item.value("high_max") == ceiling
             and item.value("low_min") == "1800000"
             and item.value("low_max") == "1800000"
             for item in negative.values()
         )
-        and _restored(padded[9], policies),
+        and _restored(padded[9], policies, ceiling),
     )

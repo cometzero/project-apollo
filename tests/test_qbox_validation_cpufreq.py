@@ -34,16 +34,18 @@ def _policies(cpu_count: int) -> tuple[str, ...]:
     return tuple(f"policy{cpu}" for cpu in range(0, cpu_count, 4))
 
 
-def _restore(policies: tuple[str, ...]) -> str:
+def _restore(policies: tuple[str, ...], ceiling: int) -> str:
     return "\n".join(
         f"CPUFREQ_RESTORE policy={policy} governor=schedutil "
-        "min=1800000 max=2500000 restored=1"
+        f"min=1800000 max={ceiling} restored=1"
         for policy in policies
     )
 
 
-def _passing_outputs(cpu_count: int) -> tuple[str, ...]:
+def _passing_outputs(cpu_count: int, *, boost: bool = False) -> tuple[str, ...]:
     policies = _policies(cpu_count)
+    opps = OPPS[:2] if boost else OPPS
+    ceiling = max(opps)
     policy_lines = [
         "CPUFREQ_META "
         f"cpu_count={cpu_count} guest_contract=identical "
@@ -55,9 +57,13 @@ def _passing_outputs(cpu_count: int) -> tuple[str, ...]:
         policy_lines.append(
             f"CPUFREQ_POLICY policy={policy} "
             "governors=ondemand,performance,powersave,schedutil "
-            "frequencies=1800000,2000000,2500000 driver=scmi "
-            f"affected={affected} min=1800000 max=2500000 current=2500000"
+            f"frequencies={','.join(map(str, opps))} driver=scmi "
+            f"affected={affected} min=1800000 max={ceiling} current={ceiling}"
         )
+        if boost:
+            policy_lines.append(
+                f"CPUFREQ_BOOST policy={policy} frequencies=2500000 enabled=0"
+            )
     defaults = "\n".join(
         f"CPUFREQ_DEFAULT policy={policy} governor=schedutil" for policy in policies
     )
@@ -92,20 +98,20 @@ def _passing_outputs(cpu_count: int) -> tuple[str, ...]:
     minimum = "\n".join(
         f"CPUFREQ_MIN policy={policy} frequency={frequency} applied=1"
         for policy in policies
-        for frequency in OPPS
+        for frequency in opps
     )
     maximum = "\n".join(
         f"CPUFREQ_MAX policy={policy} frequency={frequency} applied=1"
         for policy in policies
-        for frequency in OPPS
+        for frequency in opps
     )
     negative = "\n".join(
-        f"CPUFREQ_NEGATIVE policy={policy} requested_min=2600000 requested_max=1700000 "
-        "before_min=1800000 before_max=2500000 "
-        "high_min=2500000 high_max=2500000 low_min=1800000 low_max=1800000"
+        f"CPUFREQ_NEGATIVE policy={policy} requested_min={ceiling + 100000} requested_max=1700000 "
+        f"before_min=1800000 before_max={ceiling} "
+        f"high_min={ceiling} high_max={ceiling} low_min=1800000 low_max=1800000"
         for policy in policies
     )
-    restored = _restore(policies)
+    restored = _restore(policies, ceiling)
     return (
         "\n".join(policy_lines),
         defaults,
@@ -132,6 +138,17 @@ def _statuses(outputs: tuple[str, ...]) -> dict[str, str]:
 @pytest.mark.parametrize("cpu_count", (4, 16))
 def test_cpufreq_evaluator_accepts_cluster_aligned_contract(cpu_count: int) -> None:
     assert set(_statuses(_passing_outputs(cpu_count)).values()) == {"PASS"}
+
+
+@pytest.mark.parametrize("override", ("", "frequencies=2400000 enabled=0", "frequencies=2500000 enabled=1"))
+def test_cpufreq_requires_the_disabled_boost_opp_on_every_cluster(override: str) -> None:
+    records = list(_passing_outputs(16, boost=True))
+    assert set(_statuses(tuple(records)).values()) == {"PASS"}
+    records[0] = records[0].replace(
+        "CPUFREQ_BOOST policy=policy4 frequencies=2500000 enabled=0",
+        f"CPUFREQ_BOOST policy=policy4 {override}" if override else "",
+    )
+    assert _statuses(tuple(records))["cpufreq-policy"] == "FAIL"
 
 
 @pytest.mark.parametrize(
@@ -181,8 +198,9 @@ def test_cpufreq_commands_are_ten_primary_console_steps() -> None:
 
 
 @pytest.mark.parametrize("cpu_count,actual_cpu_count", ((4, 4), (16, 16), (4, 16), (16, 4)))
+@pytest.mark.parametrize("boost", (False, True))
 def test_cpufreq_policy_command_quotes_lists_and_reports_mismatches(
-    tmp_path: Path, cpu_count: int, actual_cpu_count: int,
+    tmp_path: Path, cpu_count: int, actual_cpu_count: int, boost: bool,
 ) -> None:
     for policy in _policies(actual_cpu_count):
         path = tmp_path / policy
@@ -197,6 +215,15 @@ def test_cpufreq_policy_command_quotes_lists_and_reports_mismatches(
             "scaling_max_freq": "2500000",
             "scaling_cur_freq": "2500000",
         }
+        if boost:
+            values.update(
+                scaling_available_governors=" ".join((*GOVERNORS, "userspace")),
+                scaling_available_frequencies="1800000 2000000",
+                scaling_boost_frequencies="2500000",
+                boost="0",
+                scaling_max_freq="2000000",
+                scaling_cur_freq="2000000",
+            )
         for name, value in values.items():
             (path / name).write_text(value + "\n")
     command = (cpufreq_probe_commands()[0]
@@ -211,7 +238,7 @@ def test_cpufreq_policy_command_quotes_lists_and_reports_mismatches(
         f"expected=[{' '.join(_policies(cpu_count))}]"
     ) in result.stdout
     if matches:
-        outputs = (result.stdout, *_passing_outputs(cpu_count)[1:])
+        outputs = (result.stdout, *_passing_outputs(cpu_count, boost=boost)[1:])
         assert set(_statuses(outputs).values()) == {"PASS"}
     else:
         assert "CPUFREQ_META" not in result.stdout
