@@ -645,10 +645,14 @@ def test_si_irq_contract_rejects_duplicate_binding(sources):
         evaluate_contract(sources, body)
 
 
-def test_host_ni710ae_atu_gates_keep_address_and_requester(sources):
+@pytest.mark.parametrize("host_dmi", [False, True])
+def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi):
     """Check against the TF-M css-aspen NCI ownership and address map."""
     platform = DESCRIPTOR.plain_descriptor(
-        DESCRIPTOR.evaluate_modules(sources, entrypoint="apollo-qvp-saturn-v.lua")["descriptor"]
+        DESCRIPTOR.evaluate_modules(
+            sources, entrypoint="apollo-qvp-saturn-v.lua",
+            environment={"QBOX_RDASPEN_HOST_MEMORY_DMI": str(host_dmi).lower()},
+        )["descriptor"]
     )
     peripheral = {
         ("host_ni710ae_sysctrl", 0x18000): {(0x20000000, 0x8000000)},
@@ -682,6 +686,9 @@ def test_host_ni710ae_atu_gates_keep_address_and_requester(sources):
             assert device["initiator_socket"]["bind"] == f"&{destination}.target_socket"
             assert device["apuid"] == apuid
             key = (device["nci"], device["apu_offset"])
+            assert device.get("dual_pas_dmi", False) == (
+                host_dmi and router == "ni_ap_direct" and device["nci"] == "host_ni710ae_peripheral"
+            )
             assert key not in observed
             observed[key] = {
                 (alias["address"], alias["size"])

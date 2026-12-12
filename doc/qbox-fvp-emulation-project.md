@@ -337,8 +337,14 @@ CPU count as `maxcpus=`, so guest topology cannot silently retain the separate
 RSE BL2 discovers SYSCTRL, Peripheral, DSU0 through DSU3, and SMD in that
 order across seven Cfg2 host NI-710AE banks. It programs the SYSCTRL, Peripheral
 and SMD APUs. Each gated access uses the physical ingress requester ID and
-the security attribute on the output side of its ATU. The four DSU banks
-expose discovery registers in both the four-core and sixteen-core maps.
+the security attribute on the output side of its ATU. The direct AP
+Peripheral gate can grant DMI for a downstream RAM range when host DMI
+is enabled. The gate requires a fixed APUID, an enabled APU and read/write
+permission for both Secure and Non-secure on every 4 KiB page. The NCI
+revokes grants on configuration writes and reset in the next SystemC
+delta. The gate also propagates invalidations from downstream memory.
+The four DSU banks expose discovery registers in both the four-core and
+sixteen-core maps.
 All nine v2.3 NI discovery checks passed on the four-core QBox RSE UART.
 On Cfg2 FVP 11.32.5, all 23 host APUs read back control value `0x8` at
 reset, with all eight region entries zero on each APU.
