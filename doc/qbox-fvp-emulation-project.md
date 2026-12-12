@@ -13,6 +13,23 @@ accepts a new workload through gem5 readfile. Block-device and O3 snapshots
 are unsupported.
 See [configuration, workloads and validation](apollo-gem5.md).
 
+## v2.3 Baremetal QVP authenticated boot
+
+The runner uses shared SRAM DMI and places the RSE Strata flash on the
+system router so the RSE DMA-350 can read the signed images. QEMU reads
+the immutable shared boot ROM through ROMD and forwards writes to TLM.
+MCUboot batches in-place AES-CTR updates in 64 KiB chunks. AP BL2 uses
+aligned flash reads and CRC32X for GPT verification. The release timing
+profile records the first secure-console version banner as `ap_bl2_start`.
+
+AP BL2 runs in SRAM protected by the Peripheral NI-710AE. QEMU translates
+each instruction fetched through the MMIO callback separately. In particular,
+this amplifies the cost of strict-alignment byte loads in the AES round-key
+schedule while BL2 authenticates and decrypts BL32 and BL33. The Baremetal
+TF-A recipe preserves the 32-bit alignment of those keys in its AESCE build.
+See the [Yocto runbook](apollo-qvp-yocto-qbox-runbook.md) for the supported
+launcher settings and boot measurements.
+
 ## SI CL1 Zephyr 이미지 실행 경로
 
 2026-10-27부터 `run_qbox_zephyr.sh`는 기존 Apollo QVP build의

@@ -237,14 +237,123 @@ v2.3에서는 AP가 FIP 인증서와 암호화된 이미지를 순서대로 처�
 ./run_qbox_yocto.sh --headless --uboot-only --exit-after-pass
 ```
 
-RSE boot flash의 기본 backend는 같은 QEMU CFI01 MemoryRegion을 RSE CPU와 외부
-TLM initiator가 공유하는 `qemu-cfi-local`이다. 비교나 rollback이 필요할 때만
-runner 뒤에 다음 옵션을 전달한다.
+부팅 시간을 비교할 때는 실행 디렉터리의 `rd-aspen-result.json`에서
+`progress_marker_first_hits`의 `elapsed_s`를 사용한다. `rse_first_image_slot`은
+RSE 런타임 인계, `ap_bl2_start`는 AP 보안 콘솔의 첫 `NOTICE:  BL2: v` 출력,
+`ap_bl31_handoff`는 AP BL2의 인증·복호화 완료 후 BL31 인계,
+`primary_login_prompt`는 Linux 로그인 프롬프트가 처음 나타난 시점이다.
+AP BL2는 `0x82000`의 공유 SRAM에서 실행된다. Peripheral NI-710AE는
+고정 APUID에 대해 SRAM 전체의 Secure·Non-secure 읽기와 쓰기가 모두
+허용될 때만 직접 AP 경로에 DMI를 부여한다. 그 외에는 각 요청의 권한을
+검사한다. APU 설정 변경과 리셋은 다음 SystemC 델타에 DMI를 무효화한다.
+Baremetal QVP용 TF-A는 AES 라운드 키의 32비트 정렬을 활용해 명령어 수를 줄인다.
+현재 설정으로 펌웨어와 네이티브 QBox를 함께 빌드하고 일반 부팅을 시작하려면
+다음 명령을 사용한다.
 
 ```bash
-./run_qbox_yocto.sh --headless --uboot-only -- \
-  --rse-flash-backend systemc-strata
+./yocto_build.sh --keep-conf --machine apollo-qvp
+./run_qbox_yocto.sh
 ```
+
+#### AP 공유 SRAM과 RSE 플래시 최적화 후 U-Boot 측정
+
+2026-12-12에 4코어 Baremetal QVP에서 AP `MULTI`로 측정했다. 시간은
+`platforms-vp` 시작부터 각 UART 메시지를 처음 확인할 때까지의 호스트
+경과 시간이다. 디스크 복사와 OTP 프로비저닝은 제외했다. 세 실행 모두
+`--headless --multi-session --exit-after-pass --copy-disks --uboot-only`로
+실행했고, 각각 독립된 실행 디렉터리와 RSE 상태 사본을 사용했다.
+
+| 실행 조건 | AP BL2 | BL31 인계 | U-Boot 배너 | FWU Regular State |
+|---|---:|---:|---:|---:|
+| 플래시 통계와 NI 추적, 새 상태 | 10.82초 | 14.34초 | 15.00초 | 47.52초 |
+| 기본 설정, 새 상태 | 10.93초 | 14.20초 | 14.90초 | 48.39초 |
+| 기본 설정, 첫 실행의 RSE 상태 재사용 | 10.86초 | 15.19초 | 15.74초 | 51.55초 |
+
+NI 추적에서 APUID 0이 `0x0–0xfffff`에 대한 DMI를 받았다. 같은 DMI 설정으로
+RSE 플래시 드라이버를 바꾸기 전에는 FWU까지 147.03초가 걸렸다. QVP용
+TF-M은 4 KiB 섹터 삭제에 CFI 블록 삭제 명령을 사용한다. 정렬된 구간은
+32비트 단위로 읽고 쓰며, 앞뒤의 비정렬 구간은 바이트 단위로 처리한다.
+5,000건 단위로 기록한 RSE 플래시 누적 접근 횟수는 FWU 시점 기준으로
+약 966.5만 건에서 238만 건으로 줄었다.
+
+세 실행 모두 RSE 측정 부팅, SI CL1의 4코어 PFDI 서비스 준비, BL31·BL32·BL33
+적재와 FWU Regular State를 확인했다. 이 구간에서 PFDI 타임아웃은 없었다.
+보안 콘솔에는 기존 SMMGW 로깅 서비스 탐색 실패와 SEPROXY 삭제 응답
+`-140`이 남았다. 이 시험은 U-Boot에서 종료하므로 Linux와 RPMsg 검증은
+포함하지 않는다.
+
+#### AP 공유 SRAM 최적화 이전의 RSE부터 AP BL2까지의 부팅 시간
+
+2026-12-12에 4코어 Baremetal을 `./run_qbox_yocto.sh --headless`로
+실행했다. AP와 SI CL0·CL1은 모두 `MULTI`를 유지했다. 아래 수치는 모델
+프로세스 시작부터 각 UART 메시지를 처음 관측할 때까지의 호스트 경과 시간이다.
+OTP 프로비저닝과 디스크 복사 시간은 제외했다. 세 실행은 각자 새 플래시
+사본과 같은 빌드에서 생성한 OTP 캐시를 사용했다.
+
+| 관측 지점 | 변경 전 | 1차 | 2차 | 3차 |
+|---|---:|---:|---:|---:|
+| RSE `Platform init done` | 34.24초 | 1.15초 | 1.16초 | 1.14초 |
+| RSE `SCP ready` (SI CL0 응답) | 71.87초 | 9.85초 | 9.16초 | 9.07초 |
+| SI CL1 `PFDI service ready` | 72.25초 | 10.33초 | 9.54초 | 9.98초 |
+| AP BL2 버전 출력 | 89.62초 | 17.75초 | 17.04초 | 17.17초 |
+| AP BL2 `Booting with partition FIP_A` | 89.98초 | 18.08초 | 17.36초 | 17.50초 |
+
+RSE에서 이미지 4·3·2·0의 키 해시와 슬롯, BL2 측정, NI-710AE 7개 뱅크
+설정을 확인했다. 세 실행은 FIP 선택 후 SIGTERM으로 종료해 전체 실행 결과에
+`qbox_platform_failed:-15`가 기록됐다. 별도 DMA 추적 실행에서는 4개 복사 완료와
+SCMI 전원 알림 구독까지 확인했다. 이 실행을 28초까지 연장하자 기존 AP 코어
+1~3의 PFDI 모니터 타임아웃이 다시 나타났다. 이 측정은 Linux 로그인과
+PFDI 정상 동작을 검증하는 시험을 포함하지 않는다.
+
+같은 조건에서 TF-A가 동일한 메모리 영역과 테이블 레벨의 변환 속성을
+재사용하도록 변경했다. AP BL2 버전 출력까지 15.25초, 14.65초, 15.30초가
+걸려 평균이 17.32초에서 15.07초로 줄었다. 세 번 모두 SI CL1의
+`PFDI service ready (4 CPUs)`와 AP BL2의 FIP_A 선택을 확인하고 종료했다.
+별도 AP 실행 추적에서 첫 BL2 로그까지 `xlat_desc()` 호출은 2,305회에서
+15회로 줄었다. 변경 전후 BL2 오브젝트에 같은 메모리 맵을 입력한
+AArch64 단독 시험에서 변환 테이블 15개와 테이블별 영역 수가 일치했다.
+
+#### 초기 부팅 최적화 이전의 전체 부팅 측정
+
+2026-12-12에 같은 호스트에서 4코어 `apollo-qvp` 두 개를 동시에 시작해
+펌웨어 변경 효과를 측정했다. 두 실행은 같은 QBox, AP `MULTI`, 같은 디스크와
+BL32·BL33 암호문을 사용했다. 재생성한 FIP에서 서명된 BL2와 BL31의 해시는
+달랐다. 따라서 전체 로그인 시간은 두 배포 펌웨어 간 측정값이고, BL32 적재
+시간은 같은 암호문을 처리한 구간의 측정값이다. U-Boot와 Linux 행은 모델 프로세스 시작부터
+해당 UART 메시지가 처음 나타날 때까지의 호스트 경과 시간이다. BL32 행은
+BL2가 해당 이미지를 읽기 시작해 적재 완료 메시지를 출력할 때까지다.
+
+| 측정 구간 | 기존 펌웨어 | 수정 펌웨어 |
+| --- | ---: | ---: |
+| BL32 적재(AES-GCM 복호화 포함) | 27분 23초 | 16분 53초 |
+| U-Boot FWU Regular State | 68분 19초 | 55분 17초 |
+| Linux 로그인 | 70분 20초 | 57분 25초 |
+
+양쪽 Linux에서 CPU 4개와 dm-verity SHA-256을 확인했다. 각 조건은 한 번씩
+측정했다. 최종 Yocto 패키지를 같은 호스트에서 별도로 실행했을 때는
+기본 `MULTI`로 U-Boot Regular State까지 40분 15초, Linux 로그인까지
+42분 8초가 걸렸다. 호스트 부하와 동시 실행 수는 절대 시간에 영향을 준다.
+두 비교 실행과 최종 실행에서 CL1 remoteproc probe 오류 `-19`와 PFDI timeout이
+발생했다. 전체 시스템 검증에 필요한 `RPMSG Endpoint: ATTACHED`는 관측되지 않았다.
+최종 실행은 로그인 후 200초 동안 더 관찰한 뒤 종료했다. 이 기간에 SI CL0의
+`duplicate_event()` assertion은 발생하지 않았다.
+
+초기 최적화 전 4코어 release 펌웨어에서 AP `COROUTINE`을 적용한
+`--uboot-only --exit-after-pass` 실행은 U-Boot FWU Regular State까지
+13분 57초가 걸렸다.
+
+동일한 가속 설정으로 서명된 전체 Linux를 실행한 실험에서는 CPU 4개와
+systemd 기동 후 SI CL0 펌웨어의 이벤트 풀 128개가 고갈됐다.
+`duplicate_event()`가 `FWK_E_NOMEM`으로 멈추고 네 AP 코어가 BL31에서
+각각 PFDI 응답을 기다려 로그인이 진행되지 않았다. 이벤트를 누적시킨
+발행자는 이 시험에서 식별하지 못했다.
+
+v2.3 Baremetal에서는 RSE BL2의 DMA-350이 플래시를 읽을 수 있도록
+런처가 `systemc-strata`를 RSE 시스템 버스에 연결한다. 이전 펌웨어의
+`qemu-cfi-local`은 CPU 전용이라 부팅 DMA에 사용할 수 없다.
+읽기 전용 RSE ROM에는 QEMU ROMD를 적용하고 쓰기는 TLM에서 거부한다.
+MCUboot는 기존 RAM 버퍼에서 AES-CTR을 64 KiB씩 처리한다.
+AP BL2는 정렬된 GPT 데이터를 `memcpy16`으로 읽고 `CRC32X`로 검사한다.
 
 새 erased PS/ITS의 cold 경로를 검증할 때는 persistent state를 명시적으로
 초기화한다.
