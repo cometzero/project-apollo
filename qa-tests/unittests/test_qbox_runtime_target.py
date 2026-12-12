@@ -467,3 +467,10 @@ def test_ssh_rejects_changed_host_key_before_authentication(manager):
         rc, output = manager.execute_command_with_prompt_capture(6, "uname -a", timeout=2)
     assert rc == 125 and "host key changed" in output
     assert received == []
+
+
+def test_ap_shell_after_systemd_osc_sequence(manager):
+    from test_automation.targets.qbox.networking import AP_SHELL
+
+    append(manager, "ap", "\x1b]3008;start=session\x1b\\root@apollo-qvp:~# \x1b]0;title\a")
+    assert manager.wait_for_prompt_in_log(manager.get_port("ap"), AP_SHELL, .1, regex=True)

@@ -21,6 +21,7 @@ import threading
 import time
 import uuid
 
+from scripts.run.qbox_apollo_runtime import clean_text
 from test_automation.utils.networking_base import BaseNetworkManager
 
 
@@ -36,12 +37,7 @@ FIFOS = {
 }
 SI1_PROMPT = r"(?m)(?:^|\n)(?:(?:uart:)?~\$\s*)+$"
 AP_SHELL = r"(?m)(?:^|\n)(?:root@apollo-qvp[^\n]*[#>]|\S+ #)\s*$"
-ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 logger = logging.getLogger(__name__)
-
-
-def _clean(text):
-    return ANSI.sub("", text).replace("\r", "")
 
 
 def positive_timeout(value):
@@ -106,7 +102,7 @@ class QBoxNetworkManager(BaseNetworkManager):
     def read_log(self, port):
         """Return normalized text; fresh-slice cursors use this same view."""
         try:
-            return _clean(self.log_path(port).read_text(encoding="utf-8", errors="replace"))
+            return clean_text(self.log_path(port).read_text(encoding="utf-8", errors="replace"))
         except FileNotFoundError:
             return ""
 
@@ -115,7 +111,7 @@ class QBoxNetworkManager(BaseNetworkManager):
         pattern = re.compile(prompt if regex else re.escape(prompt), re.I if ignore_case else 0)
         deadline = time.monotonic() + timeout
         while True:
-            if pattern.search(_clean(self.read_log(port))):
+            if pattern.search(self.read_log(port)):
                 return True
             if not self.is_running() or time.monotonic() >= deadline:
                 return False
@@ -154,7 +150,7 @@ class QBoxNetworkManager(BaseNetworkManager):
 
     def _capture(self, domain, cursor, complete, deadline):
         while True:
-            fresh = _clean(self.read_log(domain)[cursor:])
+            fresh = self.read_log(domain)[cursor:]
             result = complete(fresh)
             if result is not None:
                 return result
@@ -227,7 +223,9 @@ class QBoxNetworkManager(BaseNetworkManager):
     def _ssh(self, command, deadline):
         import paramiko
 
-        remaining = lambda: max(.001, deadline - time.monotonic())
+        def remaining():
+            return max(.001, deadline - time.monotonic())
+
         transport = None
         channel = None
         watchdog = None
@@ -340,7 +338,7 @@ class QBoxNetworkManager(BaseNetworkManager):
     def login_primary(self):
         timeout = positive_timeout(self.platform_config.get("boot_timeout", 600))
         if self.platform_config.get("image", "bsp") == "product":
-            text = _clean(self.read_log("ap"))
+            text = self.read_log("ap")
             if not re.search(AP_SHELL, text):
                 cursor = len(self.read_log("ap"))
                 self._write("ap", b"root\n", time.monotonic() + timeout)
