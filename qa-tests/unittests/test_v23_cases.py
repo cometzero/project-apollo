@@ -63,3 +63,29 @@ def test_scp_uptime_requires_fresh_well_formed_increasing_values(monkeypatch):
     for second in [(0, before), (0, "uptime"), (0, before + "\n" + after), (124, after)]:
         with pytest.raises(AssertionError):
             case.test_scp_uptime_advances(SimpleNamespace(mgr=Manager([(0, before), second])))
+
+
+def test_system_telemetry_rejects_duplicate_stale_and_missing_data():
+    case = load_case("ap/devices/test_system_telemetry.py").TestSystemTelemetry()
+    case.expected = {"des": {0: {}, 1: {}}}
+    first = "Sample DE ID: 0x0\nSample TimeStamp: 17\nSample Value: 21\n"
+    second = first.replace("0x0", "0x1")
+    pair = case._expected_samples(first + second)
+    assert case._timestamps_ready(pair, None)
+    assert not case._timestamps_ready(pair, pair)
+    assert not case._timestamps_ready(case._expected_samples(first + second.replace("17", "18")), pair)
+    assert not case._expected_samples(first + first)
+    assert not case._expected_samples(first)
+    assert not case._timestamps_ready(case._expected_samples((first + second).replace("17", "0")), None)
+
+
+def test_telemetry_failure_attempts_both_cleanup_commands():
+    case = load_case("ap/devices/test_system_telemetry.py").TestSystemTelemetry()
+    case.expected = {"instance": "tlm_0", "interval": {"seconds": 1000, "exponent": -3}}
+    mgr = Manager([(0, ""), (1, "enable failed"), (1, "disable failed"), (0, "")])
+    with pytest.raises(AssertionError, match="disable failed"):
+        case.test_03_enable_read_disable(SimpleNamespace(mgr=mgr))
+    assert [cmd for _, cmd, _ in mgr.commands[-2:]] == [
+        "stlm tlm_0 set instance telemetry=disable",
+        "stlm tlm_0 set all telemetry=disable tstamp=disable",
+    ]

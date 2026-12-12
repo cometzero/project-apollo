@@ -15,3 +15,25 @@ platforms:
       si_cl0: si_cl0
       si_cl1: si_cl1
       ssh: ssh
+
+    system_telemetry:
+      instance: tlm_0
+      version: 65536
+      group_count: 0
+      interval_count: 1
+      interval:
+        seconds: 1000
+        exponent: -3
+      shmti:
+        count: 1
+        id: 0
+        length: 16384
+      des:
+        0:
+          name: sensor_max
+          data_size: 8
+          timestamp_rate_khz: 1000000
+        1:
+          name: sensor_avg
+          data_size: 8
+          timestamp_rate_khz: 1000000
