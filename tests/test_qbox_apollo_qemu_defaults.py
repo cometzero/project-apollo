@@ -70,3 +70,37 @@ def test_ap_quantum_override_replaces_freerunning_default(
     # Then: only the explicit quantum policy is sent for the AP instance.
     assert params.count(override) == 1
     assert "platform.ap_qemu_inst.sync_policy=multithread-freerunning" not in params
+
+
+@pytest.mark.parametrize(("cpus", "options"), [
+    (4, ["--uboot-only"]),
+    (4, []),
+    (4, ["--no-post-login-probe"]),
+    (4, ["--no-post-login-probe", "--keep-running-after-pass"]),
+    (4, ["--no-post-login-probe", "--timer-probe"]),
+    (16, ["--uboot-only"]),
+    (4, ["--uboot-only", "--keep-running-after-pass"]),
+])
+def test_release_ap_scheduler(
+    cpus: int, options: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for _, env, _ in full_runner.FULL_SYSTEM_AP_QEMU_DEFAULTS:
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("QBOX_APOLLO_NUM_CPUS", str(cpus))
+    args = full_runner.parse_args(["--release-rse-fw", "--out-dir", str(tmp_path), *options])
+    params = dict(item.split("=", 1) for item in full_runner.full_system_platform_params(args))
+    assert params["platform.ap_qemu_inst.tcg_mode"] == "MULTI"
+    assert params["platform.ap_qemu_inst.sync_policy"] == "multithread-freerunning"
+    assert "platform.ap_qemu_inst.icount_mips_shift" not in params
+    assert "platform.ap_qemu_inst.coroutine_slice_ns" not in params
+
+
+def test_uboot_only_keeps_explicit_ap_schedule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("QBOX_APOLLO_FULL_AP_TCG_MODE", "COROUTINE")
+    args = full_runner.parse_args([
+        "--release-rse-fw", "--uboot-only", "--out-dir", str(tmp_path),
+        "--platform-param", "platform.ap_qemu_inst.sync_policy=tlm2",
+    ])
+    params = full_runner.full_system_platform_params(args)
+    assert "platform.ap_qemu_inst.tcg_mode=COROUTINE" in params
+    assert "platform.ap_qemu_inst.sync_policy=tlm2" in params

@@ -210,6 +210,8 @@ sidecar metadata는 compatibility fingerprint가 없으므로 한 번 refresh된
 ```
 
 U-Boot의 FWU Regular State까지 확인하고 종료하려면 다음과 같이 실행한다.
+일반 부팅과 `--uboot-only` 모두 AP의 기본 스케줄링은 `MULTI`다.
+명시한 AP 스케줄링 설정이 있으면 그 값을 사용한다.
 v2.3에서는 AP가 FIP 인증서와 암호화된 이미지를 순서대로 처리한다.
 `qbox-secure-console.log`에서 BL2의 이미지 ID와 BL31 인계를 확인할 수 있다.
 
