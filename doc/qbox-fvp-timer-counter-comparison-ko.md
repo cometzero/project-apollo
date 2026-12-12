@@ -452,13 +452,14 @@ RSE Local System Counter는 CSS counter와 별도 state를 가지며 다음을 �
 
 ### 6.6 주파수 계약 선결 조건
 
-정상 배포 FVP의 executed contract는 125MHz REFCLK, `CNTINCR=0`, 실효 increment
-1, visible count 125MHz이다. debugger로 `CNTINCR=8`을 강제한 대조군에서만
-1GHz가 측정됐다. SCP source의 `SYSCNT_INCR=8` 의도와 달리 배포 ELF는 32-bit
-impdef register에 64-bit store를 수행하고 FVP가 이를 WI로 처리한다. component를
-이 작업에서 변경하지 않았다. 사용자 결정에 따라 정상 배포 FVP의 executed
-125MHz를 Apollo production 기준으로 사용하고 source 불일치는 별도 component
-debt로 유지했다.
+이 문서의 측정 당시 FVP는 125 MHz REFCLK, `CNTINCR=0`, 실효 증가량 1로
+동작했다. 당시 SCP 소스에는 `SYSCNT_INCR=8`이 있었지만 ELF의 64비트 쓰기를
+FVP가 무시했다. 디버거로 `CNTINCR=8`을 기록한 대조군에서만 1 GHz를 측정했다.
+
+[Arm v2.3 SCP 후속 이식](../qa-tests/PORTING-v2.3.md)에서 구현 정의 레지스터의
+쓰기 폭을 32비트로 수정했다. Apollo QVP의 `CNTINCR`은 1로 명시해 AP와 SI의
+125 MHz 설정을 유지한다. `apollo-fvp`와 `rdaspen`은 주파수 계산에 증가량을
+반영한다. 위 FVP 측정값은 변경 전 이미지에 해당한다.
 
 완료된 검증은 다음과 같다.
 
