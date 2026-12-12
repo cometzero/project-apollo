@@ -1,5 +1,5 @@
 #
-# SPDX-FileCopyrightText: <text>Copyright 2025 Arm Limited and/or its
+# SPDX-FileCopyrightText: <text>Copyright 2025-2026 Arm Limited and/or its
 # affiliates <open-source-office@arm.com></text>
 #
 # SPDX-License-Identifier: MIT
@@ -20,6 +20,10 @@ class Device(ABC):
 
     :returns: None.
     """
+
+    # Opt in only when startup supports wait_ready(check_prompts=False)
+    # and exposes the SCP/RSE sessions needed by the readiness probe.
+    supports_scp_readiness = False
 
     @abstractmethod
     def init(self) -> None:

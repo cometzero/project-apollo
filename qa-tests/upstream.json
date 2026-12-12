@@ -1,6 +1,6 @@
 {
   "repository": "sw-ref-stack",
-  "revision": "a42c7d9dee23dc929f1656d681845956dbc7d13b",
+  "revision": "13cdb120e04aae2277cb072362b9eb0bd02352a9",
   "files": [
     {
       "source": "test_automation/test_automation/__init__.py",
@@ -35,7 +35,7 @@
     {
       "source": "test_automation/test_automation/utils/device.py",
       "destination": "test_automation/utils/device.py",
-      "sha256": "981472d95909a072072f9aa31bbdba0529feebffe9d3e6bd9eee1fe8ef730bca"
+      "sha256": "b7002ef543d5453060fb2ba4b66f1c753d9fb308682c4f6266a172565447298c"
     },
     {
       "source": "test_automation/test_automation/utils/auto_platform_base.py",
