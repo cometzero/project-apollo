@@ -37,7 +37,7 @@ new clones.
 git submodule update --init -- hsoc-stack/components/system_mgmt/{rse-fw,mcuboot}
 ```
 
-Both private repositories use the `apollo-qvp-aas-v2.3` branch.
+Use `apollo-qvp-v2.3` for RSE and `apollo-qvp-aas-v2.3` for MCUboot.
 The superproject pins the exact commits. Switch to the branch in a
 submodule before editing it. Leave the nested RSE submodules uninitialized.
 
@@ -46,13 +46,18 @@ submodule before editing it. Leave the nested RSE submodules uninitialized.
 | `rse-fw` | `cometzero/rse-fw` | Arm `rse_fw` tag `aas_v2.3` at `278175cc0cf5` |
 | `mcuboot` | `cometzero/mcuboot` | MCUboot `tfm-2.3.0` at `3f229571c5aa` |
 
-The QVP Baremetal `rse-fw` recipe uses `externalsrc` for the RSE source
+The QVP and FVP Baremetal `rse-fw` recipe uses `externalsrc` for the RSE source
 and passes the adjacent MCUboot checkout to the same CMake build through
 `MCUBOOT_PATH`. Both trees contribute to the BitBake compile signature.
-The six Apollo RSE patches and nine MCUboot patches are in Git. BitBake
+The Apollo ports and the nine MCUboot patches are in Git. BitBake
 fetches the other seven pinned repositories and patches them under
-`${UNPACKDIR}`. The FVP, Xen and `rse-fw-scripts-native` recipes retain
-their release sources.
+`${UNPACKDIR}`. Xen and `rse-fw-scripts-native` retain their release sources.
+
+Select `arm/rse/automotive_rd/apollo-qvp` or `arm/rse/automotive_rd/apollo-fvp`
+through `MACHINE`. Both ports derive from the v2.3 `css-aspen` platform.
+QVP enables boot DMA, SCMI readiness polling and buffered Strata writes.
+FVP keeps boot DMA off and acknowledges AP suspend notifications while
+the RSE remains active.
 
 After editing either tree, check the firmware and then build the full
 image so the signed images, provisioning data and flash contents are
@@ -63,9 +68,10 @@ assembled together.
 ./yocto_build.sh --keep-conf --machine apollo-qvp
 ```
 
-Check `CMAKE_HOME_DIRECTORY` and
+For FVP, replace `apollo-qvp` with `apollo-fvp` in both commands.
+Check `TFM_PLATFORM`, `PLATFORM_HAS_BOOT_DMA`, `CMAKE_HOME_DIRECTORY` and
 `MCUBOOT_PATH` in `build/tmp/work/apollo_qvp-poky-linux/rse-fw/*/build/CMakeCache.txt`
-to confirm the two source paths.
+or the corresponding `apollo_fvp-poky-linux` directory to confirm the port and source paths.
 
 ### Yocto environment
 

@@ -7,26 +7,27 @@ import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCMI = ROOT / (
-    "hsoc-stack/components/system_mgmt/trusted-firmware-m/platform/ext/target/"
-    "arm/rse/automotive_rd/apollo-fvp/scmi"
-)
+RSE = ROOT / "hsoc-stack/components/system_mgmt/rse-fw/platform/ext"
+SCMI = RSE / "target/arm/rse/automotive_rd/apollo-fvp/scmi"
+COMMON = RSE / "common/scmi"
 
 
 def test_suspend_notification_keeps_aon_state(tmp_path):
     source = (SCMI / "scmi_hal.c").read_text()
-    # The final function is isolated to avoid mocking the unrelated MHU driver.
-    handler = source.split("int32_t scmi_hal_sys_power_state(", 1)[1]
-    handler = "int32_t scmi_hal_sys_power_state(" + handler.rsplit("#endif", 1)[0]
+    start = source.index("int32_t scmi_hal_sys_power_state(")
+    handler = source[start:source.index("\n}", start) + 2]
+    # The system power protocol defines no platform-specific addresses.
+    (tmp_path / "host_atu_base_address.h").write_text("")
     harness = r'''
 #include <assert.h>
 #include <stdint.h>
 typedef int scmi_comms_err_t;
 #include "scmi_protocol.h"
 #include "scmi_system_power.h"
-#define SCMI_LOG_INF(...) ((void)0)
-#define SCMI_LOG_NOT(...) ((void)0)
-#define SCMI_LOG_ERR(...) ((void)0)
+#define SCMI_PLAT_LOG_DBG(...) ((void)0)
+#define SCMI_PLAT_LOG_INF(...) ((void)0)
+#define SCMI_PLAT_LOG_NOT(...) ((void)0)
+#define SCMI_PLAT_LOG_ERR(...) ((void)0)
 #define SCMI_COMMS_SUCCESS 0
 #define TFM_PLAT_SWSYN_DEFAULT 0
 static unsigned waits, resets, loads, inits, ready;
@@ -61,6 +62,7 @@ int main(void) {
     executable = tmp_path / "notification"
     subprocess.run([
         "cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
-        "-Wno-unused-parameter", "-I", str(SCMI), str(unit), "-o", str(executable),
+        "-Wno-unused-parameter", "-I", str(tmp_path), "-I", str(SCMI),
+        "-I", str(COMMON), "-I", str(COMMON / "protocols"), str(unit), "-o", str(executable),
     ], check=True)
     subprocess.run([str(executable)], check=True, timeout=5)
