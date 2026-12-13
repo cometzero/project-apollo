@@ -99,10 +99,12 @@ validation commands and unsupported peripherals.
 ## Yocto Build
 
 The build uses the split OE-Core, BitBake and meta-yocto repositories.
-The release locks ten repository revisions. Apollo also pins Wrynose
-`meta-security` for its dm-verity images. The wrapper uses Python 3 with
-PyYAML to apply the Arm kas patch series for `meta-arm` and
-`meta-secure-core` under `.work/wrynose-layers/`.
+The ten submodules under `layers/` follow the v2.3 Wrynose release pins.
+`meta-hsoc-auto-solutions` carries the dm-verity image class and initramfs
+support from `meta-security` revision `3b3a25cf5d2d`. The templates load
+`layers/meta-arm` and `layers/meta-secure-core` directly. Apollo carries
+the v2.3 Trusted Services, OP-TEE, fiptool and EDK2 changes in
+`meta-hsoc-bsp`. The Apollo kernel metadata stages the module signing key.
 
 For an FVP build, set `FVP_CSS_ZENA_CFG2` to the absolute path of the
 installed Cfg2 11.32.5 executable before invoking the wrapper. The
