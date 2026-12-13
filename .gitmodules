@@ -14,22 +14,6 @@
 	path = layers/meta-bluechi
 	url = https://github.com/eclipse-bluechi/bluechi-on-yocto.git
 	branch = wrynose
-[submodule "layers/meta-cassini"]
-	path = layers/meta-cassini
-	url = https://gitlab.arm.com/cassini/meta-cassini.git
-	branch = walnascar
-[submodule "layers/meta-clang"]
-	path = layers/meta-clang
-	url = https://github.com/kraj/meta-clang
-	branch = walnascar
-[submodule "layers/meta-ewaol"]
-	path = layers/meta-ewaol
-	url = https://gitlab.com/soafee/ewaol/meta-ewaol
-	branch = walnascar
-[submodule "layers/meta-mender"]
-	path = layers/meta-mender
-	url = https://gitlab.com/Linaro/cassini/meta-mender
-	branch = styhead
 [submodule "layers/meta-openembedded"]
 	path = layers/meta-openembedded
 	url = https://git.openembedded.org/meta-openembedded
@@ -42,10 +26,6 @@
 	path = layers/meta-secure-core
 	url = https://github.com/Wind-River/meta-secure-core
 	branch = wrynose
-[submodule "layers/meta-security"]
-	path = layers/meta-security
-	url = https://git.yoctoproject.org/git/meta-security
-	branch = wrynose
 [submodule "layers/meta-virtualization"]
 	path = layers/meta-virtualization
 	url = https://git.yoctoproject.org/git/meta-virtualization
@@ -54,10 +34,6 @@
 	path = layers/meta-zephyr
 	url = https://git.yoctoproject.org/meta-zephyr
 	branch = wrynose
-[submodule "layers/poky"]
-	path = layers/poky
-	url = https://git.yoctoproject.org/poky
-	branch = walnascar
 [submodule "sw-ref-stack"]
 	path = sw-ref-stack
 	url = https://gitlab.arm.com/automotive-and-industrial/arm-auto-solutions/sw-ref-stack.git
