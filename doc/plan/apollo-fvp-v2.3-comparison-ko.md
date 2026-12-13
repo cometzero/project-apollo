@@ -135,4 +135,5 @@ BSP 실패 셸 프롬프트 처리와 타입 표기 정리는 실행 시작 후 
    필요하면 QBox RAM과 DMA 도달 범위, TF-A, OP-TEE, U-Boot, Linux DT, 메모리 제한 및 예약 영역을
    한 구성에서 함께 바꾼다. 변경 후 상위 뱅크에서 실제로 할당된 FF-A RX/TX 버퍼와 DMA 전송을 확인한다.
 
-이번 작업의 QVP 확인은 소스와 BitBake 변수 대조까지다. QVP 이미지 빌드나 실행은 하지 않았다.
+위 비교 시점의 QVP 확인은 소스와 BitBake 변수 대조까지였다.
+후속 포팅과 실행 결과는 [Apollo QVP v2.3 검증](apollo-qvp-optee-v2.3-ko.md)에 정리했다.
