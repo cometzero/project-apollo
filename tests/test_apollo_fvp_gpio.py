@@ -37,6 +37,21 @@ QVP_TFM_PLATFORM = (
 )
 
 
+@pytest.mark.parametrize("platform, size", [("apollo-fvp", 0x2000), ("apollo-qvp", 0x1000)])
+def test_rse_maps_smd_pl061_for_linux(platform: str, size: int) -> None:
+    devices = (
+        ROOT / "hsoc-stack/components/system_mgmt/rse-fw/platform/ext/target/"
+        "arm/rse/automotive_rd" / platform / "device/host_device_definition.c"
+    ).read_text(encoding="utf-8")
+    region = re.search(r"\[AP_ATU_REGION_IDX_SMD_GPIO\]\s*=\s*\{([^}]*)\}", devices)
+    assert region is not None
+    mapping = region.group(1)
+    assert ".log_addr = 0x40750000UL" in mapping
+    assert ".phy_addr = 0x20000D0310000ULL" in mapping
+    assert f".size = {size:#x}UL" in mapping
+    assert ".bus_attr = ATU_ENCODE_ATTRIBUTES_NON_SECURE_PAS" in mapping
+
+
 def test_fvp_hw_config_exposes_smd_pl061_to_linux() -> None:
     hw_config = FVP_HW_CONFIG.read_text(encoding="utf-8")
 
