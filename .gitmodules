@@ -65,7 +65,7 @@
 [submodule "hsoc-stack/components/primary_compute/u-boot"]
 	path = hsoc-stack/components/primary_compute/u-boot
 	url = git@github.com:cometzero/u-boot.git
-	branch = apollo-qvp-2026.04
+	branch = apollo-qvp-2026.07
 [submodule "hsoc-stack/components/primary_compute/trusted-firmware-a"]
 	path = hsoc-stack/components/primary_compute/trusted-firmware-a
 	url = git@github.com:cometzero/trusted-firmware-a.git
