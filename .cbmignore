@@ -14,19 +14,16 @@
 /hsoc-stack/tools/qemu/
 /hsoc-stack/yocto/meta-hsoc-auto-solutions/
 /hsoc-stack/yocto/meta-hsoc-bsp/
+/layers/bitbake/
 /layers/meta-arm/
 /layers/meta-bluechi/
-/layers/meta-cassini/
-/layers/meta-clang/
-/layers/meta-ewaol/
-/layers/meta-mender/
 /layers/meta-openembedded/
 /layers/meta-ptx/
 /layers/meta-secure-core/
-/layers/meta-security/
 /layers/meta-virtualization/
+/layers/meta-yocto/
 /layers/meta-zephyr/
-/layers/poky/
+/layers/openembedded-core/
 /sw-ref-stack/
 
 # Keep project-owned root content that fast mode skips by directory name.
