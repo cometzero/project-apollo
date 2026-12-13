@@ -14,16 +14,16 @@
 ```
 
 `meta-hsoc-auto-solutions`의 `zephyr-vmcu` 레시피는 기존
-`hsoc-stack/components/system_mgmt/zephyrproject/zephyr`의 Zephyr 4.1.0과
+`hsoc-stack/components/system_mgmt/zephyrproject/zephyr`의 Zephyr 4.4.0과
 `zephyr_vmcu_src` overlay를 사용한다. `zephyr_hsoc_src`와 같은 module 방식으로
 architecture/board/SoC/DTS roots를 등록한다. 별도의 upstream Zephyr checkout,
 로컬 Python venv 또는 수동 QEMU 빌드는 필요하지 않다.
 
-공유 Zephyr 4.1.0에는 TriCore 지원이 없으므로 overlay에 upstream revision
+공유 Zephyr 4.4.0에는 TriCore 지원이 없으므로 overlay에 upstream revision
 `894020886d647a5f9b8a58bdf2cb8c211a62716b`의 architecture, board, SoC 및
-UART/interrupt/STM 지원을 backport했다. STM tick accounting과 CAN API는
-4.1 계약에 맞췄다. Architecture dispatch·compiler/linker·shell ABI 연결은
-`compat/zephyr-4.1.patch`로 처리하며, 레시피가 만든 `${WORKDIR}/zephyr` 복사본에만
+UART/interrupt/STM 지원을 backport했다. 초기화 코드는
+4.4의 `arch_bss_zero()`와 `arch_data_copy()`를 사용한다. Architecture dispatch·compiler/linker·shell ABI 연결은
+`compat/zephyr-4.4.patch`로 처리하며, 레시피가 만든 `${WORKDIR}/zephyr` 복사본에만
 적용한다. 공유 Zephyr checkout과 Safety Island의 빌드 원본은 수정하지 않는다.
 원본·라이선스와 변경 범위는
 [overlay 호환성 기록](../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_vmcu_src/compat/README.md)에 명시한다.
@@ -35,11 +35,21 @@ UART/interrupt/STM 지원을 backport했다. STM tick accounting과 CAN API는
 `qemu-apollo-native`는 기존 `hsoc-stack/tools/qemu`에서 AArch64와 TriCore를 빌드한다.
 `nexios-bsp-initramfs`의 `apollo-qvp` 의존성으로 firmware와 QEMU가 함께 배포된다.
 
-배포 ELF는 `build/tmp_baremetal/deploy/images/apollo-qvp/zephyr-vmcu-tc397.elf`,
-QEMU는 `build/tmp_baremetal/deploy/qemu-apollo-native/qemu-apollo-native.json`의
+배포 경로는 `build/tmp/deploy/images/apollo-qvp/`다. UART는 `zephyr-vmcu-tc397.elf`,
+SPI는 `zephyr-vmcu-tc397-spi.elf`를 사용한다. 각 ELF의 `.json`에 전송 방식과 SHA-256을 기록한다.
+QEMU는 `build/tmp/deploy/qemu-apollo-native/qemu-apollo-native.json`의
 `tricore_executable`로 선택한다. `--deploy-dir`은 firmware와 인접 provider manifest
 탐색에 함께 적용하며, `QBOX_TC397_QEMU`/`QBOX_TC397_FIRMWARE` override도 유지한다.
 `scripts/build/build_vmcu_zephyr.sh`는 `zephyr-vmcu` Yocto target의 호환 진입점이다.
+
+### Zephyr 4.4 단독 부팅 검증 (2026-12-13)
+
+Yocto가 배포한 두 ELF를 각각 `KIT_AURIX_TC397B_TRB`에서 실행했다.
+두 펌웨어 모두 Zephyr 4.4.0 배너, `VMCU_INIT result=PASS`,
+`VMCU_CAN_INIT result=PASS`와 `vmcu-cli status` 응답을 확인했다.
+초기화 로그에서 UART는 `safety=ASCLIN2`, SPI는 `safety=QSPI0`를 보고했다.
+SI CL0을 연결하지 않은 단독 시험으로 두 경우 모두 상태는 `WAIT`였다.
+아래의 과거 통합 검증은 4.4에서 재검증한 범위에 포함되지 않는다.
 
 ### Yocto 통합 검증 (2026-10-06)
 

@@ -1,35 +1,32 @@
 # Apollo QVP/FVP Zephyr Project
 
-This directory is the local Zephyr workspace used for Apollo QVP and explicit
-FVP Safety Island CL1 builds. It keeps the Apollo-owned Zephyr integration tree
-and records how the common Arm Zena CSS Safety Island source is combined with
-it:
+The `zephyr-demos-cl1` recipe uses this workspace through `EXTERNALSRC`
+for both `apollo-qvp` and `apollo-fvp`. All three repositories use the
+`apollo-qvp-v4.4.0` branch.
 
-- `zephyr/`: Zephyr RTOS core with the Apollo/RD-Aspen patch stack applied.
-- `zephyr_hsoc_src/`: Apollo-owned Safety Island CL1 board, DTS, Kconfig,
-  overlays, and HSOC-specific Zephyr integration sources.
-- `zephyr_hsoc_src/config/apollo-cl1-modules.list`: module order used by the
-  Yocto recipe. The `arm_zena_safety_island` token resolves to the common
-  source under `arm-zena-css/components/safety_island/zephyr/src/`, and the
-  `zephyr_hsoc_src` token resolves to this workspace's Apollo HSOC module.
+- `zephyr/` tracks the release pin `684c9e8f32e4` plus two meta-zephyr
+  and five Arm Zena CSS v2.3 patches.
+- `zephyr_hsoc_src/` owns the Apollo CL1 boards, DTS, Kconfig and overlays.
+- `zephyr_vmcu_src/` supplies the TC397 TriCore port. The `zephyr-vmcu`
+  recipe applies `compat/zephyr-4.4.patch` only to a private kernel copy
+  and builds separate UART and SPI firmware.
+- `arm-zena-css/components/safety_island/zephyr/src/` provides shared
+  drivers, libraries and subsystems. QVP applies the HIPC reattach patch
+  to a private copy.
+- Yocto unpacks the CAM application and modules under `${UNPACKDIR}/${BP}`.
+  The FVP module order is documented in
+  `zephyr_hsoc_src/config/apollo-cl1-modules.list`.
 
-Yocto builds use this directory through `EXTERNALSRC`, so local edits under
-`zephyr/` and `zephyr_hsoc_src/` are direct build inputs. Common Safety Island
-drivers, libraries, subsystems, and the sample app are taken from
-`arm-zena-css/components/safety_island/zephyr/src/`. The dependency trees that
-are no longer kept here, `modules/`, `bootloader/`, and `tools/`, are still
-fetched by `meta-zephyr` and used from the Yocto `${UNPACKDIR}/git` unpack
-tree.
-
-Build the supported BSP with `./yocto_build.sh --bsp`. The
-`zephyr-demos-cl1` recipe uses the module list above with dependencies from
-the Yocto unpack tree.
+Build CL1 with `./yocto_build.sh --keep-conf --machine apollo-qvp zephyr-demos-cl1`.
+Use `apollo-fvp` for the FVP board. Omit the recipe name to rebuild
+the signed firmware and product image.
 
 Apollo QVP CL1 integrates HIPC, zperf, PFDI and the PFDI agent in
 `zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/`: the board
 `*_defconfig` owns software settings and the DTS owns shared memory,
-mailbox connections and enabled devices. The QVP recipe passes no feature
-configuration or devicetree overlays. FVP continues to use its overlays.
+mailbox connections and enabled devices. The QVP recipe adds only the CAM
+configuration and devicetree overlay. FVP also uses HIPC, PFDI, zperf
+and gPTP overlays.
 
 The QVP board defaults to an enabled PFDI agent, matching the supported
 `PFDI_MONITOR_SUPPORT=1` profile. That Yocto switch still controls other

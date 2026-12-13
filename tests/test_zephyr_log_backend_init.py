@@ -28,12 +28,14 @@ def harness():
     core = (ZEPHYR / "subsys/logging/log_core.c").read_text()
     management = (ZEPHYR / "subsys/logging/log_mgmt.c").read_text()
     boot = function(core, "void log_core_init(void)")
-    early = boot[boot.index("{") + 1:boot.index("\tpanic_mode = false;")]
+    frontend = function(boot, "if (IS_ENABLED(CONFIG_LOG_FRONTEND_ONLY))")
+    assignment = function(boot, "STRUCT_SECTION_FOREACH(log_backend, backend)")
+    assert boot.index(frontend) < boot.index(assignment)
+    early = frontend + "\n" + assignment
     late = function(core, "static uint32_t z_log_init(")
     assert "log_backend_id_set" in early
     assert "log_backend_id_set" not in late
-    assert "log_backend_count_get() < LOG_FILTERS_MAX_BACKENDS" in early
-    assert "CONFIG_LOG_FRONTEND_ONLY" in early
+    assert "log_backend_count_get() < LOG_FILTERS_MAX_BACKENDS" in late
     source = r'''
 #include <assert.h>
 #include <stdbool.h>
