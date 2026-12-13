@@ -12,6 +12,28 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "run_fvp.sh"
 
 
+def test_fvp_console_roles_use_the_captured_terminal_name() -> None:
+    path = "RD_ASD.css.smb.smd.terminal_uart"
+    config = {
+        "terminals": {path: "RSE"},
+        "consoles": {"rse": path, "debug": "terminal_uart"},
+    }
+
+    assert runfvp_log_boot.terminal_metadata(config) == (
+        {"terminal_uart"}, {"terminal_uart": "RSE"}, {"terminal_uart": ["rse", "debug"]}
+    )
+
+
+def test_rse_requires_bl1_and_scp_handoff() -> None:
+    handoff = "\nJumping to BL2\nJumping to the first image slot\n"
+    power_on = "RSE to SCP SCMI power on AP succeeded"
+    for banner in ("Starting TF-M BL1_1", "Starting TF-M BL1 main"):
+        log = banner + handoff
+        assert runfvp_log_boot.check_console("terminal_uart", log + power_on)["passed"]
+        assert not runfvp_log_boot.check_console("terminal_uart", log)["passed"]
+    assert not runfvp_log_boot.check_console("terminal_uart", handoff + power_on)["passed"]
+
+
 def test_bsp_ready_marker_satisfies_primary_console() -> None:
     text = "\n".join(
         [

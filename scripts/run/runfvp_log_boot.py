@@ -32,8 +32,8 @@ ERROR_RE = re.compile(
 CHECKS = {
     "terminal_uart": {
         "name": "RSE / TF-M",
+        "any": ["Starting TF-M BL1_1", "Starting TF-M BL1 main"],
         "all": [
-            "Starting TF-M BL1_1",
             "Jumping to BL2",
             "Jumping to the first image slot",
             "RSE to SCP SCMI power on AP succeeded",
@@ -98,6 +98,7 @@ BOOT_DOMAINS = {
 }
 
 PROGRESS_MARKERS = {
+    "rse_bl1_main": "Starting TF-M BL1 main",
     "rse_bl1_1": "Starting TF-M BL1_1",
     "rse_jump_bl1_2": "Jumping to BL1_2",
     "rse_bl1_2": "Starting TF-M BL1_2",
@@ -320,7 +321,8 @@ def terminal_metadata(config: dict) -> tuple[set[str], dict[str, str], dict[str,
         if v
     }
     roles: dict[str, list[str]] = {}
-    for role, term in config.get("consoles", {}).items():
+    for role, path in config.get("consoles", {}).items():
+        term = short_terminal_name(path)
         roles.setdefault(term, []).append(role)
         expected.add(term)
     return expected, labels, roles
