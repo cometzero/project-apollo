@@ -81,7 +81,7 @@
 [submodule "hsoc-stack/components/primary_compute/optee_os"]
 	path = hsoc-stack/components/primary_compute/optee_os
 	url = git@github.com:cometzero/optee_os.git
-	branch = apollo-fvp-optee-4.7
+	branch = apollo-qvp-v4.10.0
 [submodule "hsoc-stack/tools/buildroot"]
 	path = hsoc-stack/tools/buildroot
 	url = https://gitlab.com/buildroot.org/buildroot.git
