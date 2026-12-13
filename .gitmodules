@@ -162,7 +162,7 @@
 [submodule "hsoc-stack/components/system_mgmt/rse-fw"]
 	path = hsoc-stack/components/system_mgmt/rse-fw
 	url = git@github.com:cometzero/rse-fw.git
-	branch = apollo-qvp-v2.3
+	branch = apollo-qvp-v2.2.2
 [submodule "hsoc-stack/components/system_mgmt/mcuboot"]
 	path = hsoc-stack/components/system_mgmt/mcuboot
 	url = git@github.com:cometzero/mcuboot.git

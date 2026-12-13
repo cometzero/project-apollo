@@ -37,7 +37,7 @@ new clones.
 git submodule update --init -- hsoc-stack/components/system_mgmt/{rse-fw,mcuboot}
 ```
 
-Use `apollo-qvp-v2.3` for RSE and `apollo-qvp-aas-v2.3` for MCUboot.
+Use `apollo-qvp-v2.2.2` for RSE and `apollo-qvp-aas-v2.3` for MCUboot.
 The superproject pins the exact commits. Switch to the branch in a
 submodule before editing it. Leave the nested RSE submodules uninitialized.
 
