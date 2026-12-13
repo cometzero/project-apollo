@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Iterator, TextIO
 
 
 PORT_RE = re.compile(
@@ -157,23 +158,12 @@ FVP_WRITABLE_DISK_PARAMETERS = (
     "ros.virtio_block1.image_path",
 )
 
-LOGIN_READY_PATTERNS = [
-    re.compile(r"[\w.-]+ login:"),
-    re.compile(r"Started .*Serial Getty on ttyAMA0"),
-    re.compile(r"Reached target .*Login Prompts"),
-]
-
-LOGIN_RETRY_READY_PATTERNS = [
-    re.compile(r"Linux version "),
-    re.compile(r"systemd\[1\]:"),
-]
+LOGIN_PROMPT_RE = re.compile(r"[\w.-]+ login:")
 LOGIN_MAX_ATTEMPTS = 80
 ROOT_PROMPT_RE = re.compile(
     r"(?:root@[\w.-]+:[^\r\n]*[#>]|^nexios-bsp#[ \t]*)",
     re.MULTILINE,
 )
-TERMINAL_STATUS_QUERY = "\x1b[6n"
-TERMINAL_STATUS_RESPONSE = "\x1b[32766;32766R"
 
 
 class ConsoleCapture:
@@ -195,7 +185,6 @@ class ConsoleCapture:
         self.proc: subprocess.Popen[str] | None = None
         self._file = None
         self._reader_thread: threading.Thread | None = None
-        self._answer_terminal_status = False
 
     def start(self) -> None:
         telnet = shutil.which("telnet")
@@ -225,14 +214,12 @@ class ConsoleCapture:
     def _reader(self) -> None:
         if not self.proc or not self.proc.stdout or not self._file:
             return
-        for line in self.proc.stdout:
+        stream = self.proc.stdout
+        lines = prompt_lines(stream) if self.term == "terminal_ns_uart0" else stream
+        for line in lines:
             self._file.write(line)
-            if self.term == "terminal_ns_uart0" and login_ready(line):
-                self._answer_terminal_status = True
-            if self.term == "terminal_ns_uart0" and ROOT_PROMPT_RE.search(line):
-                self._answer_terminal_status = False
-            if self._answer_terminal_status and TERMINAL_STATUS_QUERY in line:
-                self._send(TERMINAL_STATUS_RESPONSE)
+            if not line.endswith("\n"):
+                self._file.flush()
             self._record_markers(line)
 
     def _record_markers(self, line: str) -> None:
@@ -550,14 +537,24 @@ def check_console(term: str, text: str) -> dict:
     }
 
 
-def login_ready(text: str) -> bool:
-    return any(pattern.search(text) for pattern in LOGIN_READY_PATTERNS)
+def prompt_lines(stream: TextIO) -> Iterator[str]:
+    """Expose unterminated serial prompts without sending speculative input."""
+    line = ""
+    for char in iter(lambda: stream.read(1), ""):
+        line += char
+        if (
+            char == "\n"
+            or (char == ":" and LOGIN_PROMPT_RE.search(line))
+            or (char in "#>" and latest_root_prompt_end(line, allow_bsp_failure_shell=True))
+        ):
+            yield line
+            line = ""
+    if line:
+        yield line
 
 
-def login_retry_ready(text: str) -> bool:
-    return login_ready(text) or any(
-        pattern.search(text) for pattern in LOGIN_RETRY_READY_PATTERNS
-    )
+def latest_login_prompt_end(text: str) -> int:
+    return max((m.end() for m in LOGIN_PROMPT_RE.finditer(text)), default=0)
 
 
 def build_status(
@@ -887,7 +884,7 @@ def main() -> int:
     start_time = time.monotonic()
     login_sent = False
     login_attempts = 0
-    last_login_time = 0.0
+    last_login_prompt = 0
     post_login_started = False
     post_login_done = not args.post_login_command
     post_login_start_time: float | None = None
@@ -937,20 +934,16 @@ def main() -> int:
                     text, args.allow_bsp_failure_shell))
                 if shell_ready:
                     login_sent = True
-                should_retry_login = (
-                    login_sent
-                    and not shell_ready
-                    and time.monotonic() - last_login_time >= 5.0
-                )
+                prompt = latest_login_prompt_end(text)
                 if (
                     not shell_ready
                     and login_attempts < LOGIN_MAX_ATTEMPTS
-                    and ((not login_sent and login_retry_ready(text)) or should_retry_login)
+                    and prompt > last_login_prompt
                 ):
                     default_capture.sendline("root")
                     login_sent = True
                     login_attempts += 1
-                    last_login_time = time.monotonic()
+                    last_login_prompt = prompt
 
             if (
                 default_capture

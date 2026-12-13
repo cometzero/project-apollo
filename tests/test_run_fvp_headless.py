@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import StringIO
 import json
 from pathlib import Path
 import shlex
@@ -10,6 +11,27 @@ from scripts.run import runfvp_log_boot
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "run_fvp.sh"
+
+
+def test_login_waits_for_a_new_serial_prompt() -> None:
+    boot = (
+        "Linux version 6.18.24\nsystemd[1]: Reached target Login Prompts.\n"
+        "Started Serial Getty on ttyAMA0.\nType 'root' to login\n"
+    )
+    latest = runfvp_log_boot.latest_login_prompt_end
+    assert latest(boot) == 0
+    first = boot + "apollo-fvp login:"
+    echoed = first + " root\n"
+    assert latest(first) == latest(echoed) == len(first)
+    assert latest(echoed + "Login incorrect\napollo-fvp login:") > len(first)
+
+
+def test_console_exposes_prompts_without_waiting_for_input() -> None:
+    prompts = ["apollo-fvp login:", " root\n", "root@apollo-fvp:~#", " "]
+    stream = StringIO("".join(prompts))
+    assert list(runfvp_log_boot.prompt_lines(stream)) == prompts
+    for prompt in ("nexios-bsp#", "nexios-bsp-failed#"):
+        assert next(runfvp_log_boot.prompt_lines(StringIO(prompt + " echo ok\n"))) == prompt
 
 
 def test_fvp_console_roles_use_the_captured_terminal_name() -> None:
