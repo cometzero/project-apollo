@@ -5,7 +5,7 @@
 [submodule "hsoc-stack/components/primary_compute/linux"]
 	path = hsoc-stack/components/primary_compute/linux
 	url = git@github.com:cometzero/linux.git
-	branch = apollo-fvp-linux-6.18-rt
+	branch = apollo-qvp-6.18.24
 [submodule "layers/meta-arm"]
 	path = layers/meta-arm
 	url = https://git.yoctoproject.org/meta-arm
