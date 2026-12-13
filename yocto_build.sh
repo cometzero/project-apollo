@@ -244,7 +244,6 @@ export TEMPLATECONF
 export MACHINE="${APOLLO_MACHINE}"
 export BB_ENV_PASSTHROUGH_ADDITIONS="${BB_ENV_PASSTHROUGH_ADDITIONS:-} FVP_CSS_ZENA_CFG1 FVP_CSS_ZENA_CFG2 FVP_CSS_ZENA_CFG4"
 deactivate_virtualenv
-python3 "${WORKSPACE_DIR}/scripts/setup/prepare_wrynose_layers.py"
 
 if [[ "${KEEP_CONF}" == "1" ]]; then
     echo "notice: preserving existing configuration in ${BUILD_DIR}/conf" >&2

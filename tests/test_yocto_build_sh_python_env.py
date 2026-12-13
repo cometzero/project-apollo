@@ -16,9 +16,6 @@ def test_yocto_build_sh_uses_system_python_when_virtualenv_is_active(
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     script = shutil.copy2(ROOT / "yocto_build.sh", workspace / "yocto_build.sh")
-    prepare = workspace / "scripts/setup/prepare_wrynose_layers.py"
-    prepare.parent.mkdir(parents=True)
-    prepare.touch()
     build_dir = workspace / "build"
     (build_dir / "conf").mkdir(parents=True)
     (workspace / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp").mkdir(

@@ -42,8 +42,6 @@ if [[ -f "${validation_build_dir}/conf/bblayers.conf" ]] &&
     die "migrate the existing Walnascar bblayers.conf in ${validation_build_dir}/conf before initializing this Wrynose build"
 fi
 
-python3 "${ROOT_DIR}/scripts/setup/prepare_wrynose_layers.py"
-
 mkdir -p -- "${validation_build_dir}"
 [[ "$(realpath -m -- "${validation_build_dir}")" == "${validation_build_dir}" ]] ||
     die "validation build path resolved outside the canonical target"

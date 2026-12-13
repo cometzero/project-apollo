@@ -17,9 +17,6 @@ def _workspace(tmp_path: Path) -> Path:
     script = workspace / "scripts/build/init_mbpp_validation_build.sh"
     script.parent.mkdir(parents=True)
     shutil.copy2(SCRIPT, script)
-    prepare = workspace / "scripts/setup/prepare_wrynose_layers.py"
-    prepare.parent.mkdir(parents=True)
-    prepare.touch()
 
     oe_core = workspace / "layers/openembedded-core"
     oe_core.mkdir(parents=True)
