@@ -77,7 +77,7 @@
 [submodule "hsoc-stack/components/system_mgmt/scp-firmware"]
 	path = hsoc-stack/components/system_mgmt/scp-firmware
 	url = git@github.com:cometzero/SCP-firmware.git
-	branch = apollo-fvp-scp-2.16
+	branch = apollo-qvp-v2.3
 [submodule "hsoc-stack/components/primary_compute/optee_os"]
 	path = hsoc-stack/components/primary_compute/optee_os
 	url = git@github.com:cometzero/optee_os.git

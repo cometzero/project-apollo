@@ -28,6 +28,7 @@ def policy(tmp_path_factory):
         '#include <stdint.h>\n#include <stdbool.h>\n'
         '#include <internal/scmi_system_power.h>\n'
         'typedef unsigned int fwk_id_t;\n#define FWK_SUCCESS 0\n'
+        'static int si0_platform_schedule_ras_recovery(void) { return FWK_SUCCESS; }\n'
         + policy_enum + '\n' + function
     )
     output = tmp_path_factory.mktemp("apollo-policy") / "policy.so"
@@ -45,19 +46,22 @@ def policy(tmp_path_factory):
     return function
 
 
-@pytest.mark.parametrize("state,graceful,execute", [
-    (4, True, True),   # PSCI suspend must reach the power-domain handler.
-    (4, False, True),
-    (2, True, True),   # Existing warm-reset path is unchanged.
-    (0, True, False),  # Existing graceful shutdown is unchanged.
-    (1, True, False),
-    (0, False, True),
-    (1, False, True),
+SKIP, HANDLED, EXECUTE = range(3)
+
+
+@pytest.mark.parametrize("state,graceful,expected", [
+    (4, True, EXECUTE),   # PSCI suspend must reach the power-domain handler.
+    (4, False, EXECUTE),
+    (2, True, EXECUTE),
+    (2, False, HANDLED),  # SI0 schedules RAS recovery for forced warm reset.
+    (0, True, SKIP),
+    (1, True, SKIP),
+    (0, False, EXECUTE),
+    (1, False, EXECUTE),
 ])
-def test_apollo_system_power_policy(policy, state, graceful, execute):
+def test_apollo_system_power_policy(policy, state, graceful, expected):
     result = ctypes.c_int(-1)
     requested = ctypes.c_uint32(state)
     assert policy(ctypes.byref(result), ctypes.byref(requested), 0, graceful) == 0
-    # The real header defines SKIP=0 and EXECUTE=1.
-    assert result.value == int(execute)
+    assert result.value == expected
     assert requested.value == state
