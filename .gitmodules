@@ -97,23 +97,23 @@
 [submodule "hsoc-stack/yocto/meta-hsoc-auto-solutions"]
 	path = hsoc-stack/yocto/meta-hsoc-auto-solutions
 	url = git@github.com:cometzero/meta-hsoc-auto-solutions.git
-	branch = main
+	branch = apollo-qvp-v2.3
 [submodule "hsoc-stack/yocto/meta-hsoc-bsp"]
 	path = hsoc-stack/yocto/meta-hsoc-bsp
 	url = git@github.com:cometzero/meta-hsoc-bsp.git
-	branch = main
+	branch = apollo-qvp-v2.3
 [submodule "hsoc-stack/tools/qbox"]
 	path = hsoc-stack/tools/qbox
 	url = git@github.com:cometzero/qbox.git
-	branch = feature/qbox-rebase
+	branch = apollo-qvp-v2.3
 [submodule "hsoc-stack/tools/qbox-platform"]
 	path = hsoc-stack/tools/qbox-platform
 	url = git@github.com:cometzero/qbox-platform.git
-	branch = feature/qbox-rebase
+	branch = apollo-qvp-v2.3
 [submodule "hsoc-stack/tools/qemu"]
 	path = hsoc-stack/tools/qemu
 	url = git@github.com:cometzero/qemu.git
-	branch = feature/qbox-rebase
+	branch = apollo-qvp-v2.3
 [submodule "autosd/sig-docs"]
 	path = autosd/sig-docs
 	url = https://gitlab.com/CentOS/automotive/sig-docs.git
@@ -139,14 +139,14 @@
 [submodule "hsoc-stack/tools/gem5"]
 	path = hsoc-stack/tools/gem5
 	url = git@github.com:cometzero/gem5.git
-	branch = apollo-qvp
+	branch = apollo-qvp-v26
 [submodule "autosd/pfdi"]
 	path = autosd/pfdi
 	url = https://git.gitlab.arm.com/automotive-and-industrial/pfdi-platform-fault-detection-interface-reference-implementation.git
 [submodule "hsoc-stack/components/primary_compute/xen"]
 	path = hsoc-stack/components/primary_compute/xen
 	url = https://github.com/cometzero/xen.git
-	branch = stable-4.21
+	branch = apollo-qvp-v4.21
 [submodule "layers/bitbake"]
 	path = layers/bitbake
 	url = https://git.openembedded.org/bitbake
