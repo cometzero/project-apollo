@@ -1,6 +1,6 @@
 {
-  "bitbake.pathToBitbakeFolder": "${workspaceFolder}/layers/poky/bitbake",
-  "bitbake.pathToEnvScript": "${workspaceFolder}/layers/poky/oe-init-build-env",
+  "bitbake.pathToBitbakeFolder": "${workspaceFolder}/layers/bitbake",
+  "bitbake.pathToEnvScript": "${workspaceFolder}/layers/openembedded-core/oe-init-build-env",
   "bitbake.pathToBuildFolder": "${workspaceFolder}/build",
   "bitbake.commandWrapper": "",
   "bitbake.workingDirectory": "${workspaceFolder}",
@@ -9,8 +9,8 @@
     "--clang-tidy"
   ],
   "python.analysis.extraPaths": [
-    "${workspaceFolder}/layers/poky/bitbake/lib",
-    "${workspaceFolder}/layers/poky/meta/lib",
+    "${workspaceFolder}/layers/bitbake/lib",
+    "${workspaceFolder}/layers/openembedded-core/meta/lib",
     "${workspaceFolder}/hsoc-stack/yocto/meta-hsoc-auto-solutions/lib",
     "${workspaceFolder}/hsoc-stack/yocto/meta-hsoc-bsp/lib"
   ],
@@ -135,7 +135,7 @@
     "**/node_modules/**"
   ],
   "python.autoComplete.extraPaths": [
-    "${workspaceFolder}/layers/poky/bitbake/lib",
-    "${workspaceFolder}/layers/poky/meta/lib"
+    "${workspaceFolder}/layers/bitbake/lib",
+    "${workspaceFolder}/layers/openembedded-core/meta/lib"
   ]
 }

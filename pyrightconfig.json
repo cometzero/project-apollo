@@ -1,8 +1,8 @@
 {
   "typeCheckingMode": "basic",
   "extraPaths": [
-    "layers/poky/bitbake/lib",
-    "layers/poky/meta/lib",
+    "layers/bitbake/lib",
+    "layers/openembedded-core/meta/lib",
     "layers/meta-arm/meta-arm/lib",
     "qa-tests",
     "scripts/test",
