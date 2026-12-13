@@ -1377,7 +1377,9 @@ physical power/isolation/timing behavior.
 
 The QVP default now uses MULTI TCG for SI CL0, an interrupt-safe SCP WFI
 idle path, separate M-profile WFI/WFE event handling, and Linux tickless
-idle with a 100 Hz scheduling tick. SI CL1 retains tickless 100 Hz operation.
+idle with a 100 Hz scheduling tick. SI CL1 remains tickless. The QVP
+gPTP overlay selects 25 MHz instead of the board default of 100 Hz for
+software timestamps on the 125 MHz counter.
 QVP SCMI Performance Fast Channels are disabled: the 40 ms idle poll is
 removed, and normal frequency requests complete through MHU response IRQs.
 Active-transfer TX acknowledgment polling and the 125 MHz counters remain.
