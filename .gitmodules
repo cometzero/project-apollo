@@ -69,7 +69,7 @@
 [submodule "hsoc-stack/components/primary_compute/trusted-firmware-a"]
 	path = hsoc-stack/components/primary_compute/trusted-firmware-a
 	url = git@github.com:cometzero/trusted-firmware-a.git
-	branch = apollo-fvp-tfa-2.14
+	branch = apollo-qvp-v2.15
 [submodule "hsoc-stack/components/system_mgmt/trusted-firmware-m"]
 	path = hsoc-stack/components/system_mgmt/trusted-firmware-m
 	url = git@github.com:cometzero/trusted-firmware-m.git
