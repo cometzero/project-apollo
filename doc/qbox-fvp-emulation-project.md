@@ -469,8 +469,9 @@ Both BSP and product images were rebuilt. The product's full post-login
 checks and active `pfdi-app` at 600 ms passed on retry; its first boot stopped
 at SI0 TPS6594 register initialization (`status=-7`). Identical firmware inputs
 passed the retry, but this startup failure remains recorded and unresolved.
-A subsequent request extends both diagnostic intervals to 3000 ms and the
+An earlier QVP test extended both diagnostic intervals to 3000 ms and the
 SI CL1 report watchdog to 25 s, retaining the same deadline-to-period ratio.
+The current QVP SI CL1 watchdog allows 120 s for concurrent CAM and gPTP traffic.
 The AP 60 s watchdog and FVP settings remain unchanged.
 Three additional 30 s windows measured AP host CPU usage at 27.42%, SI CL1
 at 0.53%, and the QBox process at 302.31%. AP PFDI worker voluntary context

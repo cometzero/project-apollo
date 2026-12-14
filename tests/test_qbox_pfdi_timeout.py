@@ -79,7 +79,7 @@ def test_qbox_pfdi_timing_policy_is_centralized() -> None:
         "SCP_PFDI_ONLINE_TIMEOUT_US": 60_000_000,
         "SCP_SICL1_PFDI_OOR_PERIOD_US": 1_000_000,
         "SCP_SICL1_PFDI_BOOT_TIMEOUT_US": 10_000_000,
-        "SCP_SICL1_PFDI_ONLINE_TIMEOUT_US": 25_000_000,
+        "SCP_SICL1_PFDI_ONLINE_TIMEOUT_US": 120_000_000,
     }
 
     # When: every timing value and consumer is resolved.

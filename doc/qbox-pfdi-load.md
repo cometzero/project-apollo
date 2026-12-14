@@ -4,7 +4,9 @@
 QBox + `nexios-bsp-initramfs`이며 AP 4 CPU, SI CL1 4 CPU를 사용했다.
 
 현재 기본 주기는 AP/SI CL1 모두 **3000 ms**이며, SI CL1 보고 감시
-timeout은 **25초**다. 추가 요청에 따라 600 ms에서 5배 더 늘렸다.
+timeout은 **120초**다. QVP 제품 이미지의 CAM과 gPTP 동시 실행에서
+CL1이 통신 중에도 25초 감시 한도를 반복해서 넘겼다. QBox에서만 한도를
+늘렸으며 실제 보고 중단을 감지하는 시간도 그만큼 길어진다.
 
 ## 2차 측정: 600 ms → 3000 ms
 
@@ -74,7 +76,7 @@ PFDI 주기를 늘리면 AP/SI CL1의 비용은 줄지만 전체 QBox CPU 비용
 |---|---:|---:|---|
 | `PFDI_AP_INTERVAL_MS` | 600 | 3000 | AP CPU별 timerfd 주기 |
 | `PFDI_SI_CL1_PERIOD_MS` | 600 | 3000 | SI CPU별 worker의 대기 시간 |
-| `SCP_SICL1_PFDI_ONLINE_TIMEOUT_US` | 5000000 | 25000000 | SI CL0의 CL1 online 보고 감시 deadline |
+| `SCP_SICL1_PFDI_ONLINE_TIMEOUT_US` | 25000000 | 120000000 | SI CL0의 CL1 online 보고 감시 deadline |
 | `SCP_PFDI_ONLINE_TIMEOUT_US` | 60000000 | 유지 | SI CL0의 AP online 보고 감시 deadline |
 
 AP는 owned product layer의 `platform-fault-detection.bbappend`에서 기존
