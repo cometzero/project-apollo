@@ -118,6 +118,30 @@ SystemC 기록상 최장 왕복은 각각 20.061 ms와 24.352 ms였다. 이번 �
 기존 30 ms를 넘긴 사례가 없었다. 증거는 `build/qbox-apollo-qvp/scmi-1000ms-1215/`의
 `default`와 `q1`에 있다.
 
+## 3단계 QVP 오류 처리 검증 (2026-12-15)
+
+Cfg2 4코어 `nexios-image`를 빌드하고 Linux 로그인 후
+[오류 주입 시험](../../qa-tests/tests/si_cl0/safety/test_ras_injection.py) 6건을 한 세션에서 실행했다.
+RSE에 이미 존재하는 ATW11을 사용해 SCP의 AP GIC FMU 접근 검사를 복원했다.
+QBox에서 GICT 직접 인터럽트와 FMU 경로를 분리하고, R82AE 및 CMN 오류를 System FMU에 연결했다.
+QVP SCP는 오류 원인을 수집한 다음 하위부터 상위 순서로 W1C 상태를 해제한다.
+
+| 주입 대상 | 관찰 결과 | 판정 |
+|---|---|---|
+| AP GIC SPI RAM CE | SI CL0가 `0xD0770000`의 ERR1을 처리하고 복구 불필요로 판정 | PASS |
+| AP GIC FMU 비치명 오류 | ERI 장치 `0x16`, 노드 0, SM 24 | PASS |
+| R82AE CL0 코어 0 CE | FHI 장치 `0x1a`, 노드 23, 레코드 1 상태 `0x4e000012` | PASS |
+| R82AE CL1 코어 1 CE | FHI 장치 `0x1e`, 노드 160, 레코드 1 상태 `0x4e000012` | PASS |
+| CMN HN-S NS CE | SRA3, Linux CPER #2 `corrected`, 상태 `0x51000000` | PASS |
+| CMN HN-I NS DE | SRA6, Linux CPER #3 `recoverable`, 상태 `0x50800000` | PASS |
+
+CMN 두 건 모두 SCP가 읽은 상태와 Linux에 기록된 값이 일치했다.
+오류 처리 직후 두 노드 모두 ERRSTATUS가 0으로 돌아왔다.
+QBox CTest 77건과 Lua 구성 검사 98건도 통과했다.
+로컬 근거는 `build/qbox-apollo-qvp/ras-v23/`의 `image.log`, `layout-2.log`,
+`qa/report.html`, `qa/target/run-0001/`에 있다.
+치명 오류에 의한 시스템 재시작, 16코어 실행, FVP와의 시간 동등성은 이번 시험에서 확인하지 않았다.
+
 ## 최초 조사 기준
 
 2026-12-14 기준 루트 `9003042ae011`, arm-zena-css `v2.3` (`aaaf6037cfc1`), sw-ref-stack `v2.3`.

@@ -30,6 +30,19 @@ TF-A recipe preserves the 32-bit alignment of those keys in its AESCE build.
 See the [Yocto runbook](apollo-qvp-yocto-qbox-runbook.md) for the supported
 launcher settings and boot measurements.
 
+## Cfg2 QVP 오류 주입 경로
+
+전체 시스템에서 AP GICT는 SI CL0 INTID 348·349에 연결된다.
+AP GIC FMU는 별도 장치로, SI ATW11의 `0xD0570000`에서 접근한다.
+System FMU 1의 레코드 77·78은 GIC FMU, 60–63은 CMN 오류를 전달한다.
+CL0 한 코어와 CL1 네 코어의 R82AE 외부 RAS 레지스터는 System FMU 3에 연결된다.
+SCP는 오류를 기록한 후 하위 장치부터 상위 FMU 순으로 래치된 상태를 해제한다.
+
+[제품 이미지 시험](../qa-tests/tests/si_cl0/safety/test_ras_injection.py)은
+AP GIC의 교정 가능 오류와 FMU 주입을 별도로 확인한다. R82AE는 코어와
+오류 상태를 확인하고, CMN은 SCP의 상태값이 Linux의 새 CPER에 전달되는지 검사한다.
+이 모델로 물리적 고장 발생 시간이나 하드웨어 진단 범위를 판단할 수 없다.
+
 ## SI CL1 Zephyr 이미지 실행 경로
 
 2026-10-27부터 `run_qbox_zephyr.sh`는 기존 Apollo QVP build의
