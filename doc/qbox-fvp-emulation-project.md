@@ -502,7 +502,7 @@ Local RAS is enabled for the four AP/SI0 non-secure endpoints and tested by
 polling. GIC/MHU leaf FMUs add profile-specific records, protection controls,
 one-shot keys, overflow/recovery and level propagation to the System FMU.
 The active QVP SCP MHU3 and FMU drivers are updated, with an IRQ-driven
-channel-32 echo diagnostic; SCMI performance fast-channel polling stays off.
+channel-32 echo diagnostic independent of SCMI Performance Fast Channels.
 The AP4 full-system run passed basic Linux post-login checks, SSU 1/1 and FMU
 20/20 diagnostics, FCE IRQ echo/read-clear, and local RAS CE/UC record recovery
 with payload preservation. The provider CTest suite passed 70/70 tests.
@@ -1380,8 +1380,9 @@ idle path, separate M-profile WFI/WFE event handling, and Linux tickless
 idle with a 100 Hz scheduling tick. SI CL1 remains tickless. The QVP
 gPTP overlay selects 25 MHz instead of the board default of 100 Hz for
 software timestamps on the 125 MHz counter.
-QVP SCMI Performance Fast Channels are disabled: the 40 ms idle poll is
-removed, and normal frequency requests complete through MHU response IRQs.
+The QVP Yocto build enables SCMI Performance Fast Channels for level
+requests. SI CL0 polls shared memory every 40 ms. Other SCMI requests
+continue to use MHU response IRQs.
 Active-transfer TX acknowledgment polling and the 125 MHz counters remain.
 
 The QVP DT no longer advertises CPU/cluster PSCI powerdown states, whose
@@ -1389,7 +1390,7 @@ wakeup integration is not modeled. Architectural WFI idle is supported;
 deep-state residency/latency remains unsupported and the existing cpuidle
 profile reports that capability boundary as BLOCKED instead of PASS.
 
-The measured BSP idle host CPU fell from 307.14% to 12.72% (100% is one
+With Fast Channels disabled, BSP idle host CPU fell from 307.14% to 12.72% (100% is one
 host logical CPU) with matching simulation progress. This is the combined
 idle-policy effect, not an isolated fast-channel saving. Native tests passed
 127/127, SCMI SET/GET completed without response polling, and AP/SI CL1 PFDI

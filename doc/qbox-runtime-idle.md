@@ -7,7 +7,10 @@
 2026-10-06의 [SCP polling/WFI 분리 측정](scp-idle-ablation.md)은 부팅 후
 idle 상태에서 두 옵션의 개별 효과를 비교한다.
 
-## 적용 내용
+2026-12-14 이후 QVP Yocto 빌드는 WFI를 유지하면서 SCMI Performance
+Fast Channels와 40 ms polling을 다시 켠다. 아래 수치는 변경 전 측정값이다.
+
+## 2026-10-03 적용 내용
 
 | 대상 | 변경 | 목적 |
 |---|---|---|

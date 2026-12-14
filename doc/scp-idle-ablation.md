@@ -34,7 +34,7 @@
 | A | ON | OFF (WFE) | 98.13% | 97.97–98.29% | 105.92% | 1.001137 |
 | B | OFF | OFF (WFE) | 98.20% | 98.17–98.22% | 108.81% | 1.001102 |
 | C | ON | ON | 3.53% | 3.47–3.60% | 13.36% | 1.001247 |
-| D (현재 기본) | OFF | ON | 3.87% | 3.80–3.93% | 19.75% | 1.001234 |
+| D (실험 당시 기본) | OFF | ON | 3.87% | 3.80–3.93% | 19.75% | 1.001234 |
 
 평균은 CPU 시간 합 / 측정 wall time 합으로 계산했다. 범위는 두 부팅의
 각 60초 평균이며 신뢰구간이 아니다. 전체 8회 부팅과 16개 측정 구간이 PASS였다.
@@ -87,7 +87,7 @@ runner의 PFDI 오류 marker는 검출되지 않았다. 부팅별 범위는 신�
 
 [Firmware.cmake](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/Firmware.cmake)의
 `SCP_ENABLE_SCMI_PERF_FAST_CHANNELS` 및 `SCP_ENABLE_WFI_IDLE`을 ON/OFF로 바꿨다.
-현재 기본값은 각각 OFF/ON(D)이다.
+실험 당시 기본값은 OFF/ON(D)이었다. 2026-12-14부터 QVP Yocto 빌드는 ON/ON을 사용한다.
 
 Fast-channel polling은
 [si0_cfgd_scmi.h](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/include/si0_cfgd_scmi.h)의

@@ -110,8 +110,9 @@ Apollo full-system 부팅 검증에서는 MHU register model과 함께 원자적
 채널 수와 payload 폭이 같아야 한다. 불일치는 elaboration 오류다.
 
 SCP의 `apollo-qvp/si0_ramfw`는 MHU3 FCE를 켜고 AP non-secure pair의
-채널 32를 IRQ echo 진단에 예약한다. `SCMI_PERF_FAST_CHANNELS`는 계속 꺼져
-있으며 Linux SCMI/mailbox의 기존 doorbell 통신을 유지한다.
+채널 32를 IRQ echo 진단에 예약한다. QVP Yocto 빌드는 SCMI Performance
+Fast Channels도 활성화한다. 주파수 레벨은 공유 메모리로 전달하고 일반 SCMI
+메시지는 기존 mailbox doorbell을 사용한다.
 AP MBX의 FCE IRQ는 현재 Linux driver가 처리하지 않으므로 진단 중에는
 `FCH_CTRL.COMB_EN`을 마스킹하고 응답을 polling한다. SI0의 수신은 실제
 MHU combined IRQ와 기존 MHU3 ISR callback을 사용한다.
