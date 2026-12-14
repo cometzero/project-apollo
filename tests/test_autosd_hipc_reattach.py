@@ -56,11 +56,11 @@ struct veth_rpmsg_ctx {
 static bool rpmsg_ready;
 static int veth_link_lock, sent, send_result;
 #define K_FOREVER -1
-#define K_NO_WAIT 0
+#define K_SECONDS(s) ((s) * 1000)
 #define NET_ETH_MAX_FRAME_SIZE 1500
 #define RPMSG_ERR_NO_BUFF -2002
 static int k_mutex_lock(int *lock, int wait) {
-    if (*lock) return -EBUSY;
+    if (*lock) { assert(wait == 2000); return -EBUSY; }
     *lock=1; return 0;
 }
 static void k_mutex_unlock(int *lock) { assert(*lock); *lock=0; }
