@@ -844,8 +844,16 @@ reboots RSE TF-M, SI0 SCP, SI1 Zephyr, TF-A/U-Boot, and Linux a second time
 without the earlier NI-710AE abort or early AP-to-RSE MHU deadlock. However,
 the copied capsule remains visible in the per-run ESP while U-Boot still boots
 Regular State without `FWU: Updating`, RSE image 1, `FIP_B`, or Trial State.
-This narrows the remaining FWU work to capsule discovery/boot-device lifecycle
-and subsequent bank/metadata persistence rather than generic reset recovery.
+That observation applies to the July image. With v2.3 Cfg2, U-Boot finds
+`partial-fw.cap` and reports three payloads. On the old QVP model, retained
+SMCF interrupts reached SI CL0 during reinitialization and SCP stopped in
+`duplicate_event`. Full reset now invalidates outstanding DMA frames and
+clears all five SMCF MGIs before resetting the SI interrupt controllers.
+The [partial FWU test](../qa-tests/tests/ap/security/test_fwu.py) tracks
+the selected banks and ESRT entries across boots on private media.
+The Cfg2 run completed two installations of the same signed capsule, with
+Trial and Regular boots on B and then A. SI execution still uses the local
+loader inputs. The bank transitions do not prove execution of new SI code.
 The coverage audit now records RSE fidelity labels from RSE-oriented
 `result.json`; the current V004 audit has no missing labels and explicitly
 keeps `mhuv3`, `rse_sacfg`, and `rse_nsacfg` as fidelity debt.

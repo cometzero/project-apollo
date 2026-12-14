@@ -289,3 +289,44 @@ CPU 2는 113.597434초와 113.897427초, CPU 3은 113.712947초와 113.966335초
 
 이 결과는 2.5 GHz 부스트 실행, 물리적 전력·성능, 재부팅과 오류 복구의
 종단 간 동작까지 보증하지 않는다. BSP, FVP, 16코어 게스트 부팅은 이 검증에서 제외했다.
+
+
+## Cfg2 Product 추가 시험
+
+기본 빌드의 `apollo-qvp` 배포 이미지를 사용한다. 저장소 루트에서 다음 순서로
+실행하면 각각 새 QBox 세션을 사용한다. FWU는 한 세션 안에서 게스트를 재부팅하므로
+실행 중 배포 디렉터리를 교체하지 않는다. CAM은 한 세션에서 ptp4l 재시작 후 스트림을 시험한다.
+스트림 시험도 시작 전에 CL1의 SLAVE 상태를 확인한다. 첫 연결이 멈추면 이후 시험에
+상태가 남으므로 첫 실패에서 중단한다. 결과와 한계는 [4단계 기록](../doc/plan/apollo-v2.3-baremetal-gap-ko.md)을 참고한다.
+
+```sh
+python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
+    qa-tests/tests/ap/security/test_dice_attestation.py
+python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
+    qa-tests/tests/si_cl0/safety/test_ras_injection.py
+python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
+    qa-tests/tests/si_cl1/safety/test_cam.py -x
+python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
+    qa-tests/tests/ap/security/test_fwu.py
+```
+
+| 시험 | 검증 방식과 한계 |
+|---|---|
+| [DICE](tests/ap/security/test_dice_attestation.py) | TF-A cold boot, DT 예약 영역, 드라이버, BCC 두 번 추출 및 바이트 비교, 서버 연결 거절을 확인한다. 읽기 전용 제품 이미지를 유지하기 위해 시험 프로세스의 mount namespace 안에서만 `/root`를 tmpfs로 덮는다. BCC 원문은 UART에 남기지 않는다. 호스트에 `cbor2`가 있으면 루프백에서 BCC 전체를 받아 Arm 데모의 형식 검사를 통과한 경우에만 예제 키를 보내 평문을 확인한다. 인증서 서명의 유효성은 검증하지 않는다. |
+| [CAM](tests/si_cl1/safety/test_cam.py) | 양방향 ICMP와 ptp4l 중지·재시작에 따른 CL1 상태를 확인한다. 스트림 4개를 보정하고 CSD를 배포한 뒤 연결과 위반을 새 CL1 로그로 판정한다. |
+| [GIC·R82AE·CMN](tests/si_cl0/safety/test_ras_injection.py) | SI CL0 CLI에서 입력 오류와 실제 오류 처리를 구분한다. CMN Root는 Linux에 전파되지 않아야 하며 NS는 새 CPER 하나에서 SCP 상태값과 심각도가 일치해야 한다. 시스템 리셋을 유발하는 오류는 제외했다. |
+| [부분 FWU](tests/ap/security/test_fwu.py) | 전용 WIC·캡슐 디스크·플래시·OTP를 확인하고 같은 서명 캡슐을 두 번 적용한다. RSE 뱅크, TF-A FIP, U-Boot Trial·Regular, Linux systemd와 ESRT를 확인한다. |
+
+CAM 대기 시간은 호스트의 시험 제한과 게스트의 판정 기한으로 구분한다.
+호스트는 CL1 명령과 연결 종료를 각각 300초, gPTP 포트 전환을 600초,
+게스트의 배포 및 예제 실행을 각각 900초까지 기다린다. 게스트의 스트림 설정은
+초기화에서 시작, 시작에서 첫 이벤트까지 각각 120초를 허용하고 후속 이벤트에는
+보정값에 60초를 더한다. 정상 단일·다중 연결은 이벤트 32개·8개와 각각 4개의
+종료 메시지를 요구한다. 논리·시간 위반은 0번 스트림에서 해당 오류가 한 번 발생해야 한다.
+
+QVP에서는 RSE가 접근하는 `host_si_cl0_sram`·`host_si_cl1_sram`과 SI의
+`si_cl0_sram`·`si_cl1_sram`이 각각 다른 메모리다.
+[CL0](../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl0/boot.lua)와
+[CL1](../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl1/boot.lua)의
+로더가 전원 인가 시 로컬 SRAM에 바이너리를 다시 쓴다. FWU가 성공해도
+갱신된 SI 코드의 실제 실행 여부는 이 시험만으로 판단할 수 없다.

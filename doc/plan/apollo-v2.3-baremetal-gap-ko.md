@@ -142,6 +142,122 @@ QBox CTest 77건과 Lua 구성 검사 98건도 통과했다.
 `qa/report.html`, `qa/target/run-0001/`에 있다.
 치명 오류에 의한 시스템 재시작, 16코어 실행, FVP와의 시간 동등성은 이번 시험에서 확인하지 않았다.
 
+## 4단계 Arm Baremetal 데모 이식 (2026-12-15)
+
+Apollo QVP Cfg2 4코어 제품 이미지에서 [재현 절차](../../qa-tests/PORTING-v2.3.md)를
+실행했다. 시험별로 WIC, 캡슐 디스크, 플래시, OTP를 분리했다.
+`--copy-disks`는 재부팅 때 SI 로더가 다시 여는 CL0·CL1 이미지와 CL1 ELF도 보관한다.
+
+- **AP GIC** — 기존 UE 입력은 ERRINS2LOC만 유효해 모델이 CE로 처리했다.
+  QVP CL0에서 ERRINS1VALID도 설정해 비트 0과 2를 함께 주입한다.
+  FMU 인터럽트 로그가 CLI 종료 문구를 나누는 경우에도 원본 로그에서 경로와 상태를 판정한다.
+- **CAM** — QVP의 RPMsg 피어 지연이 기존 gPTP 기준 1 ms를 넘어 CL1이
+  `DISABLED`에 머물렀다. QVP에서만 임계값을 250 ms로 조정했다.
+  스트림 초기화와 첫 이벤트 대기 시간은 10초다. 이후 이벤트 기한은
+  실측 보정 결과에 Arm 예제의 1초 여유를 더한다. 포트 상태만으로 시계 정밀도를 보증할 수 없다.
+- **DICE** — 8 KiB 예약 영역에서 두 번 추출한 3,562바이트 BCC가 일치했다.
+  TCP 단일 수신에서 잘릴 수 있어 전체 길이를 모아 Arm 형식 검사기에 전달했다.
+  예제 키로 복호화한 평문까지 확인했다. 실서비스의 인증서 신뢰 체인은 시험하지 않았다.
+- **연속 부분 FWU** — 시스템 리셋 후 SMCF 인터럽트가 남아 CL0 초기화에서
+  `duplicate_event`가 발생했다. SI GIC 리셋 전에 MGI 5개의 샘플링과 인터럽트를
+  초기화하고 진행 중인 DMA의 완료 통지를 무효화했다. 같은 서명 캡슐을 두 번 적용한다.
+  QVP의 SI 로더는 로컬 SRAM에 입력 파일을 다시 적으므로 뱅크와 ESRT만으로
+  캡슐에 포함된 SI 바이너리가 실행됐다고 판정할 수 없다.
+
+로컬 근거 경로는 `build/qbox-apollo-qvp/arm-qa4/` 아래다. DICE와 FWU는
+GIC UE 수정 직전 이미지, RAS와 CAM은 수정 후 이미지(`image2.log`, 9,573개 태스크 성공)를 사용했다.
+
+| 시험 | 관찰 결과 | 근거 |
+|---|---|---|
+| RAS 46건 PASS | AP GIC CE·비치명 UE·FMU, R82AE CL0·CL1 전 코어 CE·DE, CMN Root 비전파와 NS CPER, CLI 오류 입력 | `ras2/report.html` |
+| DICE 6건 PASS | 부팅·메모리 인계, 도구, BCC 재현성, 연결 거절과 복호화 | `dice-rkp/report.html` |
+| 연속 부분 FWU 1건 PASS | A→B→A, 각 Trial→Regular와 Linux 진입. ESRT에서 SCP·FIP·SI CL1 세 항목만 갱신되고 RSE 두 항목은 유지 | `fwu/qual/summary.json`, `fwu/qual/report.html` |
+| CAM 서비스·HIPC PASS | 서비스 설정과 마운트, 양방향 ping. `cam4`에서는 CL1에서 보낸 4회 중 3회 응답 | `cam4`, `cam6`의 `target/run-0001/commands.jsonl` |
+| gPTP 단독 재시험 PASS | ptp4l 중지·시작 후 각각 60초 대기하고 CL1 포트 1의 DISABLED→SLAVE와 AP 서비스 활성 상태 확인 | `gptp/report.html` |
+| CAM 단일 연결 FAIL | CSD 4개 각 104바이트 확인 후 스트림 0의 초기화 시간 초과. 클라이언트 대기 중 시험 중단 | `cam6/target/run-0001/qbox-safety-island-cl1.log` |
+| CAM 다중 연결·논리 위반·시간 위반 NOT_RUN | 선행 연결에서 정상 이벤트와 종료를 확인하지 못함 | `cam6/report.html` |
+
+### CAM 최초 장애 분석
+
+`cam5`의 AP에서 ptp4l이 송신 타임스탬프를 받지 못해 `MASTER → FAULTY`로 바뀌었다.
+ethsi1 통계는 TX 322건, TX errors 155,368건이었다.
+[Linux rpmsg_net](../../hsoc-stack/components/primary_compute/linux/drivers/net/rpmsg_net.c#L109)은
+`rpmsg_trysend` 실패 시마다 카운터를 올리고 `NETDEV_TX_BUSY`를 반환한다.
+이 수치는 고유 패킷 손실 수로 해석할 수 없다.
+
+`cam6`은 ptp4l을 중지하지 않고 `SLAVE`를 확인한 후 실행했다. CL1 시각 05:55.510에
+첫 설정을 읽고 06:04.806에 `state init to start timeout`을 기록했다.
+CL0에서 CL1 4개 코어의 PFDI 감시 시간이 만료됐지만 CL1 셸은 계속 응답했다.
+의도한 시간 위반 시험은 이 초기화 오류와 별개다.
+
+초기 CAM의 `cam-service/src/cam_stream.c`는 Zephyr에서 `SIGEV_SIGNAL`을 쓰고
+콜백이 pthread mutex를 잠근다. [Zephyr 타이머](../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr/lib/posix/options/timer.c#L144)는
+이 경로에서 커널 타이머 콜백을 직접 호출한다.
+[커널 mutex](../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr/kernel/mutex.c#L115)는
+ISR에서 잠글 수 없다. 이것이 관측된 정지의 원인인지는 아직 확인하지 못했다.
+
+세 세션의 부팅이 겹친 `cam2`, `ras2`, `fwu/qual` 마지막 부팅에서
+`arm_si_rproc`의 ACK 대기가 만료됐다(`probe failed with error -19`).
+이때 `ethsi1`이 없어 CAM의 양방향 통신 시험은 실패했다. FWU 판정은 뱅크와 ESRT,
+부팅 상태에 한정하며 마지막 부팅에서 CL1 통신 성공을 뜻하지 않는다.
+SI GIC 실주입, 리셋을 유발하는 치명 오류, 전체 캡슐과 서로 다른 버전의 연속 갱신은 미검증이다.
+
+### QVP CAM 후속 수정 (2026-12-15)
+
+기존 `arm-qa4` 결과와 구분하여 `build/qbox-apollo-qvp/cam-fix/`에 로그를 보관했다.
+최초 수정 후 두 실행(`streams`, `streams2`)에서 CL1이 `ELR_ELn=0x1400448e0`,
+`FAR_ELn=0x10`으로 중단됐다. 당시 ELF에서 명령은 `gptp_get_hdr`의
+`ldr x0, [x0, #16]`이며 두 번째 실행은 gPTP 스레드에서 x0가 0이었다.
+
+[Zephyr Pdelay 상태 머신](../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr/subsys/net/l2/ethernet/gptp/gptp_md.c)에서
+인터벌 만료와 다음 요청 사이에 응답이 도착하면 이전 버퍼를 버린 뒤에도 수신 횟수가 남았다.
+[회귀 시험](../../tests/test_zephyr_gptp_pdelay.py)으로 지연 응답과 Follow_Up을 재현했다.
+새 요청에서 두 카운터도 함께 초기화한다. 이 변경은 공통 Zephyr 소스에 적용된다.
+예외 당시 호출자 주소는 수집되지 않아 이 경로가 유일한 원인인지는 확인할 수 없다.
+
+다음 설정은 Apollo QVP에만 적용한다. CL1의 피어 지연 임계값은 포트 선택 조건이다.
+
+| 구간 | 기존 | 변경 |
+|---|---|---|
+| Linux의 SI 연결 ACK 대기 | 5초 | 30초 |
+| CL1의 RPMsg 송신 잠금 대기 | 즉시 반환 | 최대 2초. AP 송신 버퍼는 비차단 방식 유지 |
+| Zephyr 네트워크 컨텍스트 및 연결 슬롯 | 각각 10개 | 각각 20개 |
+| TCP 패킷 할당 / 순서가 뒤바뀐 데이터 보관 | 200 ms / 2초 | 1초 / 10초 |
+| ptp4l 송신 타임스탬프 대기 | 100 ms | 3초 |
+| Sync·Announce / Pdelay 주기 | 1초 / 1초 | 2초 / 4초 |
+| gPTP 피어 지연 허용값 | 250 ms | 1초 |
+| Linux PFDI 작업 완료 대기 | 60 ms | 3초. 검사 주기와 AP 감시 기한은 유지 |
+| CL0의 CL1 PFDI 온라인 보고 감시 | 25초 | 120초. 실제 장애 감지도 늦어짐 |
+| CL1 로그 버퍼 / UART 셸 큐 | 4 KiB / 512 B | 32 KiB / 16 KiB |
+| UART 송신 링 | 8 B | 256 B |
+| CAM 초기화→시작 및 시작→첫 이벤트 | 10초 | 각 120초 |
+| 이벤트 기한 | 보정값 + 1초 | 보정값 + 60초 |
+
+[CAM 패치](../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/zephyr-kernel/files/0002-cam-run-stream-timeouts-in-thread-context.patch)는
+절대 기한을 Zephyr 지연 작업으로 예약한다. mutex를 사용하는 콜백은 RPMsg 시스템 작업 큐와
+분리하고, 연결이 끝나면 작업이 종료된 뒤 스택과 잠금을 반환한다.
+[스트림 시험](../../qa-tests/tests/si_cl1/safety/test_cam.py)은 정상 이벤트 수와 연결 종료를 확인한다.
+AP 예제는 스레드 생성 전에 오류 타이머를 시작한다. 1 ms 설정에서는 첫 이벤트까지 차단할 수 있다.
+시험에서 0번 스트림의 주입 시점을 90초로 옮기고, 10초 주기로 22회 실행하여
+주입 전 정상 이벤트와 주입 후 기한 초과를 모두 관찰할 시간을 확보했다.
+시작 상태 시간 초과는 시간 위반으로 인정하지 않는다.
+포트 역할과 이벤트 판정은 실제 시계 정확도나 안전 기한 적합성을 보증하지 않는다.
+
+#### 제품 이미지 통합 검증
+
+- `cam`에서 CAM 6건은 통과했으나 CL0가 CL1 감시 시간 초과를 24건 기록했다.
+  `qualified`에서는 120초 감시 설정으로 시간 초과는 없었지만 다중 연결 4개 중 1개만 생성됐다.
+- TCP 자원과 대기를 조정한 후 `tcp`와 `complete`에서 다중 연결이 연속 통과했다.
+  `tcp`는 추가 진단 명령 `net conn`이 프롬프트만 받아 종료 처리에서 중단됐다.
+  기존 실패의 직접 원인이 연결 슬롯 고갈인지는 확인되지 않았다.
+- `tcp-image.log`에서 Yocto 9573개 태스크가 성공했다. `complete/report.html`에서
+  서비스, 양방향 HIPC, gPTP 복귀, 단일·다중 연결, 논리·시간 위반 모두 통과했다
+  (7건, 674.87초). 정상 이벤트는 각각 32건과 8건, 주입한 위반은 각각 1건이었다.
+- 추가 확인용 `runtime_info.py`로 AP의 `pfdi-app` 활성 상태와 CL1 네 코어의
+  3000 ms 진단 실행을 확인했다. CL0 감시 시간 초과와 AP PFDI 작업 시간 초과는
+  0건이었다. 부팅 중 RPMsg 준비 전 송신 오류는 남았다. 종료 시 AP `ethsi1`은
+  RX 379개, TX 1215개였으며 양쪽 모두 오류와 드롭이 0건이었다.
+
 ## 최초 조사 기준
 
 2026-12-14 기준 루트 `9003042ae011`, arm-zena-css `v2.3` (`aaaf6037cfc1`), sw-ref-stack `v2.3`.
