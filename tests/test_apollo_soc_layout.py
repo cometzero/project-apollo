@@ -349,6 +349,11 @@ end
 assert(positions["&si_cl1_core3_ppu.reset"] < positions["&si_cl0_uart.reset"])
 assert(positions["&si_cl1_uart.reset"] < positions["&si_gic_multiview.reset"])
 assert(positions["&si_gic_multiview.reset"] < positions["&si_cl0_qemu_inst.reset"])
+assert(positions["&si_cl0_smcf_smd_mgi.reset_in"] < positions["&si_cl0_qemu_inst.reset"])
+for cluster = 0, 3 do
+    local mgi = "&si_cl0_smcf_ap_cluster_mgi_" .. cluster .. ".reset_in"
+    assert(positions[mgi] < positions["&si_cl0_qemu_inst.reset"])
+end
 assert(positions["&si_cl0_qemu_inst.reset"] < positions["&si_cl1_qemu_inst.reset"])
 assert(positions["&si_cl1_qemu_inst.reset"] < positions["&ap_rgic2lgic_messreg.reset"])
 ''')
