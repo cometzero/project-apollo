@@ -100,7 +100,8 @@ def test_uart_regular_file_is_not_modified(manager):
 
 
 @pytest.mark.parametrize("before_exit", ["End\r\n", ""])
-def test_si0_frames_command_and_waits_for_later_completion(manager, before_exit):
+@pytest.mark.parametrize("irq", ["", "[  301.446123] [FMU] FHI fault received: Device: 0x20\r\n"])
+def test_si0_frames_command_and_waits_for_later_completion(manager, before_exit, irq):
     port, command = manager.get_port("si_cl0"), "test smcf"
     manager.command_completion_patterns[(port, command)] = r"sample: 42"
     append(manager, "si_cl0", "[CLI_DEBUGGER_MODULE] Entering CLI\nEnd\nsample: 42\n"
@@ -108,7 +109,7 @@ def test_si0_frames_command_and_waits_for_later_completion(manager, before_exit)
 
     def reply(payload):
         append(manager, "si_cl0", "[CLI_DEBUGGER_MODULE] Entering CLI\r\n> test smcf\r\n"
-                                  + before_exit + "[CLI_DEBUGGER_MODULE] Exiting CLI\r\n")
+                                  + before_exit + "[CLI_DEBUGGER_MODULE] Exit" + irq + "ing CLI\r\n")
         time.sleep(.08)
         append(manager, "si_cl0", "sample: 42\r\n")
 

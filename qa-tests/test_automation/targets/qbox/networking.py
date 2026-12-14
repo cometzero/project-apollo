@@ -193,8 +193,9 @@ class QBoxNetworkManager(BaseNetworkManager):
         def completed(text):
             if domain == "si_cl0":
                 start = text.find("[CLI_DEBUGGER_MODULE] Entering CLI")
-                end = text.find("[CLI_DEBUGGER_MODULE] Exiting CLI", start)
-                if start < 0 or end < 0:
+                # An FMU interrupt can split the exit marker on the shared UART.
+                frame = re.sub(r"\[\s*\d+\.\d+\] \[FMU\] [^\n]*\n", "", text[start:])
+                if start < 0 or "[CLI_DEBUGGER_MODULE] Exiting CLI" not in frame:
                     return None
                 # Some SCP tests queue their output and print it after Ctrl-D
                 # has closed the CLI. Include that fresh output, while the
