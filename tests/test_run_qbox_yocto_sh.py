@@ -448,6 +448,16 @@ def test_run_qbox_yocto_forwards_dwc_peripheral_probe(tmp_path: Path) -> None:
     assert "--dwc-peripheral-probe" in dry_run_command_argv(result.stdout)
 
 
+def test_qvp_private_disks_pin_reset_loader_inputs(tmp_path: Path) -> None:
+    result = run_qvp_dry_run(tmp_path, extra_args=["--copy-disks"])
+    assert result.returncode == 0, result.stderr
+    args = dry_run_command_argv(result.stdout)
+    for option, name in (("--si-cl0-image", "si-cl0.bin"),
+                         ("--si-cl1-image", "si-cl1.bin"),
+                         ("--si-cl1-symbols", "si-cl1.elf")):
+        assert Path(args[args.index(option) + 1]).parts[-2:] == ("input-images", name)
+
+
 def test_run_qbox_yocto_forwards_si_cl1_pfdi_probe(tmp_path: Path) -> None:
     # Given: a headless QBox launch requesting the SI CL1 PFDI probe.
     result = run_qvp_dry_run(

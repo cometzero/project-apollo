@@ -46,7 +46,7 @@ Options:
   --jobs N                    Build jobs when the QBox runner builds dependencies
   --rootfs-bootargs-profile P Rootfs bootargs profile (default: none)
   --validation-http-port P   Forward guest validation HTTP to host port P
-  --copy-disks                Copy writable rootfs/EFI disks into --out-dir first
+  --copy-disks                Copy rootfs/EFI disks and SI boot inputs into --out-dir
   --no-copy-disks             Use Yocto deploy disk images in place (default)
   --record-initial-state      Write a pre-run SHA-256 artifact manifest (slow)
   --no-record-initial-state   Skip full-image hashing before launch (default)
@@ -1603,9 +1603,16 @@ if [[ "${RUN_QBOX_COPY_DISKS}" == "1" ]]; then
     RUN_ROOTFS="${OUT_DIR}/input-images/$(basename "${ROOTFS}")"
     RUN_EFI_CAPSULE_DISK="${OUT_DIR}/input-images/$(basename "${EFI_CAPSULE_DISK}")"
     if [[ "${DRY_RUN}" == "0" ]]; then
+        # The SI loaders reopen both binaries on every firmware reset.
+        copy_sparse "${SI_CL0_IMAGE}" "${OUT_DIR}/input-images/si-cl0.bin"
+        copy_sparse "${SI_CL1_IMAGE}" "${OUT_DIR}/input-images/si-cl1.bin"
+        copy_sparse "${SI_CL1_SYMBOLS}" "${OUT_DIR}/input-images/si-cl1.elf"
         copy_sparse "${ROOTFS}" "${RUN_ROOTFS}"
         copy_sparse "${EFI_CAPSULE_DISK}" "${RUN_EFI_CAPSULE_DISK}"
     fi
+    SI_CL0_IMAGE="${OUT_DIR}/input-images/si-cl0.bin"
+    SI_CL1_IMAGE="${OUT_DIR}/input-images/si-cl1.bin"
+    SI_CL1_SYMBOLS="${OUT_DIR}/input-images/si-cl1.elf"
 fi
 if [[ "${XEN_MODE}" == 1 && -z "${RSE_OTP_OVERRIDE}" && ! -s "${RSE_OTP}" ]]; then
     die "RSE OTP image is empty: ${RSE_OTP}. Xen requires a provisioned OTP image."
