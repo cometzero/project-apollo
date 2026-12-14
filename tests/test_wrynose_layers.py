@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATES = ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates"
 
 
-def test_layer_submodules_match_release():
+def test_layer_submodules_match_apollo_pins():
     pins = yaml.safe_load((ROOT / "sw-ref-stack/yocto/kas/repos.pinned.yml").read_text())
     repos = pins["overrides"]["repos"]
     paths = subprocess.check_output(
@@ -22,7 +22,11 @@ def test_layer_submodules_match_release():
         revision = subprocess.check_output(
             ["git", "-C", ROOT / "layers" / name, "rev-parse", "HEAD"], text=True
         ).strip()
-        assert revision == pin["commit"], name
+        # Apollo uses the Wrynose revision before the Corstone and CI updates.
+        expected = pin["commit"]
+        if name == "meta-arm":
+            expected = "052c2cf333ecf16fc2ded4c5d09749ebaff8c0c5"
+        assert revision == expected, name
 
 
 @pytest.mark.parametrize("profile", ["apollo-qvp", "apollo-fvp", "apollo-qvp-xen"])

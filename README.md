@@ -99,7 +99,9 @@ validation commands and unsupported peripherals.
 ## Yocto Build
 
 The build uses the split OE-Core, BitBake and meta-yocto repositories.
-The ten submodules under `layers/` follow the v2.3 Wrynose release pins.
+Nine submodules under `layers/` follow the v2.3 Wrynose release pins.
+Apollo pins `meta-arm` to upstream `052c2cf333ec`. The `meta-arm` and
+`meta-arm-toolchain` directories match the release revision `01c33e494636`.
 `meta-hsoc-auto-solutions` carries the dm-verity image class and initramfs
 support from `meta-security` revision `3b3a25cf5d2d`. The templates load
 `layers/meta-arm` and `layers/meta-secure-core` directly. Apollo carries
