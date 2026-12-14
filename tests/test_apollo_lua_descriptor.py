@@ -158,18 +158,26 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
 
     leaves = {name: device for name, device in platform.items()
               if isinstance(device, dict) and device.get("moduletype") == "zena_device_fmu"}
-    assert len(leaves) == 11
+    assert len(leaves) == 12
     reset_bindings = [value["bind"] for device in platform.values()
                       if isinstance(device, dict) for value in device.values()
                       if isinstance(value, dict) and "bind" in value
                       and "&si_cl0_fmu.reset_in" in value["bind"]]
     assert reset_bindings
+    for source in ("si_cl0_cmn_cyprus", "si_r82ae_ras"):
+        assert platform[source]["fault_socket"]["bind"] == "&si_cl0_fmu.device_fault_socket"
+        for binding in reset_bindings:
+            assert binding.index(f"&{source}.reset_in") < binding.index("&si_cl0_fmu.reset_in")
+    for index, address in enumerate((0x28020000, 0x28820000, 0x28920000, 0x28A20000, 0x28B20000)):
+        page = platform["si_r82ae_ras"][f"core_{index}"]
+        assert page["address"] == address and page["size"] == 0x1000
+        assert page["bind"] == "&si_cl0_router.initiator_socket"
     assert "&ap_gic_multiview.reset" not in platform["ap_cold_reset_fanout"]["reset_out"]["bind"]
     assert all("&ap_gic_multiview.reset" in binding for binding in reset_bindings)
     records = set()
     for name, device in leaves.items():
         assert device["clock_period_ns"] == 8
-        assert device["mhu_profile"] == (name != "si_cl0_gic_fmu")
+        assert device.get("mhu_profile", False) == (name not in ("si_cl0_gic_fmu", "ap_gic_fmu"))
         assert device["fault_socket"]["bind"] == "&si_cl0_fmu.device_fault_socket"
         for key in ("parent_critical_record", "parent_non_critical_record"):
             record = (device["parent_bank"], device[key])

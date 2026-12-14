@@ -398,6 +398,15 @@ local count = tonumber(os.getenv("QBOX_APOLLO_NUM_CPUS"))
 local gic = platform.ap_gic
 local views = platform.ap_gic_multiview
 assert(gic.num_cpus == count)
+assert(views.ras_fault.bind == "&si_cl0_gic.spi_in_316")
+assert(views.ras_error.bind == "&si_cl0_gic.spi_in_317")
+assert(views.fmu_error_socket.bind == "&ap_gic_fmu.error_socket")
+local fmu = platform.ap_gic_fmu
+assert(fmu.target_socket.address == 0x20000D2500000 and fmu.target_socket.size == 0x10000)
+assert(fmu.target_socket.bind == "&smd_router.initiator_socket")
+assert(fmu.fault_socket.bind == "&si_cl0_fmu.device_fault_socket" and fmu.parent_bank == 1)
+assert(fmu.parent_critical_record == 78 and fmu.parent_non_critical_record == 77)
+assert(platform.si_cl0_fmu.critical_records:find("1:78,", 1, true))
 assert(views.view1_redists.address == 0x20880000 and views.view1_redists.size == count * 0x40000)
 assert(views.view1_redists.bind == "&ap_router.initiator_socket")
 for i = 0, count - 1 do
@@ -559,6 +568,8 @@ local expected = {
     {"si_cl0_smcf_smd_mgi", "irq", 0, 288},
     {"si_cl0_fmu", "critical_irq", 0, 128},
     {"si_cl0_fmu", "non_critical_irq", 0, 129},
+    {"ap_gic_multiview", "ras_fault", 0, 348},
+    {"ap_gic_multiview", "ras_error", 0, 349},
 }
 for cluster = 0, 3 do
     table.insert(expected, {"si_cl0_smcf_ap_cluster_mgi_" .. cluster, "irq", 0, 360 + 2 * cluster})
