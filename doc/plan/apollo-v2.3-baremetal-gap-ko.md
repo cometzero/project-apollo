@@ -18,6 +18,106 @@
   instructions는 [정밀 icount 조건](../../hsoc-stack/tools/qemu/target/arm/cpregs-pmu.c#L94) 때문에 기본 MULTI 모드에서 미지원이다.
 - 로컬 증거는 `build/qbox-apollo-qvp/perf-fvp-1214/{run,recheck}`와 `build/qbox-apollo-qvp/perf-qvp-1214/{runtime,recheck}`에 있다.
 
+## QVP SCMI Performance 후속 검증 (2026-12-14)
+
+4코어 Cfg2에서 [QVP Yocto 설정](../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/scp-firmware/scp-firmware-apollo-qvp.inc#L11)으로
+SCMI Performance Fast Channels를 켰다. SI CL0는 40 ms마다 공유 메모리를 확인한다.
+WFI와 기존 SCMI 응답 기한은 유지했다. SCP 단독 빌드 기본값은 그대로다.
+
+policy0의 powersave와 performance를 100쌍씩 요청했다. 표의 시간 초과 건수는
+AP 콘솔의 `timed out in resp`를 기준으로 세었다.
+
+| 이미지 | 전환 시험 전 | 시험 중 | 주파수 레벨 전송 경로 |
+|---|---:|---:|---|
+| 기존, 첫 실행 | 3 | 1 | cpufreq `-110` 및 뒤늦은 응답 기록 |
+| 기존, 재실행 | 0 | 0 | `scmi_xfer_begin`과 `scmi_xfer_end` |
+| Fast Channels | 0 | 0 | `scmi_fc_call` 304건, Performance mailbox 전송 0건 |
+
+[Linux 드라이버](../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/perf.c#L716)는
+공유 메모리로 LEVEL_SET과 LEVEL_GET을 처리한다. 304건은 읽기와 쓰기를 합한 호출 수다.
+별도 4회 전환에서 `cpuinfo_cur_freq`가 1.8 GHz와 2.0 GHz를 번갈아 보고했다.
+[회귀 시험](../../qa-tests/tests/ap/power/test_scmi_fast_channels.py)은 정책 최솟값과 최댓값에 도달하는지,
+두 명령이 Fast Channel을 사용하는지 전용 tracefs 인스턴스에서 검사한다.
+
+일반 Product 회귀 시험은 텔레메트리 3개, Fast Channel 1개, cpufreq 정책 1개가 통과했다.
+첫 부팅의 SCMI 초기화에서 응답 시간 초과 8건과 도메인 2의 LIMITS_SET(0x05)
+Fast Channel 조회 실패가 있었다. Linux가 해당 명령을 일반 메시지로 전환했다.
+두 번째 부팅에서는 시간 초과가 없었다. 두 부팅 모두 cpufreq 전환 실패는 없었다.
+
+일반 SCMI 초기화와 Raw QoS는 계속 mailbox를 사용한다. 기존 지연의 발생 지점,
+실제 DVFS에 따른 실행 속도 변화와 이번 구성의 idle CPU 비용은 미확인이다.
+로컬 증거는 `build/qbox-apollo-qvp/scmi-perf-1214/`의 `baseline`, `mailbox`, `fast`, `regression`에 있다.
+
+### SCMI 초기화 지연 추가 분석
+
+기존 `regression/target/run-0001`은 SCMI Base 확인 이후 응답 시간 초과와
+`Ignoring spurious A2P IRQ`가 각각 8건이었다. 확장 이름 조회 두 건과 도메인 2
+LIMITS_SET용 Fast Channel 조회 한 건은 실패한 명령을 식별할 수 있다.
+[Linux의 대기 경로](../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/driver.c#L1321)는
+30 ms를 100 Hz 커널의 3 jiffies로 변환한다. [수신 콜백](../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/transports/mailbox.c#L63)은
+공유 메모리가 아직 사용 중이면 이전 응답을 새 요청과 연결하지 않도록 IRQ를 무시한다.
+해당 로그만으로 나머지 5건의 명령이나 지연 위치는 알 수 없다.
+
+동일한 Cfg2 Product로 AP와 SI CL0의 비보안 MHU 송수신 프레임 네 곳에 추적을 켰다.
+요청과 응답의 SCMI 헤더를 비교하고 채널 0의 IRQ와 clear 순서를 확인했다.
+수치는 SystemC 시각으로 계산한 ms 단위다. 서로 다른 CPU가 같은 SystemC 시각에
+진행할 수 있으므로 0 ms 기록도 발생한다. Linux에서 기다린 시간과 직접 비교할 수 없다.
+
+| 실행 | 전역 quantum | 초기화 요청/응답 | AP 시간 초과 | 관찰 결과 |
+|---|---:|---:|---:|---|
+| a, b, c | 10 ms | 각각 69/69 | 0 | 부팅 PASS. 첫 도메인 이름 조회가 각각 29.758, 30.153, 26.882 ms로 가장 길었다. |
+| d | 10 ms | 69/69 | 0 | 같은 조회가 29.727 ms. AP 로그인 프롬프트 도달, CL1 PFDI 준비 표시 누락으로 전체 BLOCKED |
+| q1a | 1 ms | 1/1 | 1 | 호스트 병렬 컴파일 중 Base 버전 응답이 늦어 드라이버 probe 실패. 전체 BLOCKED |
+| e | 10 ms | 69/69 | 0 | 첫 도메인 이름 조회 20.132 ms. 부팅 PASS |
+| q1b | 1 ms | 69/69 | 1 | 부팅 PASS. 도메인 0 확장 이름 조회 실패, 기본 이름으로 대체 |
+
+q1a의 토큰 1은 AP 요청부터 SI 요청 clear까지 0.705 ms, 이후 SI 응답까지
+47.777 ms, 응답 IRQ부터 AP clear까지 12.718 ms였다. 응답의 헤더는 요청과
+동일한 `0x44000`이고 상태는 성공, Base 버전은 2.0이었다. AP 로그에는
+시간 초과 뒤 `Message for 1 type 0 is not expected!`가 남았다.
+호스트에서 로그 파일을 읽은 시각으로도 중간 구간이 약 47 ms로 가장 길었다.
+이 구간에는 SCP 이벤트 처리, 공유 메모리 쓰기, MHU 전송 및 호스트 스케줄링이 포함된다.
+
+정상 초기화에서도 토큰 61에 `0x13:0x04 (-1)`이 기록된다. 요청의 도메인 ID는 4이고
+[SCP의 DESCRIBE_LEVELS 처리](../../hsoc-stack/components/system_mgmt/scp-firmware/module/scmi_perf/src/scmi_perf_protocol_ops.c#L718)는
+QoS 전용 도메인에 `SCMI_NOT_SUPPORTED`를 반환한다. 이 응답은 정상적으로 전달됐다.
+
+q1b에서 기존 로그의 도메인 0 확장 이름 조회 실패를 재현했다. 토큰 16
+(`0x13:0x0c`, 헤더 `0x404c0c`)의 요청부터 SI clear까지 0.314 ms, SI clear부터
+응답 전송까지 34.235 ms, 응답 IRQ부터 AP clear까지 0.270 ms였다.
+응답 상태는 성공이었지만 Linux는 이미 대기 기한을 넘겨 짧은 이름을 사용했다.
+호스트 로그 관측 시간도 중간 구간이 약 34 ms였다. 같은 명령의 도메인 1~4는
+각각 4.062, 6.165, 5.082, 4.062 ms에 끝났다.
+
+기본 [10 ms quantum](../../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/qvp.lua#L8)에서도
+5회 모두 첫 이름 조회가 가장 느렸다. 1 ms로 줄여도 시간 초과가 발생했으며
+호스트 부하가 달라 두 설정의 실패율을 비교할 수 없다. 기존 8건 모두가
+같은 원인인지는 미확인이다. 게스트 기한과 QVP 기본값을 유지했다.
+
+다음 계측은 [이름 조회 핸들러](../../hsoc-stack/components/system_mgmt/scp-firmware/module/scmi_perf/src/scmi_perf_protocol_ops.c#L1347)
+진입과 종료, [공유 메모리 복사 및 응답 요청](../../hsoc-stack/components/system_mgmt/scp-firmware/module/transport/src/mod_transport.c#L261),
+[MHU 송신 채널 대기](../../hsoc-stack/components/system_mgmt/scp-firmware/module/mhu3/src/mod_mhu3.c#L357)를
+나눠야 한다. 첫 실행의 TCG 변환 비용과 스레드 실행 대기도 구분해야 한다.
+
+로컬 증거는 `build/qbox-apollo-qvp/scmi-init/` 아래 각 실행의 `*mhu*.log`,
+`stages.tsv`, AP·CL0 콘솔과 `summary.txt`에 있다. `stages.tsv`는 토큰, 프로토콜,
+명령, 시작 시각, 요청 IRQ까지, SI clear까지, 응답까지, 응답 IRQ까지, AP clear까지,
+전체 소요 시간 순이다. 헤더 식별자는 10진수다.
+
+### QVP의 Linux SCMI 응답 대기 시간 변경 (2026-12-15)
+
+[QVP 공통 DT](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi#L139)에
+`arm,max-rx-timeout-ms = <1000>`을 지정했다. 위 분석 당시의 30 ms에서 1초로 늘렸다.
+응답이 오면 즉시 대기가 끝나지만 무응답 시 오류 판정이 늦어진다.
+SCP 송신 채널 대기, FVP 및 QVP 기본 quantum은 유지했다.
+
+4·16코어 DTB를 별도 컴파일해 속성값을 확인했다. Yocto Cfg2 4코어 Product에서
+기본 10 ms와 시험용 1 ms quantum으로 각각 부팅했다. 두 실행 모두 부팅 PASS,
+Linux 수신 제한 1000 ms, 초기화 요청과 응답 69쌍, 시간 초과 0건이었다.
+SystemC 기록상 최장 왕복은 각각 20.061 ms와 24.352 ms였다. 이번 실행에서는
+기존 30 ms를 넘긴 사례가 없었다. 증거는 `build/qbox-apollo-qvp/scmi-1000ms-1215/`의
+`default`와 `q1`에 있다.
+
 ## 최초 조사 기준
 
 2026-12-14 기준 루트 `9003042ae011`, arm-zena-css `v2.3` (`aaaf6037cfc1`), sw-ref-stack `v2.3`.

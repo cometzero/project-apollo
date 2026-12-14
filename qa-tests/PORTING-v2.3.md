@@ -152,7 +152,7 @@ Apollo QVP Baremetal의 SI CL0를 대상으로 [Arm 2.16.0 레시피](../arm-zen
 ### 기존 동작과 적용 경계
 
 - SCMI Telemetry, SMCF 서비스, MHU3 TZE 프레임 선택은 기존 Apollo 구현을 유지했다.
-  일반 SCMI 명령에는 기존 인터럽트 기반 메일박스를 사용한다. QVP의 폴링 Fast Channel은 꺼져 있다.
+  일반 SCMI 명령에는 기존 인터럽트 기반 메일박스를 사용한다. 이식 당시에는 QVP의 폴링 Fast Channel을 껐다.
 - [AP GIC 설정](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/config_gicx00_multiview.c)은
   INTID 32부터 991까지를 View 1에 배정한다. Arm이 추가한 CMN PMU, SMMU PMCG 및 DSU PMU도 이 범위에 있다.
 - [AArch64 인터럽트 처리](../hsoc-stack/components/system_mgmt/scp-firmware/arch/arm/aarch64/src/arch_gic.c)는
@@ -164,7 +164,7 @@ Apollo QVP Baremetal의 SI CL0를 대상으로 [Arm 2.16.0 레시피](../arm-zen
   현재 [AP DTS](../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi)의
   `arm,ras-ffh`는 SPI 57 하나를 사용한다. 추가 RAS 경로와 Cfg4 GPU·ISP, RTL·FPGA 전용 초기화는 이식하지 않았다.
 - Product 커널의 `CONFIG_ARM_SCMI_RAW_MODE_SUPPORT`가 꺼져 있고 이미지에
-  `scmi-raw-tool-rs`가 없다. QoS 명령별 결과는 펌웨어 단위 테스트 수준이다.
+  `scmi-raw-tool-rs`가 없다. QoS 명령은 별도의 Raw 시험 이미지에서 검증한다.
   Linux cpufreq 검사는 운영체제가 사용하는 정책과 OPP를 검증한다.
 
 ### 카운터와 전원 전환 검증
@@ -207,6 +207,36 @@ CL0에 남은 `0x13:0x4`의 `-1`은 `PERFORMANCE_DESCRIBE_LEVELS`에 대한
 `SCMI_NOT_SUPPORTED`다. [펌웨어의 해당 명령 처리](../hsoc-stack/components/system_mgmt/scp-firmware/module/scmi_perf/src/scmi_perf_protocol_ops.c)는
 주파수 목록이 없는 QoS 전용 상위 도메인에 이 값을 반환한다. UART에 요청의
 도메인 ID가 없어 이 응답을 특정 도메인으로 확정할 수는 없다.
+
+### QVP Performance Fast Channels 재검증 (2026-12-14)
+
+[QVP Yocto 설정 및 전환 계측 결과](../doc/plan/apollo-v2.3-baremetal-gap-ko.md)를 참고한다.
+일반 Product에서 다음 명령으로 주파수 레벨 전송 경로를 확인한다.
+
+```bash
+python3 -m pytest -c qa-tests/pyproject.toml --image=product \
+    qa-tests/tests/ap/power/test_scmi_fast_channels.py
+```
+
+[Arm v2.3 Performance 시험](../sw-ref-stack/test_automation/tests/test_scmi_perf)은
+별도 `nexios-image`에 `scmi-raw-tool-rs`와 `fvp-rd-aspen-raw-scmi.cfg`를 적용했다.
+이 설정은 일반 cpufreq와 공존하지 않는다. QVP의 `platform_base_obj`를 사용하고
+`platform_name`에는 기대 도메인 구성을 선택하기 위해 `rd_aspen`을 전달했다.
+SCP가 보고한 Performance 버전은 4.1이고 일반 Linux의 협상 결과는 4.0이다.
+기존 이미지의 첫 시험에서 알림 검사 중 Raw 요청이 만료되어 18개만 통과했다.
+Fast Channels 활성화 후 별도 Raw 이미지로 도메인 구성, 전력 예산, 우선순위,
+알림과 경계값을 포함해 두 차례 모두 20개가 통과했다. 최종 실행 기록은 `qos-confirm`에 있다. Raw 요청은 여전히 mailbox를 사용하므로
+이 결과만으로 지연 원인이 해소됐다고 판단할 수 없다.
+
+로컬 재현 자료는 `build/qbox-apollo-qvp/scmi-perf-1214/` 아래 `raw.conf`,
+`raw.yaml`, `armqa.sh`, `arm_qos.py`에 있다.
+
+일반 이미지 배포 후 보관한 Raw WIC를 사용하는 로컬 재시험 명령은 다음과 같다.
+
+```bash
+X=$PWD/build/qbox-apollo-qvp/scmi-perf-1214
+bash "$X/armqa.sh" --config="$X/raw.yaml" --run-dir="$X/qos-$(date +%s)"
+```
 
 ### 간헐적인 SCMI 응답 지연
 
