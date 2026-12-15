@@ -10,15 +10,15 @@ import hashlib
 import json
 import struct
 import uuid
+import zlib
 from pathlib import Path
 
 
 RSE_FLASH_RAW_SIZE = 0x04000000
 AP_FLASH_RAW_SIZE = 0x08000000
-FWU_PRIVATE_METADATA_REPLICA_OFFSETS = (0x5000, 0x6000)
-FWU_METADATA_REPLICA_OFFSETS = (0x5000, 0x6000)
-FWU_PRIVATE_METADATA_SIZE = 68
 FWU_COMPONENT_NUMBER = 5
+# Packed CRC, boot and trial indices, component states and four ESRT words per component.
+FWU_PRIVATE_METADATA_SIZE = 6 + FWU_COMPONENT_NUMBER * 17
 
 IMAGE_MAGIC = 0x96F3B83D
 IMAGE_TLV_INFO_MAGIC = 0x6907
@@ -28,53 +28,47 @@ IMAGE_F_ENCRYPTED_AES256 = 0x00000008
 IMAGE_F_RAM_LOAD = 0x00000020
 FIP_TOC_HEADER_NAME = 0xAA640001
 
-RSE_BANKS = [
-    {
-        "component_index": 0,
-        "component": "BL2",
-        "media": "rse_flash",
-        "primary_offset": 0x00007000,
-        "secondary_offset": 0x00267000,
-        "slot_size": 0x00020000,
-        "parser": "raw",
-    },
-    {
-        "component_index": 1,
-        "component": "RSE_RUNTIME",
-        "media": "rse_flash",
-        "primary_offset": 0x00027000,
-        "secondary_offset": 0x00287000,
-        "slot_size": 0x00040000,
-        "parser": "mcuboot",
-    },
-    {
-        "component_index": 2,
-        "component": "SI_CL0",
-        "media": "rse_flash",
-        "primary_offset": 0x00067000,
-        "secondary_offset": 0x002C7000,
-        "slot_size": 0x00100000,
-        "parser": "mcuboot",
-    },
-    {
-        "component_index": 3,
-        "component": "AP_FIP",
-        "media": "ap_flash",
-        "primary_offset": 0x00007000,
-        "secondary_offset": 0x00247000,
-        "slot_size": 0x00240000,
-        "parser": "fip",
-    },
-    {
-        "component_index": 4,
-        "component": "SI_CL1",
-        "media": "rse_flash",
-        "primary_offset": 0x00167000,
-        "secondary_offset": 0x003C7000,
-        "slot_size": 0x00100000,
-        "parser": "mcuboot",
-    },
-]
+# Order follows fwu_image_id.h. GPT names remain stable across v2.2 and v2.3.
+BANKS = (
+    ("BL2", "tfm_bl2", "raw"),
+    ("RSE_RUNTIME", "tfm_s", "mcuboot"),
+    ("SI_CL0", "si_cl0", "mcuboot"),
+    ("AP_FIP", "FIP", "fip"),
+    ("SI_CL1", "si_cl1", "mcuboot"),
+)
+
+
+def gpt_partitions(data: bytes) -> dict[str, tuple[int, int]]:
+    """Read the primary GPT even when a deploy image is padded to device size."""
+    header = bytearray(data[512:1024])
+    if len(header) != 512 or header[:8] != b"EFI PART":
+        raise ValueError("Missing flash GPT")
+    length, crc = struct.unpack_from("<II", header, 12)
+    header[16:20] = bytes(4)
+    if not 92 <= length <= 512 or zlib.crc32(header[:length]) != crc:
+        raise ValueError("Invalid GPT header")
+    first, last = struct.unpack_from("<QQ", header, 40)
+    lba, count, stride, checksum = struct.unpack_from("<QIII", header, 72)
+    end = lba * 512 + count * stride
+    if (lba < 2 or stride < 128 or stride % 128 or not count or end > first * 512
+            or first > last or (last + 1) * 512 > len(data)):
+        raise ValueError("Invalid GPT bounds")
+    entries = data[lba * 512:end]
+    if zlib.crc32(entries) != checksum:
+        raise ValueError("Invalid GPT entries CRC")
+    parts = {}
+    for i in range(0, len(entries), stride):
+        if entries[i:i + 16] == bytes(16):
+            continue
+        name = entries[i + 56:i + 128].decode("utf-16le").split(chr(0))[0]
+        start, stop = struct.unpack_from("<QQ", entries, i + 32)
+        if not first <= start <= stop <= last or not name or name in parts:
+            raise ValueError(f"Invalid GPT partition: {name}")
+        parts[name] = (start * 512, (stop - start + 1) * 512)
+    ordered = sorted(parts.values())
+    if any(a + size > b for (a, size), (b, _) in zip(ordered, ordered[1:])):
+        raise ValueError("Overlapping GPT partitions")
+    return parts
 
 
 def workspace_root() -> Path:
@@ -205,8 +199,12 @@ def parse_mcuboot(data: bytes, offset: int) -> dict[str, object]:
         info["reason"] = "invalid_image_tlv_magic"
         return info
 
+    length = tlv_offset + protected_tlv_size + tlv_total
+    if tlv_total < 4 or offset + length > len(data):
+        info.update(valid=False, reason="tlv_out_of_range")
+        return info
     info["valid"] = True
-    info["boot_read_image_size"] = hex(tlv_offset + protected_tlv_size + tlv_total)
+    info["boot_read_image_size"] = hex(length)
     return info
 
 
@@ -228,11 +226,13 @@ def parse_fip(data: bytes, offset: int) -> dict[str, object]:
     current = offset + 16
     for _ in range(64):
         if current + 40 > len(data):
-            break
+            return dict(info, valid=False, reason="truncated_fip_toc")
         uuid_bytes = data[current : current + 16]
         entry_offset, size, entry_flags = struct.unpack_from("<QQQ", data, current + 16)
         if uuid_bytes == bytes(16):
             break
+        if offset + entry_offset + size > len(data):
+            return dict(info, valid=False, reason="fip_entry_out_of_range")
         entries.append(
             {
                 "uuid": str(uuid.UUID(bytes_le=uuid_bytes)),
@@ -242,8 +242,10 @@ def parse_fip(data: bytes, offset: int) -> dict[str, object]:
             }
         )
         current += 40
+    else:
+        return dict(info, valid=False, reason="unterminated_fip_toc")
 
-    info["valid"] = True
+    info["valid"] = bool(entries)
     info["entry_count"] = len(entries)
     info["entries"] = entries
     return info
@@ -263,65 +265,66 @@ def analyze_slot(
         "sha256": sha256(slot) if slot else None,
         "header16": slot[:16].hex(),
     }
-    if parser == "mcuboot":
-        info["image"] = parse_mcuboot(media, offset)
-    elif parser == "fip":
-        info["image"] = parse_fip(media, offset)
+    if parser in ("mcuboot", "fip"):
+        parse = parse_mcuboot if parser == "mcuboot" else parse_fip
+        info["image"] = dict(parse(slot, 0), offset=hex(offset))
     return info
 
 
 def analyze_banks(rse_flash: bytes, ap_flash: bytes) -> list[dict[str, object]]:
-    media = {"rse_flash": rse_flash, "ap_flash": ap_flash}
+    rse, ap = gpt_partitions(rse_flash), gpt_partitions(ap_flash)
     banks = []
-    for bank in RSE_BANKS:
-        data = media[bank["media"]]
-        primary = analyze_slot(
-            data,
-            offset=int(bank["primary_offset"]),
-            size=int(bank["slot_size"]),
-            parser=str(bank["parser"]),
-        )
-        secondary = analyze_slot(
-            data,
-            offset=int(bank["secondary_offset"]),
-            size=int(bank["slot_size"]),
-            parser=str(bank["parser"]),
-        )
-        banks.append(
-            {
-                "component_index": bank["component_index"],
-                "component": bank["component"],
-                "media": bank["media"],
-                "slot_size": hex(int(bank["slot_size"])),
-                "primary": primary,
-                "secondary": secondary,
-            }
-        )
+    for index, (component, prefix, parser) in enumerate(BANKS):
+        if prefix == "FIP":
+            data, parts, names = ap_flash, ap, ("FIP_A", "FIP_B")
+        else:
+            data, parts = rse_flash, rse
+            names = (prefix + "_primary", prefix + "_secondary")
+        (a, a_size), (b, b_size) = (parts[name] for name in names)
+        # Genimage rounds FIP_A to the payload length. B reserves a full slot.
+        if a_size > b_size or any(a < start < a + b_size for start, _ in parts.values()):
+            raise ValueError(f"Invalid bank capacity: {component}")
+        banks.append({
+            "component_index": index,
+            "component": component,
+            "media": "ap_flash" if prefix == "FIP" else "rse_flash",
+            "slot_size": hex(b_size),
+            "primary": analyze_slot(data, offset=a, size=b_size, parser=parser),
+            "secondary": analyze_slot(data, offset=b, size=b_size, parser=parser),
+            "primary_gpt_size": hex(a_size),
+        })
     return banks
 
 
-def parse_private_metadata(data: bytes, offset: int) -> dict[str, object]:
-    raw = data[offset : offset + FWU_PRIVATE_METADATA_SIZE]
+def parse_private_metadata(data: bytes, offset: int, *, legacy: bool = False) -> dict[str, object]:
+    size = 68 if legacy else FWU_PRIVATE_METADATA_SIZE
+    raw = data[offset : offset + size]
     info: dict[str, object] = {
         "offset": hex(offset),
-        "size": FWU_PRIVATE_METADATA_SIZE,
+        "size": size,
         "available_size": len(raw),
         "sha256": sha256(raw) if raw else None,
         "header16": raw[:16].hex(),
     }
-    if len(raw) < FWU_PRIVATE_METADATA_SIZE:
+    if len(raw) < size:
         info["valid_shape"] = False
         info["reason"] = "metadata_out_of_range"
         return info
-    boot_index = raw[0]
-    states = list(raw[1 : 1 + FWU_COMPONENT_NUMBER])
+    if legacy:
+        boot_index = raw[0]
+        states = list(raw[1 : 1 + FWU_COMPONENT_NUMBER])
+    else:
+        boot_index = raw[4]
+        states = list(raw[6 : 6 + FWU_COMPONENT_NUMBER])
+        info["last_trial_index"] = raw[5]
+        info["crc_valid"] = zlib.crc32(raw[4:]) == int.from_bytes(raw[:4], "little")
     info.update(
         {
             "boot_index": boot_index,
             "fwu_image_state": states,
             "boot_index_valid": boot_index in (0, 1),
             "states_valid": all(0 <= state <= 8 for state in states),
-            "all_zero_ready": raw == bytes(FWU_PRIVATE_METADATA_SIZE),
+            "all_zero_ready": legacy and raw == bytes(size),
         }
     )
     return info
@@ -347,11 +350,12 @@ def parse_fwu_metadata_v2(data: bytes, offset: int) -> dict[str, object]:
             "desc_offset": hex(desc_offset),
             "bank_state": [hex(value) for value in bank_state],
             "reserved1": hex(reserved1),
-            "valid_shape": version == 2 and size > 0 and offset + size <= len(data),
+            "valid_shape": version == 2 and 32 <= size <= 4096 and offset + size <= len(data),
         }
     )
     if info["valid_shape"]:
         raw = data[offset : offset + size]
+        info["crc_valid"] = zlib.crc32(raw[4:]) == crc32
         info["sha256"] = sha256(raw)
         if desc_offset + 8 <= size:
             num_banks, reserved, num_images, image_entry_size, bank_info_entry_size = (
@@ -368,14 +372,16 @@ def parse_fwu_metadata_v2(data: bytes, offset: int) -> dict[str, object]:
 
 
 def analyze_metadata(rse_flash: bytes, ap_flash: bytes) -> dict[str, object]:
+    rse, ap = gpt_partitions(rse_flash), gpt_partitions(ap_flash)
+    legacy = rse["tfm_s_secondary"][1] == 0x40000
     return {
         "rse_private_metadata": [
-            parse_private_metadata(rse_flash, offset)
-            for offset in FWU_PRIVATE_METADATA_REPLICA_OFFSETS
+            parse_private_metadata(rse_flash, rse[name][0], legacy=legacy)
+            for name in ("private_metadata_replica_1", "private_metadata_replica_2")
         ],
         "ap_fwu_metadata": [
-            parse_fwu_metadata_v2(ap_flash, offset)
-            for offset in FWU_METADATA_REPLICA_OFFSETS
+            parse_fwu_metadata_v2(ap_flash, ap[name][0])
+            for name in ("FWU-Metadata", "Bkup-FWU-Metadata")
         ],
     }
 
@@ -508,9 +514,11 @@ def write_summary(report: dict[str, object], path: Path) -> None:
     ]
     for bank in report["banks"]:
         lines.append(
-            "- {component} ({media}) primary={primary} secondary={secondary}".format(
+            "- {component} ({media}) A@{a}={primary} B@{b}={secondary} slot={size}".format(
                 component=bank["component"],
                 media=bank["media"],
+                a=bank["primary"]["offset"], b=bank["secondary"]["offset"],
+                size=bank["slot_size"],
                 primary=bank["primary"]["state"],
                 secondary=bank["secondary"]["state"],
             )
@@ -518,21 +526,22 @@ def write_summary(report: dict[str, object], path: Path) -> None:
     lines.extend(["", "## Metadata", ""])
     for entry in report["metadata"]["rse_private_metadata"]:
         lines.append(
-            "- RSE private metadata {offset}: boot_index={boot} states={states} all_zero_ready={ready}".format(
+            "- RSE private metadata {offset}: boot_index={boot} states={states} crc_valid={crc}".format(
                 offset=entry["offset"],
                 boot=entry.get("boot_index"),
                 states=entry.get("fwu_image_state"),
-                ready=entry.get("all_zero_ready"),
+                crc=entry.get("crc_valid", "legacy"),
             )
         )
     for entry in report["metadata"]["ap_fwu_metadata"]:
         lines.append(
-            "- AP FWU metadata {offset}: version={version} active={active} previous={previous} banks={banks}".format(
+            "- AP FWU metadata {offset}: version={version} active={active} previous={previous} banks={banks} crc_valid={crc}".format(
                 offset=entry["offset"],
                 version=entry.get("version"),
                 active=entry.get("active_index"),
                 previous=entry.get("previous_active_index"),
                 banks=entry.get("bank_state"),
+                crc=entry.get("crc_valid"),
             )
         )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -540,7 +549,7 @@ def write_summary(report: dict[str, object], path: Path) -> None:
 
 def parse_args() -> argparse.Namespace:
     root = workspace_root()
-    deploy = root / "build/tmp/deploy/images/fvp-rd-aspen"
+    deploy = root / "build/tmp/deploy/images/apollo-qvp"
     parser = argparse.ArgumentParser(
         description="Inspect RD-Aspen FWU flash banks, metadata, and capsule media."
     )
@@ -549,22 +558,22 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--efi-capsule-disk",
         type=Path,
-        default=deploy / "efi-capsule-update-disk-image-fvp-rd-aspen.img",
+        default=deploy / "efi-capsule-update-disk-image-apollo-qvp.img",
     )
     parser.add_argument(
         "--capsule",
         type=Path,
-        default=deploy / "efi-capsule-update-image.img.uefi.capsule",
+        default=deploy / "efi-capsule-image.img.uefi.capsule",
     )
     parser.add_argument(
         "--capsule-manifest",
         type=Path,
-        default=deploy / "efi-capsule-update-image.img.json",
+        default=deploy / "efi-capsule-image.img.json",
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=root / "build/qbox-fvp-rd-aspen" / f"fwu-inspect-{timestamp()}",
+        default=root / "build/qbox-apollo-qvp" / f"fwu-inspect-{timestamp()}",
     )
     return parser.parse_args()
 
@@ -606,6 +615,8 @@ def main() -> int:
         if not str(component.get("component", "")).startswith("DUMMY_")
     ]
     report["checks"] = {
+        "rse_flash_fits_device": len(rse_flash) <= RSE_FLASH_RAW_SIZE,
+        "ap_flash_fits_device": len(ap_flash) <= AP_FLASH_RAW_SIZE,
         "rse_flash_raw_size_matches": len(rse_flash) == RSE_FLASH_RAW_SIZE,
         "ap_flash_raw_size_matches": len(ap_flash) == AP_FLASH_RAW_SIZE,
         "capsule_fw_cap_present": report["capsule"]["disk"].get("fw_cap_present"),
