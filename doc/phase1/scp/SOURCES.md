@@ -100,9 +100,9 @@
 | [hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl0/boot.lua](../../../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl0/boot.lua) |
 | [arm-zena-css/documentation/design/boot_process.rst](../../../arm-zena-css/documentation/design/boot_process.rst) |
 | [doc/arm_zena_css_dev_guide/06-boot-flow-of-zena-css.md](../../../doc/arm_zena_css_dev_guide/06-boot-flow-of-zena-css.md) |
-| [hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_00_si_cl0_boot.py](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_00_si_cl0_boot.py) |
-| [hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_70_power_scmi.py](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_70_power_scmi.py) |
-| [hsoc-stack/yocto/meta-hsoc-bsp/lib/oeqa/runtime/cases/test_20_si_cl0_diagnostics.py](../../../hsoc-stack/yocto/meta-hsoc-bsp/lib/oeqa/runtime/cases/test_20_si_cl0_diagnostics.py) |
+| [scripts/validation/fvp/lib/oeqa/runtime/cases/test_00_si_cl0_boot.py](../../../scripts/validation/fvp/lib/oeqa/runtime/cases/test_00_si_cl0_boot.py) |
+| [scripts/validation/fvp/lib/oeqa/runtime/cases/test_70_power_scmi.py](../../../scripts/validation/fvp/lib/oeqa/runtime/cases/test_70_power_scmi.py) |
+| [scripts/validation/fvp/lib/oeqa/runtime/cases/test_20_si_cl0_diagnostics.py](../../../scripts/validation/fvp/lib/oeqa/runtime/cases/test_20_si_cl0_diagnostics.py) |
 | [scripts/validation/profiles/pfdi-si-cl1.yaml](../../../scripts/validation/profiles/pfdi-si-cl1.yaml) |
 | [scripts/test/measure_scp_idle.py](../../../scripts/test/measure_scp_idle.py) |
 | [scripts/test/verify_qbox_si_pmic.py](../../../scripts/test/verify_qbox_si_pmic.py) |

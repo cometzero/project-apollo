@@ -75,5 +75,5 @@
 |---|---|
 | QVP reuse validation profiles | [scripts/run/qbox_validation](../../../scripts/run/qbox_validation) |
 | Non-Xen validation matrix | [scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml](../../../scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml) |
-| Runtime OEQA cases | [hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases) |
+| Runtime OEQA cases | [scripts/validation/fvp/lib/oeqa/runtime/cases](../../../scripts/validation/fvp/lib/oeqa/runtime/cases) |
 | AutoSD RT tooling | [autosd/customization/rt](../../../autosd/customization/rt) |

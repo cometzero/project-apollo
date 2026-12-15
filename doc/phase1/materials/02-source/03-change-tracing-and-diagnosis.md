@@ -23,7 +23,7 @@
 | [tests/](../../../../tests/) | Root script, configuration/contract, static integration | 모든 guest driver 동작 |
 | QBox core/overlay test | Model API와 bounded behavior | 실제 hardware timing·safety qualification |
 | [qa-tests/](../../../../qa-tests/) | Platform별 test automation와 runtime checks | 실행하지 않은 suite의 PASS |
-| [BSP OEQA](../../../../hsoc-stack/yocto/meta-hsoc-bsp/lib/oeqa/) | Yocto target/test integration | QVP machine 이름만으로 QBox backend 사용 |
+| [BSP OEQA](../../../../scripts/validation/fvp/lib/oeqa/) | Yocto target/test integration | QVP machine 이름만으로 QBox backend 사용 |
 | `build/qbox-apollo-qvp/` | 실제 실행에서 생성된 log/report | 다른 source revision의 현재 동작 |
 
 **발표 사례:** Linux MHU driver 변경은 Linux repository에서 시작하지만, DT의 `mboxes`, QBox endpoint wiring, CL1 callback, 해당 image의 실제 DTB까지 연결해야 끝난다.

@@ -106,7 +106,7 @@ FVP 설정값과 실행 frequency·waveform은 구분한다.
 |---|---|---|
 | V1 | [watchdog model test](../../../hsoc-stack/tools/qbox-platform/tests/components/zena_watchdog/zena_watchdog-tests.cc) 110–200행 | 기존 시험 소스: 두 stage·WRR·WCV·disable·reset. 실행 결과는 본문 Chapter 5에 기록 |
 | V2 | [AP power ordering test](../../../hsoc-stack/tools/qbox-platform/tests/components/zena_reset_ctrl/ap_watchdog_power_sequence-tests.cc) 69–143행 | 기존 시험 소스: 두 cycle의 WD clear→CPU release. sink 기반 test이며 guest reboot 증거 아님 |
-| V3 | [OEQA device check](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_63_linux_fvp_devices.py) 183–186행, [WD04 evidence](../../../scripts/autosd_dashboard/watchdog_scenarios.py) 43–58·100–170행 | 장치 확인과 full-system expiry/recovery 검증 기준 구분; 실행 결과는 본문 Chapter 5에 기록 |
+| V3 | [OEQA device check](../../../scripts/validation/fvp/lib/oeqa/runtime/cases/test_63_linux_fvp_devices.py) 183–186행, [WD04 evidence](../../../scripts/autosd_dashboard/watchdog_scenarios.py) 43–58·100–170행 | 장치 확인과 full-system expiry/recovery 검증 기준 구분; 실행 결과는 본문 Chapter 5에 기록 |
 
 <a id="zephyr-watchdog"></a>
 

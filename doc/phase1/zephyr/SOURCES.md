@@ -74,4 +74,4 @@
 | PFDI result evaluation | [scripts/run/qbox_si_cl1_pfdi_probe.py](../../../scripts/run/qbox_si_cl1_pfdi_probe.py) |
 | Validation mapping | [scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml](../../../scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml) |
 | HIPC profile backend restrictions | [scripts/validation/profiles/hipc.yaml](../../../scripts/validation/profiles/hipc.yaml) |
-| HIPC OEQA cases | [hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_31_si_cl1_hipc.py](../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases/test_31_si_cl1_hipc.py) |
+| HIPC OEQA cases | [scripts/validation/fvp/lib/oeqa/runtime/cases/test_31_si_cl1_hipc.py](../../../scripts/validation/fvp/lib/oeqa/runtime/cases/test_31_si_cl1_hipc.py) |
