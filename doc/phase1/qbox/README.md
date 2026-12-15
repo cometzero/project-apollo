@@ -721,7 +721,7 @@ TCG Mode·Sync Policy·Quantum의 동작과 조합은 **3.5절**에 정리했다
 | WIC | `ap_virtioblk_0`의 raw/writeback backend; 기본 `--copy-disks` off이므로 guest write가 입력 파일에 반영될 수 있음 |
 | Kernel·OS DTB | full-system에서는 WIC의 EFI/UKI 부트 경로가 소비; launcher metadata를 direct-load로 해석하지 않음 |
 
-RSE persistent state 기본 경로는 `build/qbox-apollo-fvp/state/yocto-${MACHINE}/`다. 현재 경로명에 `fvp`가 남아 있다. BSP+vMCU UART 구성은 별도 private WIC를 만드는 예외다.
+RSE persistent state 기본 경로는 `build/qbox-apollo-fvp/state/yocto-${MACHINE}-rse-fw-v23/`다. 현재 경로명에 `fvp`가 남아 있다. BSP+vMCU UART 구성은 별도 private WIC를 만드는 예외다.
 
 Runtime child는 UART와 platform stdout을 **nonblocking polling loop**로 수집한다. tmux의 `tail -F`는 로그 표시용이다. Launcher는 headless에서도 `--no-post-login-probe`를 전달하므로, full post-login qualification에는 canonical Python runner의 probe 결과가 필요하다. [소스 S8](SOURCES.md#s8)
 

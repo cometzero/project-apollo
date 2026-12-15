@@ -115,7 +115,7 @@ apollo-qvp-auto-ad-nexios.cfg
 | BSP + UART vMCU | 별도 `*-vmcu.wic` 사본의 UKI cmdline에 `apollo.vmcu=1` 추가; 기본 `--bsp` tmux도 해당 |
 | AP Flash / OTP | runtime `writable-images/` 사본 |
 | RSE Flash | 영속 상태, lock 및 source/OTP fingerprint 확인; 호환 갱신 시 PS/ITS 보존 |
-| RSE state 위치 | `build/qbox-apollo-fvp/state/yocto-apollo-qvp/`; dashboard는 별도 out/state |
+| RSE state 위치 | `build/qbox-apollo-fvp/state/yocto-apollo-qvp-rse-fw-v23/`; dashboard는 별도 out/state |
 | 부트 종료 | 기본 keep-running-after-pass; PASS 이후에도 runtime child가 QBox·로그 reader 소유 |
 
 실행 입력과 상태 정책은 [runtime engine](../../../scripts/run/qbox_apollo_runtime.py), BSP 디스크 수정은 [vMCU boot helper](../../../scripts/run/qbox_vmcu_boot.py)에 구현되어 있다. 기본 가속에는 SRAM DMI와 RSE crypto/BL2 hotpath 등이 포함된다. loader capability의 `authenticated_image` 명칭 자체는 암호학적 인증 시험 결과가 아니다.

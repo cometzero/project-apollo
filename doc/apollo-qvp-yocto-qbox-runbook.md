@@ -240,7 +240,7 @@ protocol version = 0x20000`과 이어지는 `AP BL2 pre load complete`로 이
 재사용한다.
 
 ```text
-build/qbox-apollo-fvp/state/yocto-apollo-qvp/rse-flash-image.img
+build/qbox-apollo-fvp/state/yocto-apollo-qvp-rse-fw-v23/rse-flash-image.img
 ```
 
 `--multi-session`이나 대시보드를 사용하면 기본 위치가 `$OUT_DIR/state`로
@@ -257,15 +257,21 @@ v2.3 Baremetal에서 플래시와 `rse-flash-image.img.runtime-otp`를 같은 �
 종료하면 플래시가 OTP보다 이전 상태로 남을 수 있었다.
 
 상태를 백업하거나 이동할 때는 모델을 종료한 뒤 상태 디렉터리를 통째로
-복사한다. 이전 형식은 첫 실행에서 실행용 OTP를 한 번 생성한다. 이미 쌍으로
-관리하던 OTP가 누락되거나 검증에 실패하면 부팅을 중단한다. 이 경우 일치하는
-백업을 복원한다. `--reset-rse-state`는 저장된 상태까지 초기화한다.
+복사한다. 이미 쌍으로 관리하던 OTP가 누락되거나 검증에 실패하면 부팅을
+중단한다. 이 경우 일치하는 백업을 복원한다.
 
-source RSE flash의 SHA-256 또는 크기가 바뀌더라도 저장소 schema, PS/ITS layout,
-RSE OTP identity가 호환되면 새 firmware 영역과 기존 PS/ITS를 자동 병합한다.
-`result.json`의 `rse_flash_state.action`은 이 경우 `storage-preserved`다. schema,
-layout 또는 OTP identity가 바뀌면 state를 새 이미지에서 다시 생성한다. 구형
-sidecar metadata는 compatibility fingerprint가 없으므로 한 번 refresh된다.
+기존 기본 경로 `build/qbox-apollo-fvp/state/yocto-apollo-qvp/`는 그대로 둔다.
+v2.3용 경로를 처음 사용하면 새 상태를 생성한다. 이전 형식의 상태를
+`--rse-state-dir`로 직접 지정하면 `rse_flash_state_incompatible`으로 중단한다.
+이전 PS와 ITS를 바이트 단위로 새 구조에 합치지 않는다. 필요한 데이터가 있다면
+기존 환경에서 서비스 API로 내보낸 뒤 새 환경에서 가져온다.
+
+v2.3에서 PS와 ITS는 RSE 플래시 오프셋 `[0x03007000, 0x03107000)`을 공유한다.
+상태 형식은 3이며 호환성 식별자는 `apollo-qvp-cfg2-rse-fw-aliased-its-v1`이다.
+동일한 OTP와 저장소 형식에서 배포 이미지가 변경되면 이 1 MiB만 새 이미지에
+복사한다. 이때 `rse-flash-state.json`의 `action`은 `storage-preserved`이다.
+동일 형식이라도 OTP 지문이 다르면 `refreshed`로 재생성한다.
+`--reset-rse-state`는 지정한 상태를 초기화하므로 필요한 데이터는 먼저 백업한다.
 
 명시적으로 초기화하거나 일회성 pristine 상태를 사용할 때는 다음 옵션을 사용한다.
 
@@ -518,7 +524,8 @@ AP BL2는 정렬된 GPT 데이터를 `memcpy16`으로 읽고 `CRC32X`로 검사�
 ```
 
 `result.json`의 `rse_flash_state.action`이 초기화를 나타내는지 확인하고, 다음
-reuse 실행에서 PS/ITS before/after hash가 같아야 한다.
+실행의 `action=reused`와 `storage_regions.its.before_sha256`이 직전 종료 시
+`after_sha256`과 일치하는지 확인한다. 게스트가 기록하면 실행 중 해시는 달라질 수 있다.
 
 The QVP runtime output root should use:
 
