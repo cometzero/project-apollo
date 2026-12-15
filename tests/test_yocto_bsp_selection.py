@@ -14,32 +14,14 @@ BSP_RECIPE = (
 PRODUCT_RECIPE = (
     ROOT
     / "hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/"
-    "nexios-image.bbappend"
-)
-INITRAMFS_INCLUDE = (
-    ROOT
-    / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro/include/"
-    "auto-ad-nexios-initramfs.inc"
-)
-INITRAMFS_RECIPE = (
-    ROOT
-    / "hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/"
-    "nexios-initramfs-image.bb"
+    "nexios-image.bb"
 )
 
 
-def test_bsp_recipe_owns_non_verity_policy() -> None:
-    distro = DISTRO_CONFIG.read_text(encoding="utf-8")
-    recipe = BSP_RECIPE.read_text(encoding="utf-8")
-
-    assert "APOLLO_BSP_BUILD_ONLY" not in distro
-    assert 'APOLLO_DM_VERITY = "0"' in recipe
-
-
-def test_product_recipe_owns_initramfs_policy() -> None:
-    recipe = PRODUCT_RECIPE.read_text(encoding="utf-8")
-    initramfs_recipe = INITRAMFS_RECIPE.read_text(encoding="utf-8")
-
-    assert not INITRAMFS_INCLUDE.exists()
-    assert 'INITRAMFS_IMAGE:auto-ad-nexios = "nexios-initramfs-image"' in recipe
-    assert 'INITRAMFS_FSTYPES = "cpio.gz"' in initramfs_recipe
+def test_product_and_bsp_use_the_machine_disk_layout() -> None:
+    for path in (DISTRO_CONFIG, PRODUCT_RECIPE, BSP_RECIPE):
+        config = path.read_text()
+        for obsolete in ("DM_VERITY", "auto-ad-nexios-uki", "WKS_FILE:", "overlayfs-etc"):
+            assert obsolete not in config
+    assert "require recipes-core/images/aas-image.bb" in PRODUCT_RECIPE.read_text()
+    assert "init=/init rw" in BSP_RECIPE.read_text()

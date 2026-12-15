@@ -6,7 +6,6 @@ from nexios_bsp_workflow_support import ROOT
 def test_bsp_metadata_contract_files_exist() -> None:
     # Given: the two owning Yocto layers.
     auto_layer = ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions"
-    bsp_layer = ROOT / "hsoc-stack/yocto/meta-hsoc-bsp"
 
     # When: the BSP image contract is inspected.
     expected = (
@@ -15,8 +14,6 @@ def test_bsp_metadata_contract_files_exist() -> None:
         auto_layer / "recipes-core/initrdscripts/nexios-bsp-init/init",
         auto_layer
         / "recipes-core/initrdscripts/nexios-bsp-init/nexios-bsp-selftest",
-        bsp_layer / "files/wic/apollo-fvp-nexios-bsp-initramfs.wks.in",
-        bsp_layer / "files/wic/apollo-qvp-nexios-bsp-initramfs.wks.in",
     )
 
     # Then: every BitBake-consumed metadata input exists.
@@ -62,92 +59,3 @@ def test_bsp_default_oeqa_suite_requires_ssh_uname() -> None:
     assert "def run_ssh(" in controller
     assert "self.target.run_ssh(\"uname -a\"" in ssh_case
     assert "test_00_bsp_boot.BspBootTest.test_bsp_boot" in ssh_case
-
-
-def test_bsp_uki_uses_timestamp_stable_initramfs_link() -> None:
-    # Given: image tasks may remain stamped while BitBake reparses DATETIME.
-    image_recipe = (
-        ROOT
-        / "hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/"
-        "nexios-bsp-initramfs.bb"
-    ).read_text(encoding="utf-8")
-
-    # When: the UKI input path is resolved after a later parse.
-    # Then: it uses the stable image link, not the timestamped IMAGE_NAME.
-    assert (
-        'AUTO_AD_NEXIOS_UKI_INITRD = '
-        '"${IMGDEPLOYDIR}/${IMAGE_LINK_NAME}.cpio.gz"'
-    ) in image_recipe
-    assert '${IMGDEPLOYDIR}/${IMAGE_NAME}.cpio.gz' not in image_recipe
-
-
-def test_bsp_uki_uses_single_esp_slot_directories_and_metadata() -> None:
-    # Given: product and BSP UKIs share DEPLOY_DIR_IMAGE but U-Boot uses one
-    # stable A/B filename contract inside each image's single ESP.
-    layer = ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions"
-    uki_class = (layer / "classes/auto-ad-nexios-uki-ab.bbclass").read_text(
-        encoding="utf-8"
-    )
-    bsp_image = (
-        layer / "recipes-core/images/nexios-bsp-initramfs.bb"
-    ).read_text(encoding="utf-8")
-
-    # When: the class maps deploy artifacts into per-slot ESP directories.
-    # Then: source names remain unique while UKIs and identity metadata follow
-    # the U-Boot single-partition contract.
-    assert (
-        'AUTO_AD_NEXIOS_UKI_ESP_A ?= "${AUTO_AD_NEXIOS_UKI_A}"'
-        in uki_class
-    )
-    assert (
-        'AUTO_AD_NEXIOS_UKI_ESP_B ?= "${AUTO_AD_NEXIOS_UKI_B}"'
-        in uki_class
-    )
-    assert (
-        'AUTO_AD_NEXIOS_SLOT_DIR_A ?= "EFI/Linux/a-slot"'
-        in uki_class
-    )
-    assert (
-        'AUTO_AD_NEXIOS_SLOT_DIR_B ?= "EFI/Linux/b-slot"'
-        in uki_class
-    )
-    assert (
-        'AUTO_AD_NEXIOS_SLOT_METADATA_FILENAME ?= "metadata"'
-        in uki_class
-    )
-    assert (
-        "${AUTO_AD_NEXIOS_UKI_A};"
-        "${AUTO_AD_NEXIOS_SLOT_DIR_A}/${AUTO_AD_NEXIOS_UKI_ESP_A}"
-        in uki_class
-    )
-    assert (
-        "${AUTO_AD_NEXIOS_UKI_B};"
-        "${AUTO_AD_NEXIOS_SLOT_DIR_B}/${AUTO_AD_NEXIOS_UKI_ESP_B}"
-        in uki_class
-    )
-    assert (
-        "${AUTO_AD_NEXIOS_SLOT_METADATA_A};"
-        "${AUTO_AD_NEXIOS_SLOT_DIR_A}/"
-        "${AUTO_AD_NEXIOS_SLOT_METADATA_FILENAME}"
-        in uki_class
-    )
-    assert 'stream.write("slot=%s\\n" % slot)' in uki_class
-    assert "IMAGE_EFI_BOOT_FILES_label-boot_a" not in uki_class
-    assert "IMAGE_EFI_BOOT_FILES_label-boot_b" not in uki_class
-    assert "auto_ad_nexios_install_slot_uki" not in uki_class
-    assert (
-        'AUTO_AD_NEXIOS_UKI_A = "nexios-bsp-initramfs-a.efi"'
-        in bsp_image
-    )
-    assert (
-        'AUTO_AD_NEXIOS_UKI_B = "nexios-bsp-initramfs-b.efi"'
-        in bsp_image
-    )
-    assert (
-        'AUTO_AD_NEXIOS_UKI_ESP_A = "auto-ad-nexios-a.efi"'
-        in bsp_image
-    )
-    assert (
-        'AUTO_AD_NEXIOS_UKI_ESP_B = "auto-ad-nexios-b.efi"'
-        in bsp_image
-    )

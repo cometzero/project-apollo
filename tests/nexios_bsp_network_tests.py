@@ -50,6 +50,10 @@ def test_bsp_selftest_covers_boot_and_partition_contracts() -> None:
     # are covered.
     for contract in (
         "rdinit=/init",
+        "root=PARTUUID=",
+        " init=/init ",
+        "PARTNAME=ESP",
+        "PARTNAME=rootfs",
         "ttyAMA",
         "arch_timer",
         "/sys/class/block/vda1",
