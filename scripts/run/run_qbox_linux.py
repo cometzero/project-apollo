@@ -422,11 +422,11 @@ def main() -> int:
         args.cpus, int(configured_cpus) if configured_cpus else None,
         dtb, explicit_dtb=args.dtb is not None,
     )
-    initrd_image = "nexios-bsp-initramfs" if args.bsp else "nexios-initramfs-image"
-    initrd = required(
-        args.initrd or deploy / f"{initrd_image}-apollo-qvp.cpio.gz",
-        "BSP initramfs" if args.bsp else "Yocto dm-verity initramfs",
-    )
+    initrd = args.initrd
+    if args.bsp and not initrd:
+        initrd = deploy / f"{image}-apollo-qvp.cpio.gz"
+    if initrd:
+        initrd = required(initrd, "initramfs")
     rootfs = required(
         args.rootfs or deploy / f"{image}-apollo-qvp.wic",
         "BSP WIC disk" if args.bsp else "Yocto rootfs disk",
@@ -446,7 +446,7 @@ def main() -> int:
             ["fdtget", str(dtb), "/chosen", "bootargs"], text=True,
         ).strip()
         if not args.bsp:
-            bootargs += " rootwait root=PARTLABEL=rootro_a ro"
+            bootargs += " rootwait root=PARTLABEL=rootfs rw"
         # The selected DT and model population were checked above.
         bootargs = re.sub(r"\bnr_cpus=\d+\b", f"nr_cpus={args.cpus}", bootargs)
     stats_enabled = interval_from_args(args) is not None
@@ -459,7 +459,7 @@ def main() -> int:
         "QBOX_APOLLO_NUM_CPUS": str(args.cpus),
         "QBOX_LINUX_KERNEL": str(kernel),
         "QBOX_LINUX_DTB": str(out / "linux-boot/linux.dtb"),
-        "QBOX_LINUX_INITRD": str(initrd),
+        "QBOX_LINUX_INITRD": str(initrd) if initrd else "",
         "QBOX_LINUX_BOOT_STUB": str(out / "linux-boot/boot.bin"),
         "QBOX_RDASPEN_ROOTFS": str(disk),
         "QBOX_APOLLO_NETDEV": (f"type=user,hostfwd=tcp:127.0.0.1:{args.ssh_port}-:22"
@@ -529,7 +529,8 @@ def main() -> int:
         "--bootargs",
         bootargs,
     ]
-    prepare.extend(["--initrd", str(initrd)])
+    if initrd:
+        prepare.extend(["--initrd", str(initrd)])
     payload = json.loads(subprocess.check_output(prepare, text=True))
     launch_env["QBOX_LINUX_BOOT_STUB"] = payload["boot_stub"]
     launch_env["QBOX_LINUX_DTB"] = payload["dtb"]

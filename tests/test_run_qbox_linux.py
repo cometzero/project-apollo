@@ -176,7 +176,6 @@ def make_deploy(monkeypatch, tmp_path):
         "platform.lua",
         "nexios-image-apollo-qvp.qboxconf",
         "nexios-image-apollo-qvp.wic",
-        "nexios-initramfs-image-apollo-qvp.cpio.gz",
         "nexios-bsp-initramfs-apollo-qvp.qboxconf",
         "nexios-bsp-initramfs-apollo-qvp.cpio.gz",
         "nexios-bsp-initramfs-apollo-qvp.wic",
@@ -234,15 +233,13 @@ def test_disk_selection_and_copy(monkeypatch, tmp_path, capsys, copy_disk, bsp):
     assert selected.read_bytes() == b"original disk"
     assert source.read_bytes() == b"original disk"
 
-def test_product_uses_verity_initramfs_and_readonly_slot(monkeypatch, tmp_path, capsys):
+def test_product_uses_writable_root_partition(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", make_deploy(monkeypatch, tmp_path))
     assert runner.main() == 0
     plan = json.loads(capsys.readouterr().out)
     env = plan["environment"]
-    assert env["QBOX_LINUX_INITRD"] == str(
-        tmp_path / "nexios-initramfs-image-apollo-qvp.cpio.gz"
-    )
-    assert plan["bootargs"].endswith("rootwait root=PARTLABEL=rootro_a ro")
+    assert env["QBOX_LINUX_INITRD"] == ""
+    assert plan["bootargs"].endswith("rootwait root=PARTLABEL=rootfs rw")
     assert plan["source_rootfs"] == str(tmp_path / "nexios-image-apollo-qvp.wic")
 
 
