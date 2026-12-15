@@ -15,32 +15,23 @@ from typing import Iterable
 RSE_FLASH_RAW_SIZE = 0x04000000
 RSE_FLASH_IMG_OFFSET = 0x00007000
 RSE_FLASH_IMG_SIZE = 0x03000000
-RSE_FLASH_PS_OFFSET = RSE_FLASH_IMG_OFFSET + RSE_FLASH_IMG_SIZE
-RSE_FLASH_PS_SIZE = 0x00100000
-RSE_FLASH_ITS_OFFSET = RSE_FLASH_PS_OFFSET + RSE_FLASH_PS_SIZE
-RSE_FLASH_ITS_SIZE = 0x00040000
+RSE_FLASH_ITS_OFFSET = RSE_FLASH_IMG_OFFSET + RSE_FLASH_IMG_SIZE
+RSE_FLASH_ITS_SIZE = 0x00100000
 RSE_FLASH_SECTOR_SIZE = 0x1000
 
 PARTITIONS = [
     {
-        "name": "ps",
-        "description": "TF-M Protected Storage",
-        "offset": RSE_FLASH_PS_OFFSET,
-        "size": RSE_FLASH_PS_SIZE,
-        "sectors_per_block": 4,
-    },
-    {
         "name": "its",
-        "description": "TF-M Internal Trusted Storage",
+        "description": "RSE-FW Internal Trusted Storage shared with Protected Storage",
         "offset": RSE_FLASH_ITS_OFFSET,
         "size": RSE_FLASH_ITS_SIZE,
-        "sectors_per_block": 1,
+        "sectors_per_block": 3,
     },
 ]
 
 LAYOUT_SOURCES = [
-    "tfm/platform/ext/target/arm/rse/automotive_rd/css-aspen/flash_layout.h",
-    "tfm/platform/ext/target/arm/rse/automotive_rd/css-aspen/rse_memory_sizes.h",
+    f"hsoc-stack/components/system_mgmt/rse-fw/platform/ext/target/arm/rse/automotive_rd/css-aspen/{name}"
+    for name in ("flash_layout.h", "rse_memory_sizes.h")
 ]
 
 
@@ -253,7 +244,7 @@ def markdown_table(report: dict[str, object]) -> str:
         "Layout:",
         "",
         f"- RSE flash raw size: `{hex(RSE_FLASH_RAW_SIZE)}`",
-        f"- PS offset/size: `{hex(RSE_FLASH_PS_OFFSET)}` / `{hex(RSE_FLASH_PS_SIZE)}`",
+        "- PS shares the ITS allocation.",
         f"- ITS offset/size: `{hex(RSE_FLASH_ITS_OFFSET)}` / `{hex(RSE_FLASH_ITS_SIZE)}`",
         f"- Sector size: `{hex(RSE_FLASH_SECTOR_SIZE)}`",
         "",
@@ -328,8 +319,7 @@ def main() -> int:
             "rse_flash_raw_size": RSE_FLASH_RAW_SIZE,
             "rse_flash_img_offset": RSE_FLASH_IMG_OFFSET,
             "rse_flash_img_size": RSE_FLASH_IMG_SIZE,
-            "rse_flash_ps_offset": RSE_FLASH_PS_OFFSET,
-            "rse_flash_ps_size": RSE_FLASH_PS_SIZE,
+            "ps_aliased": True,
             "rse_flash_its_offset": RSE_FLASH_ITS_OFFSET,
             "rse_flash_its_size": RSE_FLASH_ITS_SIZE,
             "sector_size": RSE_FLASH_SECTOR_SIZE,
