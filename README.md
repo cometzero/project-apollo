@@ -91,8 +91,8 @@ Apollo Yocto configuration, then select the deployed image:
 
 The `apollo-qvp` QEMU machine supplies Cortex-A720AE CPUs, GICv3, PL011,
 PL031 and virtio MMIO block/network/RNG at Apollo addresses. It generates
-the device tree for these devices. QEMU loads the deployed kernel and
-initramfs directly; QBox and SystemC are not runtime dependencies.
+the device tree for these devices. QEMU loads the deployed kernel directly and uses an initramfs
+for BSP runs only. QBox and SystemC are not runtime dependencies.
 See [the standalone QEMU contract](doc/qemu-apollo-linux.md) for the map,
 validation commands and unsupported peripherals.
 
@@ -102,8 +102,7 @@ The build uses the split OE-Core, BitBake and meta-yocto repositories.
 Nine submodules under `layers/` follow the v2.3 Wrynose release pins.
 Apollo pins `meta-arm` to upstream `052c2cf333ec`. The `meta-arm` and
 `meta-arm-toolchain` directories match the release revision `01c33e494636`.
-`meta-hsoc-auto-solutions` carries the dm-verity image class and initramfs
-support from `meta-security` revision `3b3a25cf5d2d`. The templates load
+The templates load
 `layers/meta-arm` and `layers/meta-secure-core` directly. Apollo carries
 the v2.3 Trusted Services, OP-TEE, fiptool and EDK2 changes in
 `meta-hsoc-bsp`. The Apollo kernel metadata stages the module signing key.
@@ -150,9 +149,24 @@ Build only the fast BSP validation image with:
 ./yocto_build.sh --bsp
 ```
 
-This selects only `nexios-bsp-initramfs`. The BSP recipe owns its non-verity
-policy and clears the product initramfs and dm-verity dependencies without a
-wrapper environment override.
+This selects only `nexios-bsp-initramfs`. Both Baremetal images use the
+Arm Zena CSS v2.3 GPT layout. The first partition is a 256 MiB ESP
+(label `boot`) at 1 MiB. The second is a writable ext4 `rootfs` (label
+`root`) at 257 MiB. Its size depends on the installed packages.
+
+The partition templates are independent copies of Arm's
+`arm-bsp-extras-efi-disk.wks.in`. Edit the [FVP template](hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-fvp-efi-disk.wks.in)
+or [QVP template](hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-efi-disk.wks.in)
+to change the product and BSP disk layout for that machine.
+
+U-Boot executes `boot.scr` and starts `EFI/BOOT/bootaa64.efi`.
+The systemd-boot entry in `loader/entries/boot.conf` loads `/Image`
+and selects the root partition by PARTUUID. QVP supplies the
+Saturn-V device tree matching the configured CPU count through the
+authenticated TF-A `HW_CONFIG` payload.
+Use a fresh WIC for this layout. Back up any persistent data from
+older disks before replacing them. Firmware capsule updates use
+a separate disk.
 
 The active QVP deploy directory is:
 
@@ -213,8 +227,7 @@ host memory. Override it with
 
 ### `nexios-bsp-initramfs`
 
-`nexios-bsp-initramfs` stops in a BusyBox shell and does not switch to the
-dm-verity root filesystem. Its pass contract is:
+`nexios-bsp-initramfs` starts a BusyBox shell. A successful boot prints
 
 ```text
 NEXIOS_BSP_INITRAMFS_READY machine=<machine>
@@ -238,17 +251,9 @@ FVP/QVP BSP checks:
 | `kernel-module-pfdi-misc` | Linux PFDI misc-device interface. |
 | `pfdi-bsp-app` | PFDI library, sample app, local agent, and test configuration. |
 
-The image deliberately omits package recommendations, demos, cloud services,
-OpenSSH, overlayfs, the full root filesystem, and dm-verity. It publishes:
-
-- `nexios-bsp-initramfs-<machine>.cpio.gz`
-- A/B UKIs for the single ESP boot partition
-- a two-partition WIC containing the ESP and boot-state metadata
-- machine-specific `.qboxconf` and `.fvpconf` launch metadata
-
-The UKI command line uses `rdinit=/init` so the BSP init script is selected
-even if product root arguments are present elsewhere in the platform boot
-configuration.
+Firmware boots use the BSP WIC with `init=/init rw`. Direct kernel
+launchers use `nexios-bsp-initramfs-<machine>.cpio.gz`. The build
+also publishes machine-specific `.qboxconf` or `.fvpconf` launch metadata.
 
 ## Run QBox
 
