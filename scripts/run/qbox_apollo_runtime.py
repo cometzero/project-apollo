@@ -29,7 +29,6 @@ import tempfile
 from scripts.run.provision_qvp_rse_otp import is_provisioned_otp
 from scripts.run.qbox_load_stats import LoadStats, add_arguments as add_stats_arguments, interval_from_args, read_stat
 from scripts.run.qbox_monitor_manifest import monitor_plan
-from scripts.run.qbox_vmcu_boot import prepare_vmcu_rootfs
 
 from scripts.run.gic720ae_operation_manifest import load_operations, serialize_operation
 from scripts.run.qbox_validation.registry import (
@@ -1366,7 +1365,7 @@ def patched_bootargs(
 
 
 def patch_boot_entry_options(
-    text: str, *, profile: str, maxcpus: int | None = None
+    text: str, *, profile: str, maxcpus: int | None = None, vmcu: bool = False
 ) -> tuple[str, str, str]:
     old_options = ""
     new_options = ""
@@ -1375,9 +1374,15 @@ def patch_boot_entry_options(
     for line in text.splitlines():
         if not patched and line.startswith("options "):
             old_options = line[len("options ") :].strip()
-            new_options = patched_bootargs(
-                old_options, profile=profile, maxcpus=maxcpus
-            )
+            new_options = old_options
+            if profile != "none":
+                new_options = patched_bootargs(old_options, profile=profile, maxcpus=maxcpus)
+            if vmcu:
+                tokens = new_options.split()
+                if "init=/init" not in tokens:
+                    raise RuntimeError("vMCU requires a BSP boot entry")
+                tokens = [t for t in tokens if not t.startswith("apollo.vmcu=")]
+                new_options = " ".join([*tokens, "apollo.vmcu=1"])
             new_lines.append("options " + new_options)
             patched = True
             continue
@@ -1508,23 +1513,31 @@ def prepare_rootfs_for_qbox(
         "profile": profile,
         "changed": False,
     }
-    if profile == "none":
+    vmcu = bool(os.environ.get("QBOX_APOLLO_VMCU_UART_ENDPOINT")) and src.name.startswith(
+        "nexios-bsp-initramfs"
+    )
+    if profile == "none" and not vmcu:
         info["state"] = "unchanged"
         return src, info
 
     dst_dir.mkdir(parents=True, exist_ok=True)
-    dst = dst_dir / f"{src.stem}-{profile}{src.suffix}"
+    suffix = f"{profile}-vmcu" if vmcu else profile
+    dst = dst_dir / f"{src.stem}-{suffix}{src.suffix}"
+    if dst.exists() and src.samefile(dst):
+        raise RuntimeError("refusing to overwrite the source WIC")
     copy_sparse(src, dst)
     try:
         boot_entry = read_boot_entry(dst)
         patched, old_options, new_options = patch_boot_entry_options(
-            boot_entry, profile=profile, maxcpus=maxcpus
+            boot_entry, profile=profile, maxcpus=maxcpus, vmcu=vmcu
         )
         write_boot_entry(dst, patched, dst_dir)
+        if read_boot_entry(dst) != patched:
+            raise RuntimeError("boot_entry_readback_mismatch")
         boot_entry_name = WIC_BOOT_ENTRY
         state = "copied_and_patched_boot_entry"
     except RuntimeError as exc:
-        if not str(exc).startswith("mtype_boot_entry_failed:"):
+        if vmcu or not str(exc).startswith("mtype_boot_entry_failed:"):
             raise
         old_options, new_options = patch_uboot_script(
             dst, dst_dir, profile=profile, maxcpus=maxcpus
@@ -6793,16 +6806,6 @@ def main(argv: list[str] | None = None) -> int:
             profile=args.rootfs_bootargs_profile,
             maxcpus=args.rootfs_maxcpus,
         )
-        run_artifacts["rootfs"], vmcu_boot = prepare_vmcu_rootfs(
-            run_artifacts["rootfs"], image_dir,
-            enabled=bool(os.environ.get("QBOX_APOLLO_VMCU_UART_ENDPOINT")),
-            copy_image=copy_sparse, image_location=mtools_image_arg,
-        )
-        rootfs_preparation["vmcu"] = vmcu_boot
-        if vmcu_boot["changed"]:
-            rootfs_preparation["changed"] = True
-            rootfs_preparation["state"] = "private_bsp_uki_bootarg"
-            rootfs_preparation["output"] = str(run_artifacts["rootfs"])
     except RuntimeError as exc:
         blocker = str(exc)
         logs = write_placeholder_logs(args.out_dir, blocker)

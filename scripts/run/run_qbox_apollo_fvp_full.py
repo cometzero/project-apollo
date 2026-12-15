@@ -2729,10 +2729,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--rootfs-bootargs-profile",
         choices=["none", "quiet-console", "verbose-console"],
         default="none",
-        help=(
-            "Patch a legacy WIC boot entry before launch. Local UKI images "
-            "already embed their command line and use the default 'none'."
-        ),
+        help="Patch the systemd-boot entry in a private WIC copy before launch.",
     )
     parser.add_argument("--primary-login-prompt", default=APOLLO_PRIMARY_LOGIN_PROMPT)
     parser.add_argument("--xen-domains", action="store_true",
