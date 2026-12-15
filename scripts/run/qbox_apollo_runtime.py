@@ -148,13 +148,6 @@ CONSOLE_LOGS = {
     "secure_console": "qbox-secure-console.log",
     "primary_console": "qbox-primary-console.log",
 }
-RANGE_LIMITED_FLASH_DMI_DEFAULTS = {
-    "QBOX_RDASPEN_ATU_DMI": "true",
-    "QBOX_RDASPEN_BOOT_FLASH_DMI": "true",
-    "QBOX_RDASPEN_BOOT_FLASH_DMI_RANGES": "0x7000:0x260000",
-    "QBOX_RDASPEN_HOST_MEMORY_DMI": "true",
-    "QBOX_RDASPEN_AP_FLASH_DMI_RANGES": "0x7000:0x240000",
-}
 CC3XX_STATUS_READ_FASTPATH_VALUES = {
     0x0B0: 0x00000001,  # PKA_PIPE_RDY
     0x0B4: 0x00000001,  # PKA_DONE
@@ -610,7 +603,7 @@ RSE_BL1_1_TRACE_SYMBOLS = [
 ]
 
 RSE_FWU_PRIVATE_METADATA_OFFSET = 0x5000
-RSE_FWU_PRIVATE_METADATA_SIZE = 68
+LEGACY_FWU_PRIVATE_METADATA_SIZE = 68
 RSE_FWU_COMPONENT_NUMBER = 5
 RSE_FWU_BOOT_INDEX_SLOT0 = 0
 RSE_FWU_VALID_BOOT_INDICES = {0, 1}
@@ -647,23 +640,28 @@ HOST_AP_BL2_HEADER_VRING1_OFFSET = 0x00040000
 HOST_AP_BL2_HEADER_VDEV0BUFFER_OFFSET = 0x00060000
 HOST_AP_BL2_HEADER_SAMPLE_SIZE = 0x80
 EXTRA_VIRTIO_BLK_SIZE = 0
-SI_CL0_PRIMARY_FLASH_OFFSET = 0x00067000
-SI_CL0_SECONDARY_FLASH_OFFSET = 0x002C7000
-SI_CL1_PRIMARY_FLASH_OFFSET = 0x00167000
-SI_CL1_SECONDARY_FLASH_OFFSET = 0x003C7000
-RSE_SECURE_PRIMARY_FLASH_OFFSET = 0x00027000
-RSE_SECURE_SECONDARY_FLASH_OFFSET = 0x00287000
-RSE_BOOT_FLASH_PRE_PRIMARY_SCAN_OFFSET = 0x00007000
+# Mirror the v2.3 RSE-FW flash_layout.h for the optional direct aliases.
+RSE_BL2_OFFSET = 0x7000
+RSE_BL2_SIZE = 0x20000
+RSE_RUNTIME_SIZE = 0x35000
+SI_SLOT_SIZE = 0x100000
+RSE_BANK_SIZE = RSE_BL2_SIZE + RSE_RUNTIME_SIZE + 2 * SI_SLOT_SIZE
+RSE_SECURE_PRIMARY_FLASH_OFFSET = RSE_BL2_OFFSET + RSE_BL2_SIZE
+SI_CL0_PRIMARY_FLASH_OFFSET = RSE_SECURE_PRIMARY_FLASH_OFFSET + RSE_RUNTIME_SIZE
+SI_CL1_PRIMARY_FLASH_OFFSET = SI_CL0_PRIMARY_FLASH_OFFSET + SI_SLOT_SIZE
+RSE_SECURE_SECONDARY_FLASH_OFFSET = RSE_SECURE_PRIMARY_FLASH_OFFSET + RSE_BANK_SIZE
+SI_CL0_SECONDARY_FLASH_OFFSET = SI_CL0_PRIMARY_FLASH_OFFSET + RSE_BANK_SIZE
+SI_CL1_SECONDARY_FLASH_OFFSET = SI_CL1_PRIMARY_FLASH_OFFSET + RSE_BANK_SIZE
+RSE_BOOT_FLASH_PRE_PRIMARY_SCAN_OFFSET = RSE_BL2_OFFSET
 RSE_BOOT_FLASH_PRE_PRIMARY_SCAN_SIZE = (
     RSE_SECURE_PRIMARY_FLASH_OFFSET - RSE_BOOT_FLASH_PRE_PRIMARY_SCAN_OFFSET
 )
 RSE_FLASH_IMG_SIZE = 0x03000000
-RSE_FLASH_PS_SIZE = 0x00100000
-RSE_FLASH_ITS_SIZE = 0x00040000
-RSE_BOOT_FLASH_STORAGE_OFFSET = RSE_FLASH_IMG_SIZE
-RSE_BOOT_FLASH_STORAGE_SIZE = RSE_FLASH_PS_SIZE + RSE_FLASH_ITS_SIZE
-RSE_STORAGE_METADATA_FORMAT_VERSION = 2
-RSE_STORAGE_SCHEMA_ID = "apollo-qvp-cfg2-tfm-ps-its-v1"
+# RSE-FW aliases PS onto ITS after the image area (relative to BL2).
+RSE_BOOT_FLASH_STORAGE_OFFSET = RSE_BL2_OFFSET + RSE_FLASH_IMG_SIZE
+RSE_BOOT_FLASH_STORAGE_SIZE = 0x00100000
+RSE_STORAGE_METADATA_FORMAT_VERSION = 3
+RSE_STORAGE_SCHEMA_ID = "apollo-qvp-cfg2-rse-fw-aliased-its-v1"
 RSE_FLASH_STATE_STATUS_FILE = "rse-flash-state.json"
 RSE_BOOT_FLASH_IMAGE_SLOT_OFFSETS = [
     RSE_SECURE_PRIMARY_FLASH_OFFSET,
@@ -673,10 +671,18 @@ RSE_BOOT_FLASH_IMAGE_SLOT_OFFSETS = [
     SI_CL0_SECONDARY_FLASH_OFFSET,
     SI_CL1_SECONDARY_FLASH_OFFSET,
 ]
-HOST_AP_FLASH_LOGICAL_BASE = 0x703A6000
+# host_atu_base_address.h maps AP flash immediately after the CL1 window.
+HOST_AP_FLASH_LOGICAL_BASE = HOST_SI_CL1_IMG_CODE_LOGICAL_BASE + SI_SLOT_SIZE
 AP_FLASH_FIP_PRIMARY_OFFSET = 0x00007000
 AP_FLASH_FIP_SECONDARY_OFFSET = 0x00247000
 AP_FLASH_FIP_SIZE = 0x00240000
+RANGE_LIMITED_FLASH_DMI_DEFAULTS = {
+    "QBOX_RDASPEN_ATU_DMI": "true",
+    "QBOX_RDASPEN_BOOT_FLASH_DMI": "true",
+    "QBOX_RDASPEN_BOOT_FLASH_DMI_RANGES": f"{RSE_BL2_OFFSET:#x}:{RSE_BANK_SIZE:#x}",
+    "QBOX_RDASPEN_HOST_MEMORY_DMI": "true",
+    "QBOX_RDASPEN_AP_FLASH_DMI_RANGES": f"{AP_FLASH_FIP_PRIMARY_OFFSET:#x}:{AP_FLASH_FIP_SIZE:#x}",
+}
 RSE_BL2_SYMBOL_DEFAULTS = {
     "boot_go_for_image_id": 0x3101E288,
     "boot_load_image_to_sram": 0x3101E758,
@@ -1074,10 +1080,8 @@ def rse_storage_compatibility(rse_otp: Path) -> dict[str, object]:
     descriptor: dict[str, object] = {
         "schema_id": RSE_STORAGE_SCHEMA_ID,
         "image_size": RSE_FLASH_IMG_SIZE,
-        "ps_offset": RSE_FLASH_IMG_SIZE,
-        "ps_size": RSE_FLASH_PS_SIZE,
-        "its_offset": RSE_FLASH_IMG_SIZE + RSE_FLASH_PS_SIZE,
-        "its_size": RSE_FLASH_ITS_SIZE,
+        "its_offset": RSE_BOOT_FLASH_STORAGE_OFFSET,
+        "its_size": RSE_BOOT_FLASH_STORAGE_SIZE,
         "otp_sha256": sha256_file(rse_otp),
     }
     encoded = json.dumps(
@@ -1187,6 +1191,19 @@ def prepare_persistent_rse_flash(
         except (OSError, json.JSONDecodeError):
             metadata = {}
 
+    # Never replace a legacy or unlabelled flash/OTP pair on ordinary boot.
+    saved_layout = metadata.get("storage_compatibility")
+    if not reset and state.exists() and (
+        metadata.get("format_version") != RSE_STORAGE_METADATA_FORMAT_VERSION
+        or not isinstance(saved_layout, dict)
+        or saved_layout.get("schema_id") != RSE_STORAGE_SCHEMA_ID
+    ):
+        lock.close()
+        raise RuntimeError(
+            f"rse_flash_state_incompatible:{state}: select a new --rse-state-dir "
+            "or explicitly reset the old state with --reset-rse-state"
+        )
+
     state_valid = bool(
         state.exists()
         and state.stat().st_size >= max(minimum_size, storage_end)
@@ -1267,22 +1284,13 @@ def prepare_persistent_rse_flash(
         "storage_size": RSE_BOOT_FLASH_STORAGE_SIZE,
         "storage_compatibility": storage_compatibility,
         "storage_regions": {
-            "ps": {
-                "offset": RSE_FLASH_IMG_SIZE,
-                "size": RSE_FLASH_PS_SIZE,
-                "before_sha256": sha256_file_region(
-                    state,
-                    offset=RSE_FLASH_IMG_SIZE,
-                    size=RSE_FLASH_PS_SIZE,
-                ),
-            },
             "its": {
-                "offset": RSE_FLASH_IMG_SIZE + RSE_FLASH_PS_SIZE,
-                "size": RSE_FLASH_ITS_SIZE,
+                "offset": RSE_BOOT_FLASH_STORAGE_OFFSET,
+                "size": RSE_BOOT_FLASH_STORAGE_SIZE,
                 "before_sha256": sha256_file_region(
                     state,
-                    offset=RSE_FLASH_IMG_SIZE + RSE_FLASH_PS_SIZE,
-                    size=RSE_FLASH_ITS_SIZE,
+                    offset=RSE_BOOT_FLASH_STORAGE_OFFSET,
+                    size=RSE_BOOT_FLASH_STORAGE_SIZE,
                 ),
             },
         },
@@ -2053,15 +2061,19 @@ def analyze_host_ap_bl2_header_sram(path: Path | None) -> dict[str, object] | No
 
 
 def init_rse_fwu_private_metadata(
-    rse_flash: Path, *, enabled: bool, writable_copy: bool
+    rse_flash: Path, *, enabled: bool, writable_copy: bool, release_rse_fw: bool
 ) -> dict[str, object]:
     info: dict[str, object] = {
         "enabled": enabled,
         "path": str(rse_flash),
         "offset": hex(RSE_FWU_PRIVATE_METADATA_OFFSET),
-        "metadata_size": RSE_FWU_PRIVATE_METADATA_SIZE,
         "changed": False,
     }
+    # RSE-FW owns both CRC-protected replicas, including recovery after FWU.
+    if release_rse_fw:
+        info.update(enabled=False, state="firmware_managed")
+        return info
+    info["metadata_size"] = LEGACY_FWU_PRIVATE_METADATA_SIZE
     if not enabled:
         info["state"] = "disabled"
         return info
@@ -2077,7 +2089,7 @@ def init_rse_fwu_private_metadata(
         return info
     info["image_size"] = image_size
 
-    min_size = RSE_FWU_PRIVATE_METADATA_OFFSET + RSE_FWU_PRIVATE_METADATA_SIZE
+    min_size = RSE_FWU_PRIVATE_METADATA_OFFSET + LEGACY_FWU_PRIVATE_METADATA_SIZE
     if image_size < min_size:
         info["state"] = "error"
         info["error"] = f"image_too_small:{image_size}<0x{min_size:x}"
@@ -2085,7 +2097,7 @@ def init_rse_fwu_private_metadata(
 
     with rse_flash.open("r+b") as flash:
         flash.seek(RSE_FWU_PRIVATE_METADATA_OFFSET)
-        before = flash.read(RSE_FWU_PRIVATE_METADATA_SIZE)
+        before = flash.read(LEGACY_FWU_PRIVATE_METADATA_SIZE)
         boot_index = before[0]
         fwu_states = list(before[1 : 1 + RSE_FWU_COMPONENT_NUMBER])
         info["previous_boot_index"] = boot_index
@@ -2099,7 +2111,7 @@ def init_rse_fwu_private_metadata(
             info["boot_index"] = boot_index
             return info
 
-        metadata = bytes(RSE_FWU_PRIVATE_METADATA_SIZE)
+        metadata = bytes(LEGACY_FWU_PRIVATE_METADATA_SIZE)
         flash.seek(RSE_FWU_PRIVATE_METADATA_OFFSET)
         flash.write(metadata)
         flash.flush()
@@ -5122,9 +5134,10 @@ def write_result(
                 if args.rse_storage_direct_fastpath
                 else "",
                 "flash_layout": {
-                    "image_offset": hex(RSE_FLASH_IMG_SIZE),
-                    "ps_size": hex(RSE_FLASH_PS_SIZE),
-                    "its_size": hex(RSE_FLASH_ITS_SIZE),
+                    "image_offset": hex(RSE_BL2_OFFSET),
+                    "its_offset": hex(RSE_BOOT_FLASH_STORAGE_OFFSET),
+                    "ps_aliased": True,
+                    "its_size": hex(RSE_BOOT_FLASH_STORAGE_SIZE),
                 },
                 "fidelity_note": (
                     "keeps the Strata CFI model active; removes QEMU-to-SystemC "
@@ -5705,7 +5718,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-init-rse-fwu-metadata",
         action="store_true",
         help=(
-            "Do not initialize the per-run RSE flash FWU private metadata "
+            "Do not initialize the legacy TF-M FWU private metadata "
             "copy at offset 0x5000."
         ),
     )
@@ -5911,7 +5924,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "Enable the storage-safe fast path: ATU DMI, host-memory DMI, "
-            "RSE boot-flash DMI limited to 0x7000:0x260000, and AP flash "
+            "RSE boot-flash DMI limited to 0x7000:0x255000, and AP flash "
             "DMI limited to 0x7000:0x240000. Full-device boot-flash DMI is "
             "avoided because it can break TF-M ITS initialization."
         ),
@@ -6847,6 +6860,7 @@ def main(argv: list[str] | None = None) -> int:
     rse_fwu_private_metadata = init_rse_fwu_private_metadata(
         run_artifacts["rse_flash"],
         enabled=not args.no_init_rse_fwu_metadata,
+        release_rse_fw=args.release_rse_fw,
         writable_copy=copy or bool(flash_image_preparation.get("changed")),
     )
 

@@ -557,7 +557,7 @@ def test_run_qbox_yocto_qvp_uses_qboxconf_sysroot_defaults(tmp_path: Path) -> No
     assert "--post-login-probe" not in argv
     state_index = argv.index("--rse-flash-state")
     assert argv[state_index + 1] == str(
-        ROOT / "build/qbox-apollo-fvp/state/yocto-apollo-qvp/rse-flash-image.img"
+        ROOT / "build/qbox-apollo-fvp/state/yocto-apollo-qvp-rse-fw-v23/rse-flash-image.img"
     )
 
 

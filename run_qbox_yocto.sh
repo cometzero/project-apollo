@@ -1392,7 +1392,7 @@ fi
 if [[ -z "${RSE_STATE_DIR}" && ( "${DASHBOARD}" == 1 || "${MULTI_SESSION}" == 1 ) ]]; then
     RSE_STATE_DIR="${OUT_DIR}/state"
 fi
-RSE_STATE_DIR="${RSE_STATE_DIR:-${ROOT_DIR}/build/qbox-apollo-fvp/state/yocto-${MACHINE}}"
+RSE_STATE_DIR="${RSE_STATE_DIR:-${ROOT_DIR}/build/qbox-apollo-fvp/state/yocto-${MACHINE}-rse-fw-v23}"
 if [[ "${RESET_RSE_STATE}" == "1" && "${PERSIST_RSE_STATE}" != "1" ]]; then
     die "--reset-rse-state cannot be used with --no-persistent-rse-state"
 fi
