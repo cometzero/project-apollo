@@ -58,13 +58,7 @@ VIRTUALIZATION_EXCLUSIONS: Final[list[JsonObject]] = [
         "note": "DomU lifecycle requires Xen virtualization, Dom0, and BBMULTICONFIG domu.",
     },
 ]
-SYSTEMD_BOOT_EXCLUSION: Final[JsonObject] = {
-    "name": "test_01_systemd_boot",
-    "reason": "replaced_by_auto_ad_nexios_uki_boot",
-    "source_suite": "fvp-rd-aspen TEST_SUITES",
-}
 EXCLUDED_TEST_NAMES: Final = {
-    "test_01_systemd_boot",
     "test_40_virtualization",
     "test_41_rt_patch_presence",
 }
@@ -80,7 +74,7 @@ FUNCTIONAL_SINGLE_BOOT_SUITE: Final = [
     "test_00_fvp_boot",
     "test_00_linux_boot",
     "test_60_linux_connectivity",
-    "test_00_apollo_uki_boot",
+    "test_00_apollo_efi_boot",
     "test_10_safety_island",
     "test_10_safetydiagnostics_ssu_fmu",
     "test_20_aspen_ap_dsu",
@@ -213,7 +207,6 @@ def resolve_plan(manifest: JsonObject) -> JsonObject:
         skip_suites,
     )
     exclusions = [
-        SYSTEMD_BOOT_EXCLUSION,
         *VIRTUALIZATION_EXCLUSIONS,
         *_hsoc_exclusions(skip_suites, reason, HSOC_SKIP_SUITE_SOURCE),
         *_hsoc_exclusions(skip_extra, reason, HSOC_SKIP_EXTRA_SOURCE),
