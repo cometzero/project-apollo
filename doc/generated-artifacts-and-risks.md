@@ -124,7 +124,7 @@ release behavior.
 
 Historical kas flows applied solution-owned patches to external layers. For the
 active Apollo workspace, prefer moving durable external-layer behavior into
-`hsoc-stack/yocto/meta-hsoc-auto-solutions/dynamic-layers/` or
+`hsoc-stack/yocto/meta-hsoc-auto-solutions/` or
 `hsoc-stack/yocto/meta-hsoc-bsp/`. Direct edits in `layers/*` are easy to lose
 on a fresh checkout.
 

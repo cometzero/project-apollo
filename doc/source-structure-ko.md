@@ -110,7 +110,7 @@ components에 설치한다. 실행 deploy contract는 복사된 bundle이 아니
 - `layers/meta-zephyr/`
 
 외부 layer에 필요한 Apollo 전용 patch는 가능한 한
-`hsoc-stack/yocto/meta-hsoc-auto-solutions/dynamic-layers/` 또는
+`hsoc-stack/yocto/meta-hsoc-auto-solutions/` 또는
 `hsoc-stack/yocto/meta-hsoc-bsp/`로 옮긴다.
 
 ## Tool Source

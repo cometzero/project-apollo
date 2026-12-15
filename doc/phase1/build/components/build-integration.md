@@ -81,7 +81,7 @@ Arm 참조 machine/recipe를 재사용하면서 Apollo 소스, 플랫폼 설정,
 | 이미지 | [recipes-core/images](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images) | 제품/BSP/initramfs recipe·append |
 | 이미지 변환 | [auto-ad-nexios-uki-ab.bbclass](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/classes/auto-ad-nexios-uki-ab.bbclass) | UKI·cmdline·metadata·ESP 파일 |
 | 실행 계약 | [qboxboot.bbclass](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/classes/qboxboot.bbclass) | image와 native provider의 경로 기록 |
-| 조건부 통합 | [conf/layer.conf](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/layer.conf), [dynamic-layers](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/dynamic-layers) | `BBFILES_DYNAMIC`, priority 12 |
+| 제품 레시피 | [conf/layer.conf](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/layer.conf) | `BBFILES`로 `recipes-*/*/*.bb`와 `*.bbappend` 등록, priority 12 |
 
 ### Build Architecture
 
