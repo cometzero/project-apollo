@@ -116,11 +116,7 @@ def inspect_context(
         case unexpected:
             assert_never(unexpected)
     distro = local_conf.get("DISTRO") or _str(testdata, "DISTRO", "auto-ad-nexios")
-    distro_conf = parse_conf(
-        root
-        / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro"
-        / f"{distro}.conf"
-    )
+    validation_conf = parse_conf(root / "scripts/validation/fvp/testimage.conf")
     status = "ok" if testdata_path.is_file() and runtime_path.is_file() else "blocked"
     blockers = []
     if not testdata_path.is_file():
@@ -163,14 +159,14 @@ def inspect_context(
         "test_suites": words(_str(testdata, "TEST_SUITES")),
         "skip_suites": words(
             f"{_str(testdata, 'HSOC_RUN_TEST_SKIP_SUITES')} "
-            f"{distro_conf.get('HSOC_RUN_TEST_SKIP_SUITES', '')}"
+            f"{validation_conf.get('HSOC_RUN_TEST_SKIP_SUITES', '')}"
         ),
         "skip_extra_lanes": words(
             f"{_str(testdata, 'HSOC_RUN_TEST_SKIP_EXTRA_LANES')} "
-            f"{distro_conf.get('HSOC_RUN_TEST_SKIP_EXTRA_LANES', '')}"
+            f"{validation_conf.get('HSOC_RUN_TEST_SKIP_EXTRA_LANES', '')}"
         ),
         "test_fvp_devices": words(
-            distro_conf.get("TEST_FVP_DEVICES", "") or _str(testdata, "TEST_FVP_DEVICES")
+            validation_conf.get("TEST_FVP_DEVICES", "") or _str(testdata, "TEST_FVP_DEVICES")
         ),
         "test_target": _str(testdata, "TEST_TARGET"),
         "test_target_ip": _str(testdata, "TEST_TARGET_IP"),

@@ -131,7 +131,7 @@ def test_platform_devices_profile_selects_product_runtime_contract() -> None:
 def _oeqa_method_dependencies(module: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
     case = (
         WORKSPACE
-        / "hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases"
+        / "scripts/validation/fvp/lib/oeqa/runtime/cases"
         / f"{module}.py"
     )
     tree = ast.parse(case.read_text(encoding="utf-8"), filename=str(case))

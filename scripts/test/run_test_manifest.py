@@ -194,7 +194,7 @@ def inspect_manifest(inputs: ManifestInputs) -> JsonObject:
         return blocked_missing(inputs, fvpconf_path)
     testdata = read_json_object(testdata_path)
     distro = local_conf.get("DISTRO", str_field(testdata, "DISTRO"))
-    distro_conf = parse_conf(inputs.root / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro" / f"{distro}.conf")
+    validation_conf = parse_conf(inputs.root / "scripts/validation/fvp/testimage.conf")
     fvpconf = load_fvpconf(fvpconf_path)
     return {
         "status": "ok",
@@ -219,19 +219,19 @@ def inspect_manifest(inputs: ManifestInputs) -> JsonObject:
         "hsoc_run_test_skip_suites": json_strings(
             merged_words(
                 str_field(testdata, "HSOC_RUN_TEST_SKIP_SUITES"),
-                distro_conf.get("HSOC_RUN_TEST_SKIP_SUITES", ""),
+                validation_conf.get("HSOC_RUN_TEST_SKIP_SUITES", ""),
             )
         ),
         "hsoc_run_test_skip_extra_lanes": json_strings(
             merged_words(
                 str_field(testdata, "HSOC_RUN_TEST_SKIP_EXTRA_LANES"),
-                distro_conf.get("HSOC_RUN_TEST_SKIP_EXTRA_LANES", ""),
+                validation_conf.get("HSOC_RUN_TEST_SKIP_EXTRA_LANES", ""),
             )
         ),
-        "hsoc_run_test_skip_reason": str_field(testdata, "HSOC_RUN_TEST_SKIP_REASON") or distro_conf.get("HSOC_RUN_TEST_SKIP_REASON", ""),
+        "hsoc_run_test_skip_reason": str_field(testdata, "HSOC_RUN_TEST_SKIP_REASON") or validation_conf.get("HSOC_RUN_TEST_SKIP_REASON", ""),
         "test_fvp_devices": json_strings(
             words(
-                distro_conf.get("TEST_FVP_DEVICES", "")
+                validation_conf.get("TEST_FVP_DEVICES", "")
                 or str_field(testdata, "TEST_FVP_DEVICES")
             )
         ),

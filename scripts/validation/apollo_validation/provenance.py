@@ -156,17 +156,10 @@ def _shared_input(root: Path, path: Path) -> SharedInput:
 
 def _selector_path(root: Path, selector: str) -> Path:
     module = selector.split(".", maxsplit=1)[0]
-    candidates = tuple(
-        path
-        for layer in ("meta-hsoc-bsp", "meta-hsoc-auto-solutions")
-        if (
-            path := root
-            / f"hsoc-stack/yocto/{layer}/lib/oeqa/runtime/cases/{module}.py"
-        ).is_file()
-    )
-    if len(candidates) != 1:
+    path = root / f"scripts/validation/fvp/lib/oeqa/runtime/cases/{module}.py"
+    if not path.is_file():
         raise ProvenanceError("blocked_fvp_reference_shared_input_drift")
-    return candidates[0]
+    return path
 
 
 def _runtime_path(request: ProvenanceRequest, suffix: str) -> Path:

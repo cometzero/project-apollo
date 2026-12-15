@@ -50,8 +50,8 @@ SI_CL1_UART = "css.smb.si.cluster1_pl011_uart.uart_enable"
 def _bitbake_value(machine: str, image: str, variable: str) -> str:
     command = (
         "set +u; source layers/openembedded-core/oe-init-build-env build >/dev/null; "
-        f"set -u; MACHINE={machine} bitbake-getvar -r {image} "
-        f"--value {variable}"
+        f"set -u; MACHINE={machine} bitbake -R ../scripts/validation/fvp/testimage.conf -e {image} "
+        f"""| sed -n 's/^{variable}="\\(.*\\)"$/\\1/p'"""
     )
     result = subprocess.run(  # noqa: S602 - fixed matrix values only.
         ["bash", "-lc", command],
@@ -118,7 +118,7 @@ def test_profile_target_overrides_functional_fvp_target(
     assert "HSOCSingleSessionFVPTarget" not in text
 
 
-def test_default_bsp_functional_conf_preserves_bsp_manifest(
+def test_default_bsp_functional_conf_uses_standalone_suites(
     tmp_path: Path,
     monkeypatch: MonkeyPatch,
 ) -> None:
@@ -135,7 +135,7 @@ def test_default_bsp_functional_conf_preserves_bsp_manifest(
     manifest: JsonObject = {
         "machine": "apollo-fvp",
         "distro": "auto-ad-nexios",
-        "test_suites": ["test_00_bsp_boot", "test_01_bsp_ssh"],
+        "test_suites": ["unrelated_upstream_suite"],
     }
 
     result = write_conf(request, manifest)
@@ -143,7 +143,8 @@ def test_default_bsp_functional_conf_preserves_bsp_manifest(
     assert result.conf_path is not None
     text = result.conf_path.read_text(encoding="utf-8")
     assert 'TEST_TARGET = "HSOCBSPFVPTarget"' in text
-    assert 'TEST_SUITES = "test_00_bsp_boot test_01_bsp_ssh"' in text
+    assert f"require {tmp_path}/scripts/validation/fvp/testimage.conf" in text
+    assert "unrelated_upstream_suite" not in text
     assert "HSOCSingleSessionFVPTarget" not in text
 
 

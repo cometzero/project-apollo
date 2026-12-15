@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CASE = (
     ROOT
-    / "hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/runtime/cases"
+    / "scripts/validation/fvp/lib/oeqa/runtime/cases"
     / "test_73_power_mbpp.py"
 )
 

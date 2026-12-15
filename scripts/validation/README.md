@@ -4,8 +4,9 @@
 
 This directory owns the `run_test.sh` orchestration package, validation
 profiles and schema data. Its host tests live in `qa-tests/unittests`.
-FVP runtime tests use the owning Yocto
-layers through run-scoped OEQA configuration below `build/tests/`. QBox runtime
+FVP validation loads [testimage.conf](fvp/testimage.conf) through a run-specific
+BitBake `-R` file under `build/tests/`. The controllers and cases live in
+[fvp/lib/oeqa](fvp/lib/oeqa) and are excluded from normal image builds. QBox runtime
 profiles use the UART probes and evaluators in `scripts/run/qbox_validation/`.
 
 The current public profile set covers the Arm Zena CSS v2.2 run-time

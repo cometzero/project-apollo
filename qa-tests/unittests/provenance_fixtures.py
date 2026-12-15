@@ -47,16 +47,14 @@ def make_workspace(root: Path) -> None:
         root / "scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml",
         matrix.read_bytes(),
     )
-    for selector, layer in (
-        (SELECTORS[0], "meta-hsoc-bsp"),
-        (SELECTORS[1], "meta-hsoc-bsp"),
-    ):
+    for selector in SELECTORS:
         _write(
-            root / f"hsoc-stack/yocto/{layer}/lib/oeqa/runtime/cases/{selector}.py",
+            root / f"scripts/validation/fvp/lib/oeqa/runtime/cases/{selector}.py",
             f"# {selector}\n".encode(),
         )
     for relative in (
         "hsoc-stack/yocto/meta-hsoc-auto-solutions/.fixture",
+        "hsoc-stack/yocto/meta-hsoc-bsp/.fixture",
         "hsoc-stack/tools/qbox/.fixture",
         "hsoc-stack/tools/qbox-platform/.fixture",
         "hsoc-stack/tools/qemu/.fixture",
@@ -107,9 +105,9 @@ def reference_summary(root: Path) -> dict[str, JsonValue]:
         root / "scripts/validation/validation/arm-zena-css-v2.2-non-xen.yaml",
         profile_path,
         root
-        / "hsoc-stack/yocto/meta-hsoc-bsp/lib/oeqa/runtime/cases/test_00_bsp_boot.py",
+        / "scripts/validation/fvp/lib/oeqa/runtime/cases/test_00_bsp_boot.py",
         root
-        / "hsoc-stack/yocto/meta-hsoc-bsp/lib/oeqa/runtime/cases/test_64_bsp_pfdi.py",
+        / "scripts/validation/fvp/lib/oeqa/runtime/cases/test_64_bsp_pfdi.py",
     )
     shared: list[JsonValue] = [_blob_identity(root, path) for path in shared_paths]
     semantic: dict[str, JsonValue] = {

@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(
     0,
-    str(ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions/lib"),
+    str(ROOT / "scripts/validation/fvp/lib"),
 )
 
 from oeqa.controllers import hsocfvp_copy as sparse_copy  # noqa: E402

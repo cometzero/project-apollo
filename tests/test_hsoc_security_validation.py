@@ -9,12 +9,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 PSA_HELPER = (
     ROOT
-    / "hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/utils"
+    / "scripts/validation/fvp/lib/oeqa/utils"
     / "apollo_psa_validation.py"
 )
 CRYPTO_HELPER = (
     ROOT
-    / "hsoc-stack/yocto/meta-hsoc-auto-solutions/lib/oeqa/utils"
+    / "scripts/validation/fvp/lib/oeqa/utils"
     / "apollo_crypto_validation.py"
 )
 

@@ -18,7 +18,6 @@ def test_context_reports_apollo_cfg2_from_conf(tmp_path: Path) -> None:
                 'PC_CPUS_COUNT_DEFAULT = "4"',
                 'EXTRA_IMAGE_FEATURES:append = " baremetal"',
                 'EXTRA_IMAGE_FEATURES:append = " demos"',
-                'IMAGE_CLASSES += "testimage"',
                 'DISTRO ??= "auto-ad-nexios"',
             ]
         )
@@ -27,9 +26,9 @@ def test_context_reports_apollo_cfg2_from_conf(tmp_path: Path) -> None:
     )
     (conf / "bblayers.conf").write_text('BBLAYERS ?= " layer-a layer-b "\n', encoding="utf-8")
     (conf / "templateconf.cfg").write_text("template\n", encoding="utf-8")
-    distro = root / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro"
+    distro = root / "scripts/validation/fvp"
     distro.mkdir(parents=True)
-    (distro / "auto-ad-nexios.conf").write_text(
+    (distro / "testimage.conf").write_text(
         'TEST_FVP_DEVICES:apollo-fvp:auto-ad-nexios = "rtc watchdog networking virtiorng"\n',
         encoding="utf-8",
     )
@@ -55,6 +54,7 @@ def test_context_reports_apollo_cfg2_from_conf(tmp_path: Path) -> None:
     assert result["status"] == "ok"
     assert result["machine"] == "apollo-fvp"
     assert result["rd_aspen_variant"] == "cfg2"
+    assert result["test_fvp_devices"] == ["rtc", "watchdog", "networking", "virtiorng"]
     assert result["pc_cpus_count_default"] == 4
     assert {"baremetal", "demos"}.issubset(result["extra_image_features"])
     assert result["fvp_exe"] == "FVP_Zena_CSS_Cfg2"
@@ -87,9 +87,9 @@ def test_context_selects_bsp_image_artifacts(tmp_path: Path) -> None:
     )
     (conf / "bblayers.conf").write_text("", encoding="utf-8")
     (conf / "templateconf.cfg").write_text("template\n", encoding="utf-8")
-    distro = tmp_path / "hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/distro"
+    distro = tmp_path / "scripts/validation/fvp"
     distro.mkdir(parents=True)
-    (distro / "auto-ad-nexios.conf").write_text("", encoding="utf-8")
+    (distro / "testimage.conf").write_text("", encoding="utf-8")
     deploy = tmp_path / "build/tmp/deploy/images/apollo-fvp"
     deploy.mkdir(parents=True)
     stem = deploy / "nexios-bsp-initramfs-apollo-fvp"

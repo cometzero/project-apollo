@@ -15,7 +15,6 @@ def test_bsp_metadata_contract_files_exist() -> None:
         auto_layer / "recipes-core/initrdscripts/nexios-bsp-init/init",
         auto_layer
         / "recipes-core/initrdscripts/nexios-bsp-init/nexios-bsp-selftest",
-        auto_layer / "lib/oeqa/runtime/cases/test_01_bsp_ssh.py",
         bsp_layer / "files/wic/apollo-fvp-nexios-bsp-initramfs.wks.in",
         bsp_layer / "files/wic/apollo-qvp-nexios-bsp-initramfs.wks.in",
     )
@@ -45,15 +44,15 @@ def test_bsp_image_and_init_provide_ssh_over_user_networking() -> None:
 
 
 def test_bsp_default_oeqa_suite_requires_ssh_uname() -> None:
-    auto_layer = ROOT / "hsoc-stack/yocto/meta-hsoc-auto-solutions"
-    distro = (auto_layer / "conf/distro/auto-ad-nexios.conf").read_text(
+    validation = ROOT / "scripts/validation/fvp"
+    distro = (validation / "testimage.conf").read_text(
         encoding="utf-8"
     )
-    controller = (auto_layer / "lib/oeqa/controllers/hsocfvp.py").read_text(
+    controller = (validation / "lib/oeqa/controllers/hsocfvp.py").read_text(
         encoding="utf-8"
     )
     ssh_case = (
-        auto_layer / "lib/oeqa/runtime/cases/test_01_bsp_ssh.py"
+        validation / "lib/oeqa/runtime/cases/test_01_bsp_ssh.py"
     ).read_text(encoding="utf-8")
 
     assert (

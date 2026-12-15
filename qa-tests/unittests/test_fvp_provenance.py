@@ -215,7 +215,7 @@ def test_shared_git_blob_drift_rejects(
     # Given: shared OEQA source changed after FVP evidence was recorded.
     make_workspace(tmp_path)
     reference = write_reference(tmp_path)
-    shared = tmp_path / "hsoc-stack/yocto/meta-hsoc-bsp/lib/oeqa/runtime/cases/test_64_bsp_pfdi.py"
+    shared = tmp_path / "scripts/validation/fvp/lib/oeqa/runtime/cases/test_64_bsp_pfdi.py"
     shared.write_text("# drifted\n", encoding="utf-8")
 
     # When: the QBox gate compares current committed inputs.
