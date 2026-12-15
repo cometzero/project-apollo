@@ -23,7 +23,7 @@ from qbox_dtb import LEGACY_DTB, read_dtb_config, resolve_cpu_count
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--bsp", action="store_true", help="use BSP initramfs and boot/misc WIC")
+    p.add_argument("--bsp", action="store_true", help="use BSP initramfs and EFI WIC")
     p.add_argument("--build-dir", type=Path, default=ROOT / "build")
     p.add_argument("--deploy-dir", type=Path)
     p.add_argument("--provider", type=Path, help="qemu-apollo-native deployment manifest")
@@ -66,9 +66,12 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
         library_path = manifest.get("library_path", [])
         environment["LD_LIBRARY_PATH"] = ":".join(library_path) if isinstance(library_path, list) else library_path
     image = "nexios-bsp-initramfs" if args.bsp else "nexios-image"
-    initrd_name = "nexios-bsp-initramfs" if args.bsp else "nexios-initramfs-image"
     kernel = required(args.kernel or deploy / "Image", "Linux Image")
-    initrd = required(args.initrd or deploy / f"{initrd_name}-apollo-qvp.cpio.gz", "initramfs")
+    initrd = args.initrd
+    if args.bsp and not initrd:
+        initrd = deploy / f"{image}-apollo-qvp.cpio.gz"
+    if initrd:
+        initrd = required(initrd, "initramfs")
     disk = required(args.rootfs or deploy / f"{image}-apollo-qvp.wic", "rootfs disk")
     selected_dtb, configured_cpus = read_dtb_config(
         args.qboxconf or deploy / f"{image}-apollo-qvp.qboxconf"
@@ -83,7 +86,7 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
         ).strip()
         bootargs = re.sub(r"\bnr_cpus=\d+\b", f"nr_cpus={cpus}", bootargs)
         if not args.bsp:
-            bootargs += " rootwait root=PARTLABEL=rootro_a ro"
+            bootargs += " rootwait root=PARTLABEL=rootfs rw"
     bootargs = bootargs or ""
     machine = "apollo-qvp" + (",i2s-dma=off" if args.i2s_mode == "pio" else "")
     command = [str(executable), "-machine", machine, "-accel", "tcg",
@@ -92,7 +95,7 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
                "-mon", "chardev=hmp,mode=readline",
                "-chardev", "stdio,id=uart,signal=off",
                "-serial", "chardev:uart", "-kernel", str(kernel),
-               "-initrd", str(initrd), "-append", bootargs,
+               *(["-initrd", str(initrd)] if initrd else []), "-append", bootargs,
                "-drive", f"if=none,id=rootfs,format=raw,file={str(out / 'rootfs.wic').replace(',', ',,')}",
                "-device", "virtio-blk-device,drive=rootfs,bus=virtio-mmio-bus.0",
                "-netdev", args.netdev,

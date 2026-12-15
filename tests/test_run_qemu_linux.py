@@ -105,7 +105,6 @@ time.sleep(20)
 @pytest.mark.parametrize("bsp", [True, False])
 def test_plan_selects_matching_images_without_writes(tmp_path, bsp):
     for name in ("Image", "qemu", "nexios-bsp-initramfs-apollo-qvp.cpio.gz",
-                 "nexios-initramfs-image-apollo-qvp.cpio.gz",
                  "nexios-bsp-initramfs-apollo-qvp.wic", "nexios-image-apollo-qvp.wic"):
         (tmp_path / name).touch()
     args = runner.parser().parse_args([
@@ -173,8 +172,9 @@ def test_saturn_input_is_unchanged_and_cpu_count_is_forwarded(tmp_path, saturn_d
 @pytest.mark.parametrize("cpus", [4, 16])
 def test_plan_uses_manifest_population_without_legacy_dtb(tmp_path, saturn_dtb, bsp, cpus):
     image = "nexios-bsp-initramfs" if bsp else "nexios-image"
-    initrd = "nexios-bsp-initramfs" if bsp else "nexios-initramfs-image"
-    for name in ("Image", "qemu", f"{image}-apollo-qvp.wic", f"{initrd}-apollo-qvp.cpio.gz"):
+    if bsp:
+        (tmp_path / f"{image}-apollo-qvp.cpio.gz").touch()
+    for name in ("Image", "qemu", f"{image}-apollo-qvp.wic"):
         (tmp_path / name).touch()
     saturn_dtb.unlink()
     selected = tmp_path / f"selected-{cpus}.dtb"
@@ -192,6 +192,7 @@ def test_plan_uses_manifest_population_without_legacy_dtb(tmp_path, saturn_dtb, 
     ])
     plan = runner.make_plan(args, tmp_path / "out")
     assert plan["source_dtb"] == str(selected)
+    assert bool(plan["initrd"]) == bsp
     assert plan["cpus"] == cpus
     assert f"nr_cpus={cpus}" in plan["bootargs"]
     assert not (tmp_path / "out").exists()

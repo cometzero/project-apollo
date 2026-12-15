@@ -1,9 +1,9 @@
 # Apollo Linux on standalone QEMU
 
-`run_qemu_linux.sh` boots the deployed Apollo Linux kernel and product
-dm-verity initramfs with a private copy of `nexios-image-apollo-qvp.wic`.
-`--bsp` selects the original `nexios-bsp-initramfs` cpio and boot/misc WIC;
-the BSP root remains in RAM. Neither mode modifies the deployed images.
+`run_qemu_linux.sh` boots the deployed Apollo Linux kernel with
+`root=PARTLABEL=rootfs rw` on a private copy of `nexios-image-apollo-qvp.wic`.
+`--bsp` selects the original `nexios-bsp-initramfs` cpio and EFI WIC.
+The BSP root remains in RAM. Neither mode modifies the deployed images.
 
 AutoSD boots only through `run_qbox_autosd.sh`; this launcher supports
 product and BSP direct Linux boot. See [AutoSD](autosd-apollo-linux.md).
