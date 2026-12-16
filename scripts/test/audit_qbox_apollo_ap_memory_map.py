@@ -35,11 +35,9 @@ SI0_MMAP_REL_PATH: Final = (
     "hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/"
     "apollo-fvp/si0_ramfw/include/si0_mmap.h"
 )
-EXPECTED_HIGH_DRAM_BASE: Final = 0x20000000000
-EXPECTED_HIGH_DRAM_SIZE: Final = 0x80000000
-AP_PROGRAMMER_MODEL_HIGH_DRAM_BASE: Final = 0x880000000
-EXPECTED_HIGH_DRAM_DTS_CELLS: Final = "<0x200 0x00000000 0x0 0x80000000>"
-AP_PROGRAMMER_MODEL_HIGH_DRAM_DTS_CELLS: Final = "<0x8 0x80000000 0x0 0x80000000>"
+EXPECTED_HIGH_DRAM_BASE: Final = 0x880000000
+EXPECTED_HIGH_DRAM_SIZE: Final = 0x580000000
+EXPECTED_HIGH_DRAM_DTS_CELLS: Final = "<0x8 0x80000000 0x5 0x80000000>"
 FINAL_REQUIRED_CLASSIFICATIONS: Final[set[str]] = {
     "covered",
     "partial_model",
@@ -100,7 +98,6 @@ AP_FMU_IMPLEMENTATION_PLAN: Final[tuple[dict[str, str | int], ...]] = (
 )
 T12_DOC_REQUIRED_CONCEPTS: Final[tuple[tuple[str, tuple[str, ...]], ...]] = (
     ("ap_programmer_model_high_dram_0x08_8000_0000", ("0x08_8000_0000", "0x880000000")),
-    ("fvp_high_dram_bank1_0x200_0000_0000", ("0x200_0000_0000", "0x20000000000")),
     ("ap_sid", ("AP SID",)),
     ("rgic2lgic_messreg", ("RGIC2LGIC_MESSREG", "RGIC2LGIC")),
     ("app_subsystem_fmu", ("APP subsystem FMU",)),
@@ -178,7 +175,7 @@ EXPECTED_ROWS: Final[tuple[MapRow, ...]] = (
     MapRow("SMMU+NI-710AE GPV + PCIe CTRL+PHY", 0x1C0000000, 0x60000000, "required_now"),
     MapRow("AP Memory Expansion 2", 0x600000000, 0x200000000, "deferred_epic"),
     MapRow("Debug Memory Map", 0x800000000, 0x080000000, "deferred_epic"),
-    MapRow("DRAM high", 0x880000000, 0x580000000, "deferred_epic"),
+    MapRow("DRAM high", 0x880000000, 0x580000000, "required_now"),
 )
 FAIL_IF_MISSING: Final[set[str]] = {
     "SID",
@@ -194,7 +191,6 @@ PARTIAL_MODEL_ROWS: Final[dict[str, str]] = {
     "System Management Domain Access Region": "QBox models the AP ATU translation aperture used by the current full-system path.",
     "DRAM low": "QBox backs the current bootable low DRAM extent and leaves the top carveout unbacked.",
     "SMMU+NI-710AE GPV + PCIe CTRL+PHY": "QBox models the AP SMMU subwindow; NI-710AE GPV and PCIe CTRL/PHY remain deferred.",
-    "DRAM high": "QBox backs the current FVP-compatible 2 GiB high DRAM bank at the multichip DRAM aperture base.",
 }
 WATCHED_OBJECTS: Final[set[str]] = {
     "pinctrl_peri0",
@@ -202,7 +198,7 @@ WATCHED_OBJECTS: Final[set[str]] = {
     "host_ap_shared_sram",
     "host_ap_dram1", "host_ap_dram2", "ap_primary_uart", "ap_secure_uart",
     "ap_watchdog_0", "ap_secure_wdog",
-    "ap_timer_mem", "ap_gic", "ap_gic_its", "ap_smmu_0",
+    "ap_timer_mem", "ap_gic_multiview", "ap_smmu_0",
     "ap_virtioblk_0", "ap_virtioblk_1", "ap_virtioblk_2", "ap_virtioblk_3",
     "ap_virtionet_0", "ap_virtiorng_0", "ap_rtc_0", "host_ap_atu",
     "host_ap_si_ns_scmi_mhu_pbx", "host_ap_si_ns_scmi_mhu_mbx",
@@ -232,7 +228,7 @@ REQUIRED_AP_VIEW_BINDINGS: Final[dict[str, tuple[tuple[str, str], ...]]] = {
         ("ap_cl2_ni710ae_fmu", "target_socket"),
         ("ap_cl3_ni710ae_fmu", "target_socket"),
     ),
-    "GIC": (("ap_gic", "dist_iface"), ("ap_gic", "redist_iface_*"), ("ap_gic_its", "mem")),
+    "GIC": (("ap_gic_multiview", "view1_dist"), ("ap_gic_multiview", "view1_redists"), ("ap_gic_multiview", "its")),
     "AP Memory Expansion": (
         ("pinctrl_peri0", "target_socket"),
         ("pinctrl_peri1", "target_socket"),
@@ -866,13 +862,7 @@ def high_dram_value_check(
     name: str, path: str, line: int | None, actual: int | None
 ) -> dict[str, str | int | bool | None]:
     fvp_compatible = actual == EXPECTED_HIGH_DRAM_BASE
-    issue = (
-        None
-        if fvp_compatible
-        else "ap_programmer_model_high_dram_base"
-        if actual == AP_PROGRAMMER_MODEL_HIGH_DRAM_BASE
-        else "unexpected_high_dram_base"
-    )
+    issue = None if fvp_compatible else "unexpected_high_dram_base"
     return {
         "name": name,
         "path": path,
@@ -881,7 +871,7 @@ def high_dram_value_check(
         "issue": issue,
         "current_value": hex_or_missing(actual),
         "expected_value": f"0x{EXPECTED_HIGH_DRAM_BASE:x}",
-        "ap_programmer_model_value": f"0x{AP_PROGRAMMER_MODEL_HIGH_DRAM_BASE:x}",
+        "ap_programmer_model_value": f"0x{EXPECTED_HIGH_DRAM_BASE:x}",
         "fvp_compatible": fvp_compatible,
     }
 
@@ -890,7 +880,7 @@ def high_dram_inventory(root: Path) -> list[dict[str, str | int | bool | None]]:
     platform, locations = evaluated_platform(root / APOLLO_REL)
     location = locations.get("platform.host_ap_dram2", {})
     config_path = APOLLO_REL + "/" + location.get("path", "unknown").removeprefix("./")
-    dram_base = platform.get("host_ap_dram2", {}).get("target_socket", {}).get("address")
+    dram = platform.get("host_ap_dram2", {}).get("target_socket", {})
     dts_path = (
         "hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/"
         "apollo-fvp.dts"
@@ -901,34 +891,33 @@ def high_dram_inventory(root: Path) -> list[dict[str, str | int | bool | None]]:
     dts_high = normalized_cells(dts_cells[1]) if len(dts_cells) > 1 else "missing"
     dts_base = None if dts_high == "missing" else dts_cell_address(dts_high)
     dts_fvp_compatible = dts_cells_equal(dts_high, EXPECTED_HIGH_DRAM_DTS_CELLS)
-    dts_programmer_model = dts_cells_equal(
-        dts_high, AP_PROGRAMMER_MODEL_HIGH_DRAM_DTS_CELLS
-    )
     return [
         high_dram_value_check(
             "full_system_host_ap_dram2_base",
             config_path,
             location.get("line"),
-            dram_base,
+            dram.get("address"),
         ),
+        {
+            "name": "full_system_host_ap_dram2_size",
+            "path": config_path,
+            "line": location.get("line"),
+            "passed": dram.get("size") == EXPECTED_HIGH_DRAM_SIZE,
+            "current_value": hex_or_missing(dram.get("size")),
+            "expected_value": f"0x{EXPECTED_HIGH_DRAM_SIZE:x}",
+        },
         {
             "name": "linux_dts_high_memory_cells",
             "path": dts_path,
             "line": None if dts_node is None or len(dts_cells) <= 1 else line_for_offset(dts, dts.find(dts_cells[1], dts_node.start("body"))),
             "passed": dts_fvp_compatible,
-            "issue": (
-                None
-                if dts_fvp_compatible
-                else "ap_programmer_model_high_dram_dts_cells"
-                if dts_programmer_model
-                else "unexpected_high_dram_dts_cells"
-            ),
+            "issue": None if dts_fvp_compatible else "unexpected_high_dram_dts_cells",
             "current_value": hex_or_missing(dts_base),
             "current_cells": dts_high,
             "expected_value": f"0x{EXPECTED_HIGH_DRAM_BASE:x}",
             "expected_size": f"0x{EXPECTED_HIGH_DRAM_SIZE:x}",
             "expected_cells": EXPECTED_HIGH_DRAM_DTS_CELLS,
-            "ap_programmer_model_cells": AP_PROGRAMMER_MODEL_HIGH_DRAM_DTS_CELLS,
+            "ap_programmer_model_cells": EXPECTED_HIGH_DRAM_DTS_CELLS,
             "fvp_compatible": dts_fvp_compatible,
         },
     ]
