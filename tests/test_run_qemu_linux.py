@@ -21,7 +21,7 @@ sys.path.pop(0)
 @pytest.fixture(autouse=True)
 def saturn_dtb(tmp_path):
     source = '/dts-v1/; / { chosen { bootargs = "console=ttyAMA0,115200 mem=4064M nr_cpus=4 rdinit=/init"; }; };'
-    path = tmp_path / "apollo-qvp-saturn-v.dtb"
+    path = tmp_path / "apollo-qvp.dtb"
     subprocess.run(["dtc", "-I", "dts", "-O", "dtb", "-o", str(path)],
                    input=source, text=True, check=True)
     return path
@@ -144,7 +144,7 @@ def test_i2s_mode_selects_machine_dt(tmp_path, mode):
     machine = plan["command"][plan["command"].index("-machine") + 1]
     assert machine == ("apollo-qvp,i2s-dma=off" if mode == "pio" else "apollo-qvp")
     args.dtb = tmp_path / "external.dtb"
-    args.dtb.write_bytes((tmp_path / "apollo-qvp-saturn-v.dtb").read_bytes())
+    args.dtb.write_bytes((tmp_path / "apollo-qvp.dtb").read_bytes())
     override = runner.make_plan(args, tmp_path / "private")
     assert override["command"][-2:] == ["-dtb", str(args.dtb)]
 
@@ -178,7 +178,7 @@ def test_plan_uses_manifest_population_without_legacy_dtb(tmp_path, saturn_dtb, 
         (tmp_path / name).touch()
     saturn_dtb.unlink()
     selected = tmp_path / f"selected-{cpus}.dtb"
-    source = '/dts-v1/; / { chosen { bootargs = "console=ttyAMA0 nr_cpus=4"; }; cpus { '
+    source = '/dts-v1/; / { chosen { }; cpus { '
     source += " ".join(f'cpu@{cpu:x} {{ device_type = "cpu"; }};' for cpu in range(cpus))
     source += ' }; };'
     subprocess.run(["dtc", "-I", "dts", "-O", "dtb", "-o", str(selected)],
@@ -195,6 +195,8 @@ def test_plan_uses_manifest_population_without_legacy_dtb(tmp_path, saturn_dtb, 
     assert bool(plan["initrd"]) == bsp
     assert plan["cpus"] == cpus
     assert f"nr_cpus={cpus}" in plan["bootargs"]
+    assert "mem=4064M" in plan["bootargs"]
+    assert ("root=PARTLABEL=rootfs" in plan["bootargs"]) == (not bsp)
     assert not (tmp_path / "out").exists()
 
 @pytest.mark.parametrize("option", ['--autosd', '--uki', '--uboot', '--ukiboot-dir', '--native-autosd-disk', '--native-autosd-mode', '--reuse-autosd-disk'])

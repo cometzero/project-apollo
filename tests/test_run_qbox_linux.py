@@ -171,7 +171,7 @@ def make_deploy(monkeypatch, tmp_path):
                         lambda *a, **kw: "console=ttyAMA0,115200 mem=4064M nr_cpus=4 rdinit=/init")
     for name in (
         "Image",
-        "apollo-qvp-saturn-v.dtb",
+        "apollo-qvp.dtb",
         "platforms-vp",
         "platform.lua",
         "nexios-image-apollo-qvp.qboxconf",
@@ -248,8 +248,8 @@ def test_dtb_selection_preserves_override_and_manifest_priority(
     monkeypatch, tmp_path, capsys, selection,
 ):
     argv = make_deploy(monkeypatch, tmp_path)
-    canonical = tmp_path / "apollo-qvp-saturn-v.dtb"
-    legacy = tmp_path / "apollo-qvp.dtb"
+    canonical = tmp_path / "apollo-qvp.dtb"
+    legacy = tmp_path / "alternate.dtb"
     legacy.symlink_to(canonical.name)
     explicit = tmp_path / "profile.dtb"
     explicit.touch()

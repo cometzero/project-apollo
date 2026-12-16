@@ -18,7 +18,7 @@ import sys
 import time
 
 from run_qbox_linux import ROOT, console, required, start_tmux
-from qbox_dtb import LEGACY_DTB, read_dtb_config, resolve_cpu_count
+from qbox_dtb import direct_bootargs, DEFAULT_DTB, read_dtb_config, resolve_cpu_count
 
 
 def parser() -> argparse.ArgumentParser:
@@ -32,7 +32,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--kernel", type=Path)
     p.add_argument("--initrd", type=Path)
     p.add_argument("--rootfs", type=Path)
-    p.add_argument("--dtb", type=Path, help="override the deployed Saturn device tree")
+    p.add_argument("--dtb", type=Path, help="override the deployed Apollo device tree")
     p.add_argument("--i2s-mode", choices=("dma", "pio"), default="dma",
                    help="I2S transfer mode configured by QEMU (default: dma)")
     p.add_argument("--cpus", type=int, choices=range(1, 17),
@@ -76,18 +76,10 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
     selected_dtb, configured_cpus = read_dtb_config(
         args.qboxconf or deploy / f"{image}-apollo-qvp.qboxconf"
     )
-    dtb = required(args.dtb or selected_dtb or deploy / LEGACY_DTB, "Saturn DTB")
+    dtb = required(args.dtb or selected_dtb or deploy / DEFAULT_DTB, "Apollo DTB")
     cpus = resolve_cpu_count(args.cpus, configured_cpus, dtb,
                              explicit_dtb=args.dtb is not None)
-    bootargs = args.bootargs
-    if not bootargs:
-        bootargs = subprocess.check_output(
-            ["fdtget", str(dtb), "/chosen", "bootargs"], text=True,
-        ).strip()
-        bootargs = re.sub(r"\bnr_cpus=\d+\b", f"nr_cpus={cpus}", bootargs)
-        if not args.bsp:
-            bootargs += " rootwait root=PARTLABEL=rootfs rw"
-    bootargs = bootargs or ""
+    bootargs = args.bootargs or direct_bootargs(dtb, cpus, args.bsp)
     machine = "apollo-qvp" + (",i2s-dma=off" if args.i2s_mode == "pio" else "")
     command = [str(executable), "-machine", machine, "-accel", "tcg",
                "-smp", str(cpus), "-m", args.memory, "-display", "none",

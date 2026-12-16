@@ -10,7 +10,7 @@ from scripts.run.qbox_dtb import deployment_dtb, read_dtb_config, resolve_cpu_co
 
 
 def test_missing_or_unpopulated_manifest_keeps_legacy_selection(tmp_path):
-    expected = tmp_path / "apollo-qvp-saturn-v.dtb"
+    expected = tmp_path / "apollo-qvp.dtb"
     assert deployment_dtb(tmp_path, "nexios-image") == expected
     (tmp_path / "nexios-image-apollo-qvp.qboxconf").write_text("{}")
     assert deployment_dtb(tmp_path, "nexios-image") == expected
@@ -23,7 +23,7 @@ def test_manifest_selects_its_named_dtb_without_guessing_from_existing_files(tmp
     conf = tmp_path / "nexios-image-apollo-qvp.qboxconf"
     conf.write_text(json.dumps({"images": {key: "selected-4cpus.dtb"},
                                 "env": {"QBOX_APOLLO_NUM_CPUS": "4"}}))
-    (tmp_path / "apollo-qvp-saturn-v.dtb").write_bytes(b"stale")
+    (tmp_path / "apollo-qvp.dtb").write_bytes(b"stale")
     assert read_dtb_config(conf) == (tmp_path / "selected-4cpus.dtb", 4)
     assert deployment_dtb(tmp_path, "nexios-image") == tmp_path / "selected-4cpus.dtb"
 

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import subprocess
 
 
-LEGACY_DTB = "apollo-qvp-saturn-v.dtb"
+DEFAULT_DTB = "apollo-qvp.dtb"
 
 
 def read_dtb_config(conf: Path) -> tuple[Path | None, int | None]:
@@ -39,7 +40,7 @@ def read_dtb_config(conf: Path) -> tuple[Path | None, int | None]:
 
 def deployment_dtb(deploy: Path, image: str) -> Path:
     selected, _ = read_dtb_config(deploy / f"{image}-apollo-qvp.qboxconf")
-    return selected if selected is not None else deploy / LEGACY_DTB
+    return selected if selected is not None else deploy / DEFAULT_DTB
 
 
 def resolve_cpu_count(requested: int | None, configured: int | None,
@@ -62,3 +63,12 @@ def resolve_cpu_count(requested: int | None, configured: int | None,
     if actual != count:
         raise ValueError(f"DTB {dtb} describes {actual} CPUs; requested {count}")
     return count
+
+def direct_bootargs(dtb: Path, cpus: int, bsp: bool) -> str:
+    """Supply the command line normally provided by the EFI boot entry."""
+    default = "console=ttyAMA0,115200 earlycon=pl011,0x1a400000 mem=4064M nr_cpus=4 rdinit=/init"
+    args = subprocess.check_output(
+        ["fdtget", "-d", default, str(dtb), "/chosen", "bootargs"], text=True,
+    ).strip()
+    args = re.sub(r"\bnr_cpus=\d+\b", f"nr_cpus={cpus}", args)
+    return args if bsp else args + " rootwait root=PARTLABEL=rootfs rw"

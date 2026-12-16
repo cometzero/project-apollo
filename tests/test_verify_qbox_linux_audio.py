@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/test/verify_qbox_linux_audio.py"
 
 
-@pytest.mark.parametrize("selected", [None, "apollo-qvp-saturn-v-4cpus.dtb", "apollo-qvp-saturn-v.dtb"])
+@pytest.mark.parametrize("selected", [None, "alternate.dtb", "apollo-qvp.dtb"])
 @pytest.mark.parametrize("explicit", [False, True])
 def test_audio_cli_uses_bsp_selected_dtb(tmp_path, monkeypatch, selected, explicit):
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
@@ -31,5 +31,5 @@ def test_audio_cli_uses_bsp_selected_dtb(tmp_path, monkeypatch, selected, explic
         command += ["--dtb", str(override)]
     monkeypatch.setattr(sys, "argv", command)
     args = module.parse_args()
-    assert args.dtb == (override if explicit else deploy / (selected or "apollo-qvp-saturn-v.dtb"))
+    assert args.dtb == (override if explicit else deploy / (selected or "apollo-qvp.dtb"))
     assert not args.out_dir.exists()

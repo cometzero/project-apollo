@@ -21,7 +21,7 @@ import tty
 ROOT = Path(__file__).resolve().parents[2]
 from qbox_load_stats import LoadStats, add_arguments as add_stats_arguments, interval_from_args, drain_output
 from qbox_monitor_manifest import monitor_plan, monitor_environment, preflight as monitor_preflight, update_runtime, prepare_qmp
-from qbox_dtb import resolve_cpu_count
+from qbox_dtb import DEFAULT_DTB, direct_bootargs, resolve_cpu_count
 
 
 def parser() -> argparse.ArgumentParser:
@@ -414,7 +414,7 @@ def main() -> int:
     env = provider_environment(qboxconf, args.build_dir.absolute())
     kernel = required(args.kernel or deploy / "Image", "Linux Image")
     dtb = required(
-        args.dtb or Path(env.get("QBOXCONF_IMAGE_AP_DTB") or deploy / "apollo-qvp-saturn-v.dtb"),
+        args.dtb or Path(env.get("QBOXCONF_IMAGE_AP_DTB") or deploy / DEFAULT_DTB),
         "Linux DTB",
     )
     configured_cpus = env.get("QBOXCONF_APOLLO_NUM_CPUS")
@@ -440,15 +440,7 @@ def main() -> int:
         / ("linux-" + time.strftime("%Y%m%d-%H%M%S") + f"-{os.getpid()}")
     ).absolute()
     disk = out / "rootfs.wic" if args.copy_disk else rootfs
-    bootargs = args.bootargs
-    if not bootargs:
-        bootargs = subprocess.check_output(
-            ["fdtget", str(dtb), "/chosen", "bootargs"], text=True,
-        ).strip()
-        if not args.bsp:
-            bootargs += " rootwait root=PARTLABEL=rootfs rw"
-        # The selected DT and model population were checked above.
-        bootargs = re.sub(r"\bnr_cpus=\d+\b", f"nr_cpus={args.cpus}", bootargs)
+    bootargs = args.bootargs or direct_bootargs(dtb, args.cpus, args.bsp)
     stats_enabled = interval_from_args(args) is not None
     monitor = monitor_plan(args.monitor or args.qmp or stats_enabled, args.monitor_port, out, cpus=args.cpus)
     launch_env = {

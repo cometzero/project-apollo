@@ -16,7 +16,7 @@ from scripts.run.qbox_validation.types import ConsoleSnapshot
 
 @pytest.mark.parametrize(
     ("artifact_root", "basename"),
-    [("local-apollo-qvp", "apollo-qvp-saturn-v.dtb"),
+    [("local-apollo-qvp", "apollo-qvp.dtb"),
      ("local-apollo-fvp", "apollo-fvp.dtb")],
 )
 def test_default_dtb_identity_follows_machine(artifact_root: str, basename: str) -> None:
