@@ -30,7 +30,7 @@ HIPC에서는 `RPROC_DETACHED` 상태의 CL1에 연결한다. Linux가 CL1 부�
 
 | Source area | 대표 파일 | Apollo에서의 역할 |
 |---|---|---|
-| DT / 구성 | [apollo-qvp-saturn-v.dts](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts), [apollo_qvp_defconfig](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/configs/apollo_qvp_defconfig) | `apollo.dtsi → apollo-qvp.dtsi → board .dts`; 주소·IRQ·mailbox·활성 장치와 RT 구성 |
+| DT / 구성 | [apollo-qvp.dts](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts), [apollo_qvp_defconfig](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/configs/apollo_qvp_defconfig) | `apollo.dtsi → apollo-qvp.dtsi → board .dts`; 주소·IRQ·mailbox·활성 장치와 RT 구성 |
 | CPU / 성능 | [arch/arm64/kernel/psci.c](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/kernel/psci.c), [drivers/cpufreq/scmi-cpufreq.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/cpufreq/scmi-cpufreq.c) | 표준 PSCI/SCMI core에 플랫폼 DT를 결합 |
 | 펌웨어 transport | [arm_ffa/driver.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_ffa/driver.c), [arm_scmi/transports/mailbox.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/transports/mailbox.c), [arm_mhuv3.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c) | FF-A ABI와 SCMI mailbox/doorbell 구현 |
 | QVP 장치 접점 | [arm-dma350.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/dma/arm-dma350.c), [pcie-qbox-ep.c](../../../../hsoc-stack/components/primary_compute/linux/drivers/pci/controller/pcie-qbox-ep.c) | DMAengine 및 QBox EPC의 MMIO·IRQ 경계 |
@@ -42,7 +42,7 @@ HIPC에서는 `RPROC_DETACHED` 상태의 CL1에 연결한다. Linux가 CL1 부�
 |---|---|
 | Recipe / include | `virtual/kernel=linux-yocto-rt`; [linux-yocto-rt_6.18.bb](../../../../arm-zena-css/yocto/meta-zena-css-bsp/recipes-kernel/linux/linux-yocto-rt_6.18.bb) → [linux-yocto.inc](../../../../layers/poky/meta/recipes-kernel/linux/linux-yocto.inc), HSOC bbappend → [QVP include](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-qvp.inc) → common |
 | Source / build | [common include](../../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc)의 `externalsrc`: `${S}=hsoc-stack/components/primary_compute/linux`, `${B}=${WORKDIR}/build` |
-| 구성 task | `do_kernel_configme()`가 `apollo_qvp_defconfig` 및 선택 fragment를 적용; `KCONFIG_MODE=alldefconfig`. OS DTB는 `hsoc/apollo-qvp-saturn-v.dtb` |
+| 구성 task | `do_kernel_configme()`가 `apollo_qvp_defconfig` 및 선택 fragment를 적용; `KCONFIG_MODE=alldefconfig`. OS DTB는 `hsoc/apollo-qvp.dtb` |
 | Toolchain / 선행 입력 | AArch64 kernel ABI; [kernel-arch](../../../../layers/poky/meta/classes-recipe/kernel-arch.bbclass)의 `KERNEL_CC/KERNEL_LD`, `CROSS_COMPILE=${TARGET_PREFIX}`. cross compiler/binutils·`bc/bison-native`; BTF 구성 전 `pahole-native:do_populate_sysroot` |
 | Task / 후속 빌드 | [kernel class](../../../../layers/poky/meta/classes-recipe/kernel.bbclass): `do_compile → do_shared_workdir → do_compile_kernelmodules`; `do_install` 뒤 package/sysroot를 만들고 `do_deploy`. HIPC/PFDI 모듈도 `do_compile_kernelmodules`에서 빌드 |
 
@@ -51,7 +51,7 @@ HIPC에서는 `RPROC_DETACHED` 상태의 CL1에 연결한다. Linux가 CL1 부�
 | 파일 / 출력 | 배치 위치 | 후속 소비자 |
 |---|---|---|
 | `Image`, `Image-apollo-qvp.bin` | `${DEPLOY_DIR_IMAGE}`; 버전 포함 kernel image의 alias | 제품/BSP UKI의 Linux payload |
-| `apollo-qvp-saturn-v.dtb` | `${DEPLOY_DIR_IMAGE}`; [kernel-devicetree](../../../../layers/poky/meta/classes-recipe/kernel-devicetree.bbclass)가 vendor 경로를 제거해 배포 | UKI에 포함할 OS device tree |
+| `apollo-qvp.dtb` | `${DEPLOY_DIR_IMAGE}`; [kernel-devicetree](../../../../layers/poky/meta/classes-recipe/kernel-devicetree.bbclass)가 vendor 경로를 제거해 배포 | UKI에 포함할 OS device tree |
 | `modules-apollo-qvp.tgz` | `${DEPLOY_DIR_IMAGE}`; kernel recipe가 설치한 모듈 archive | 모듈 배포용 묶음. 별도 recipe의 HIPC/PFDI 모듈 전체를 포함하는 archive는 아님 |
 | `kernel-module-*` 패키지의 `*.ko` | target의 `${nonarch_base_libdir}/modules/${KERNEL_VERSION}/` | image package 선택에 따라 제품 rootfs/BSP initramfs에 설치 |
 | `Module.symvers`, `kernel-abiversion`, `.config` | `${STAGING_KERNEL_BUILDDIR}`; **deploy가 아닌 빌드 인계** | 외부 모듈의 ABI·symbol version·Kbuild 입력 |

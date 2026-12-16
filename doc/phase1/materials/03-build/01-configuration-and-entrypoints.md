@@ -22,7 +22,7 @@ Arm reference는 여러 use case를 선택하기 위해 `Kconfig → kas YAML �
 | 실행 계약 | FVP configuration와 `runfvp` | QVP는 `.qboxconf` + QBox provider + root runner |
 
 근거: Arm [Reproduce / Download·Kas build·Build Board Support Package](../../../../arm-zena-css/documentation/user_guide/reproduce.rst), [Integration / Yocto build configuration](../../../../arm-zena-css/documentation/design/integration.rst).
-Reference menu는 AP CPU 1–16, 기본 CFG1을 설명하지만, 현재 Apollo QVP template는 CFG2/AP4이고 OS DTB 선택식은 AP4/AP16을 명시적으로 지원한다.
+Reference menu는 AP CPU 1–16, 기본 CFG1을 설명하지만, 현재 Apollo QVP template는 CFG2/AP4이고 OS DTB는 AP4 전용이다.
 따라서 reference의 메뉴 선택 범위를 현재 QVP의 지원 조합으로 그대로 옮기지 않는다.
 
 Reference `Overview`의 “baremetal”은 AP에 Xen 없이 Linux가 직접 올라가는 architecture라는 뜻이다.
@@ -42,11 +42,10 @@ Reference `Overview`의 “baremetal”은 AP에 Xen 없이 Linux가 직접 올�
 | PFDI | `PFDI_SUPPORT=1`, `PFDI_MONITOR_SUPPORT=1` | 같은 파일 |
 | `TEMPLATECONF` 기록 | `meta-hsoc-auto-solutions/conf/templates/apollo-qvp` | `build/conf/templateconf.cfg` |
 | `BBMULTICONFIG` | 빈 기본값 | `build/conf/local.conf` |
-| AP4 OS DTB | `apollo-qvp-saturn-v-4cpus.dtb` | `apollo-qvp.conf`의 `APOLLO_QVP_DTB` |
-| AP16 OS DTB | `apollo-qvp-saturn-v.dtb` | 같은 선택식; 지원 CPU count는 4/16 |
+| AP4 OS DTB | `apollo-qvp.dtb` | `apollo-qvp.conf`의 `APOLLO_QVP_DTB` |
 
 CPU count는 QBox 실행 환경, firmware topology, Linux DTB가 공유하는 계약이다.
-AP4와 AP16 DTB를 임의 교환하면 단순 성능 설정 변경을 넘어 hardware description이 달라진다.
+현재 QVP의 DTB는 AP 4코어만 지원한다.
 
 ## 3. Yocto 설정을 읽는 순서
 
@@ -147,17 +146,17 @@ Wrapper가 `MACHINE`을 정한 뒤에도 모든 값이 확정되는 것은 아�
 
 `MACHINEOVERRIDES =. "fvp-rd-aspen:"`는 QVP가 reference recipe를 재사용하도록 만든 호환 경로다. 이 때문에 파일명에 FVP가 있어도 active QVP graph에 포함될 수 있다. 반대로 `:apollo-fvp` override가 존재한다는 사실만으로 QVP에 적용된다고 판단할 수 없다. Override 이름을 정확히 대조해야 한다.
 
-### AP4를 AP16으로 바꾸는 경우의 계약
+### AP 4코어 구성 확인
 
 | 값 / consumer | Source 기준 | 일치해야 하는 내용 |
 |---|---|---|
 | `PC_CPUS_COUNT` | Reference machine의 count 선택 + current local default | 선택 CPU population |
-| `APOLLO_QVP_DTB` | [QVP machine](../../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf)의 dictionary 식 | 4 또는 16에 대응하는 Linux DTB |
+| `APOLLO_QVP_DTB` | [QVP machine](../../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf)의 코어 수 검사 | 4코어 전용 `apollo-qvp.dtb` |
 | OS cmdline | [nexios-image.bb](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/nexios-image.bb)의 `BAREMETAL_IMAGE_NUM_CPUS` | `maxcpus`와 kernel topology |
 | Native execution | [nexios-apollo-qboxboot.inc](../../../../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-core/images/include/nexios-apollo-qboxboot.inc)의 env passthrough | QBox `QBOX_APOLLO_NUM_CPUS` |
 | AP firmware | TF-A platform topology | Firmware가 관리하는 core 수 |
 
-현재 DTB 선택식은 dictionary key 4/16을 명시한다. Reference menu가 제공하는 다른 count를 그대로 넣으면 같은 계약을 만족한다고 볼 수 없다. Image를 만들어 놓고 launcher env만 바꾸는 방식도 firmware/DTB/UKI가 함께 바뀌지 않는다.
+현재 QVP는 `PC_CPUS_COUNT`가 4가 아니면 DTB 선택 단계에서 빌드를 중단한다.
 
 ## 6. Wrapper와 configuration 실패를 구분한다
 

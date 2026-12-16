@@ -397,7 +397,7 @@ Mailbox에는 scheduler 기능이 없다. SCP framework event, Zephyr workqueue,
 
 </details>
 
-1. `hsoc/apollo-qvp-saturn-v.dts` → `apollo.dtsi`의 MHU·SCMI·shared SRAM 노드를 사용한다.
+1. `hsoc/apollo-qvp.dts` → `apollo-qvp.dtsi`의 MHU·SCMI·shared SRAM 노드를 사용한다.
 2. `arm_mhuv3`가 MMIO frame·DBE capacity를 읽고 controller와 IRQ를 등록한다.
 3. SCMI transport가 `tx`, `tx_reply`, `rx` channel 및 shared memory를 요청한다.
 4. TX ACK를 enable하고 사용 중인 RX flag만 unmask한다.

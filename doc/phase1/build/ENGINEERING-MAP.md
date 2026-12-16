@@ -10,7 +10,7 @@
 
 | 컴포넌트 | 코드·플랫폼 구성 | 빌드 접점 | 산출물과 다음 소비자 |
 |---|---|---|---|
-| Linux | `PC/linux`; `apollo_qvp_defconfig`, `hsoc/apollo-qvp-saturn-v.dts` | `linux-yocto-rt` + [Apollo common](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc); `do_kernel_configme`에서 defconfig/fragment 적용 | `Image`, OS DTB → UKI; modules → rootfs; kernel build metadata → 외부 module |
+| Linux | `PC/linux`; `apollo_qvp_defconfig`, `hsoc/apollo-qvp.dts` | `linux-yocto-rt` + [Apollo common](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc); `do_kernel_configme`에서 defconfig/fragment 적용 | `Image`, OS DTB → UKI; modules → rootfs; kernel build metadata → 외부 module |
 | U-Boot | `PC/u-boot`; `apollo_qvp_defconfig` | [Apollo common](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/u-boot/u-boot-apollo-common.inc), [제품 fragment](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/u-boot/files/apollo-qvp-auto-ad-nexios.cfg) | `u-boot.bin` → TF-A BL33; 실행 시 ESP·misc 소비 |
 | TF-A | `PC/trusted-firmware-a`; `TFA_PLATFORM=apollo_qvp` | [QVP 설정](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-bsp/trusted-firmware-a/trusted-firmware-a-apollo-qvp.inc); `TFA_BUILD_TARGET=bl2 fip`, `SPD=spmd` | `bl2.bin`, `fip.bin` → firmware 조립; `bl2.elf` → QVP AP reset loader |
 | OP-TEE | `PC/optee_os`; `automotive_rd-rdaspen` | [Apollo common](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-security/optee/optee-os-apollo-common.inc), [SP 선택](../../../layers/meta-arm/meta-arm/recipes-security/optee/optee-os-ts.inc); `CFG_CORE_SEL1_SPMC`, `CFG_CORE_FFA`, `CFG_WITH_SP` | SP가 포함된 `tee-pager_v2.bin` → TF-A BL32; `tee.elf`는 심볼 |

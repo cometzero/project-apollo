@@ -2,6 +2,8 @@
 
 작성일: 2026-06-08
 
+> v2.3 기본 Cfg2는 AP 4코어와 GICR 16개 영역을 사용한다. 아래 16코어 설명과 구분해 [실제 DTB 및 메모리 맵 비교](apollo-fvp-dt-v2.3-ko.md)를 참조한다.
+
 이 문서는 `apollo-fvp` 머신을 기준으로 Arm Zena CSS RD-Aspen CFG2
 구성을 코드와 문서에서 추적한 하드웨어 분석 결과이다. 목적은 Yocto/FVP
 부팅, local build, QBox full-system 모델링, 디버깅에서 공통으로 참조할

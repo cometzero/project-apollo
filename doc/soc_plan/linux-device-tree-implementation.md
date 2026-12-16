@@ -15,10 +15,10 @@ apollo-qvp-saturn-v.dts
 
 | 파일 | 책임 |
 |---|---|
-| [apollo.dtsi](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi) | CPU/cache/topology, interrupt/timer, SCMI와 SI firmware ABI, SoC controller. Board 선택 peripheral은 기본 disabled |
+| [apollo.dtsi](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo.dtsi) | CPU/cache/topology, interrupt/timer, SCMI와 SI firmware ABI, SoC controller. Board 선택 peripheral은 기본 disabled |
 | [apollo-pinctrl.dtsi](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-pinctrl.dtsi) | PERI0/PERI1 controller와 전체 bank·pinmux. Parent만 기본 disabled |
-| [apollo-qvp.dtsi](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi) | VirtIO, 합성 ECAM/EPC, SPI loopback, audio clock/codec/card, illustrative cpuidle |
-| [apollo-qvp-saturn-v.dts](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts) | 기존 identity/aliases/chosen/DRAM, EEPROM 8개/PCA9539, pin 전기 설정·line name, controller와 SI 경로 활성화 |
+| [apollo-qvp.dtsi](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi) | VirtIO, 합성 ECAM/EPC, SPI loopback, audio clock/codec/card, illustrative cpuidle |
+| [apollo-qvp-saturn-v.dts](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts) | 기존 identity/aliases/chosen/DRAM, EEPROM 8개/PCA9539, pin 전기 설정·line name, controller와 SI 경로 활성화 |
 
 `arm/apollo-qvp.dts`는 새 entry를 include하는 소스 호환 wrapper로 유지한다. 중복 정의였던 기존 `arm/apollo-qvp.dtsi`, `apollo-qvp-board.dtsi`, `pinctrl.dtsi`는 제거했다. FVP DTS, U-Boot control DT, TF-A firmware DT는 변경하지 않았다. Linux에 TPS6594를 추가하지 않았으며 SI CL0 소유권을 유지한다.
 

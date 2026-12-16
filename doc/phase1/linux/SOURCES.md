@@ -31,9 +31,9 @@
 
 | 항목 | Source |
 |---|---|
-| Board DTS | [hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts) |
+| Board DTS | [hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts) |
 | Machine DTSI | [hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi) |
-| SoC DTSI | [hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi) |
+| SoC DTSI | [hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi) |
 | GICv3 driver | [hsoc-stack/components/primary_compute/linux/drivers/irqchip/irq-gic-v3.c](../../../hsoc-stack/components/primary_compute/linux/drivers/irqchip/irq-gic-v3.c) |
 | Architectural timer driver | [hsoc-stack/components/primary_compute/linux/drivers/clocksource/arm_arch_timer.c](../../../hsoc-stack/components/primary_compute/linux/drivers/clocksource/arm_arch_timer.c) |
 | SBSA watchdog driver | [hsoc-stack/components/primary_compute/linux/drivers/watchdog/sbsa_gwdt.c](../../../hsoc-stack/components/primary_compute/linux/drivers/watchdog/sbsa_gwdt.c) |

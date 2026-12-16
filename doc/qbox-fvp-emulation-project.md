@@ -2,6 +2,19 @@
 
 Initialized: 2026-05-20
 
+## Zena CSS v2.3 Cfg2 guest device tree
+
+The four-core baremetal QVP images use `apollo-qvp.dtb` for Linux and TF-A
+HW_CONFIG. They inherit the FVP
+device set with QBox mailbox addresses, SMMU SPI 65 and a 1000 ms SCMI timeout.
+The second DRAM bank starts at `0x880000000` and spans 22 GiB. The default
+Linux command line limits total memory to 4064 MiB.
+
+The Saturn-V Lua entry still instantiates board peripherals. Linux tests
+requiring the extra GPIO, PCIe, I2C, SPI, audio, DMA or UART nodes need a
+custom device tree. FVP PMCG, CMN and MPAM descriptions alone
+do not establish support in the emulator.
+
 ## AP-only gem5 performance experiments
 
 `run_gem5_linux.sh` uses the Apollo Yocto kernel and dedicated benchmark initramfs with an

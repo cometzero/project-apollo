@@ -25,14 +25,13 @@ it records the native executable and library paths used by the launcher.
 This manifest is tied to this build tree. `--qemu PATH` selects another
 binary and uses the caller's library environment.
 
-The launcher passes the deployed `apollo-qvp-saturn-v.dtb` directly to QEMU
-with `-dtb`; it does not rewrite the DTB. The default command line comes from
-Saturn `/chosen/bootargs`, with `nr_cpus` adjusted to `--cpus` and product root
-arguments appended. `--bootargs` takes precedence.
+The launcher passes the deployed `apollo-qvp.dtb` to QEMU with `-dtb`.
+It uses the direct-boot defaults when the DT has no `/chosen/bootargs`.
+An explicit `--bootargs` takes precedence.
 
 QEMU's ARM loader sets the low memory bank, PSCI, command line and actual
 initramfs start/end in the in-memory DT. `hw/arm/apollo-qvp.c` adds the high
-memory bank and adapts Saturn to the implemented AP subset: it limits GIC
+memory bank and adapts the guest DT to the implemented AP subset: it limits GIC
 redistributor regions and enabled CPUs to `-smp`, sets PL011/RTC register
 windows to the native models' 4 KiB size, disables unavailable
 peripherals, and removes I2S pinctrl dependencies. PIO mode also removes I2S

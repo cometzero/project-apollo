@@ -67,7 +67,7 @@ Apollo의 빌드 아키텍처는 **Arm RD-Aspen의 다중 도메인 펌웨어 �
 
 **현재 QVP에는 별도의 host loader가 참여한다.** RSE의 ROM/OTP/provisioning 초기화, SI0/CL1의 PPU `power_on_load → loader.reset → SRAM 적재`, AP BL2의 ELF 기반 `.data` 복원 및 stack/BSS/xlat 초기화가 VP에 구현되어 있다. 참조 설계의 인증·로딩 화살표만으로 QVP 내부 동작 전체를 설명할 수 없다. [실제 입력 → loader → 메모리 대응](ENGINEERING-MAP.md#입력-파일과-실제-소비자)
 
-**DTB는 두 역할로 나뉜다.** TF-A의 `HW_CONFIG`는 초기 펌웨어와 U-Boot가 소비한다. Apollo의 Linux용 `apollo-qvp-saturn-v.dtb`는 UKI에도 포함한다. 초기 펌웨어 FDT와 OS DTB를 같은 파일·같은 메모리 맵으로 가정하지 않는다. [근거 S4](SOURCES.md#s4-부트와-펌웨어-조립)
+QVP는 Linux의 `apollo-qvp.dtb`를 TF-A HW_CONFIG로 사용한다.
 
 ## 3. Yocto Architecture — 참조 metadata 재사용과 Apollo 정책
 

@@ -51,7 +51,7 @@ Arm 참조 machine/recipe를 재사용하면서 Apollo 소스, 플랫폼 설정,
 |---|---|---|
 | `firmware-apollo-qvp`: `rse-rom-image.img`, `rse-otp-image.img` | `${DEPLOY_DIR_IMAGE}/` | QVP RSE ROM·OTP 초기화 |
 | 같은 recipe: `rse-flash-image.img`, `ap-flash-image.img` | `${DEPLOY_DIR_IMAGE}/` | RSE firmware bank 및 AP FIP backing image |
-| Kernel: `Image`, `apollo-qvp-saturn-v.dtb`; component별 `.bin/.elf` | deploy 또는 firmware sysroot; 각 component 절 참조 | UKI, firmware assembler, QVP loader |
+| Kernel: `Image`, `apollo-qvp.dtb`; component별 `.bin/.elf` | deploy 또는 firmware sysroot; 각 component 절 참조 | UKI, firmware assembler, QVP loader |
 | Native provider: `platforms-vp`, `libqbox.so`, model `.so`, Lua | `${COMPONENTS_DIR}/${BUILD_ARCH}/qbox-apollo-qvp-native/usr/` | `.qboxconf`를 읽은 launcher |
 
 `wic/*.wks.in`은 이미지 조립 입력이다. 최종 WIC의 생산자는 아래 제품 image recipe다.

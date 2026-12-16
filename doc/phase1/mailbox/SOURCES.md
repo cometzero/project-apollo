@@ -57,7 +57,7 @@
 
 | ID | 근거 | 확인 내용 |
 |---|---|---|
-| L1 | [SoC DT](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi) 540–588·625–642·746–810행; [Board DT](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts) 6–8·291–322행; [Defconfig](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/configs/apollo_qvp_defconfig) 244·354–358행 | active DT include, SCMI/7 HIPC channels, memory regions, driver selection |
+| L1 | [SoC DT](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi) 540–588·625–642·746–810행; [Board DT](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts) 6–8·291–322행; [Defconfig](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/configs/apollo_qvp_defconfig) 244·354–358행 | active DT include, SCMI/7 HIPC channels, memory regions, driver selection |
 | L2 | [arm_mhuv3](../../../hsoc-stack/components/primary_compute/linux/drivers/mailbox/arm_mhuv3.c) 370–481·575–703·874–969행 | pending flags, mask, per-flag demux, callback 후 CLR / PBX ACK |
 | L3 | [SCMI mailbox transport](../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/transports/mailbox.c) 46–77·207–240·273–368행; [SCMI shmem](../../../hsoc-stack/components/primary_compute/linux/drivers/firmware/arm_scmi/shmem.c) 19–36·90–145·163–191행 | tx_prepare, chan_lock, 늦은 A2P IRQ 방어, FREE/header/token/response |
 | L4 | [Kernel recipe input](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc) 14–53행 | externalsrc + defconfig; 기존 kmeta feature 이름만 보고 최종 driver 선택 판단하지 않음 |

@@ -12,7 +12,7 @@
   직접 디스크 읽기에서도 CMN과 첫 PMCG는 0이었으며 게스트의 IOMMU 그룹 수는 0이었다.
   따라서 해당 경로의 실제 계수는 미확인이다. DSU l3d_cache 별칭은 제공되지 않았다.
   [Arm 사용자 가이드](../../arm-zena-css/documentation/topics/user_guide/reproduce.md#L3499)는 이 예제가 FPGA에서 측정됐다고 명시한다.
-- **QVP** — [공통 DT](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi)에 Cortex-A720AE PMU를 PPI 7, level-high로 연결했다.
+- **QVP** — [공통 DT](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi)에 Cortex-A720AE PMU를 PPI 7, level-high로 연결했다.
   4·16코어 DTB를 검사했고 4코어에서 [회귀 시험](../../qa-tests/tests/ap/devices/test_cpu_pmu.py)을 실행했다.
   코어별 cycles와 INTID 23 오버플로가 통과했다. 재시험에서 샘플 9개와 인터럽트 9회를 확인했다.
   instructions는 [정밀 icount 조건](../../hsoc-stack/tools/qemu/target/arm/cpregs-pmu.c#L94) 때문에 기본 MULTI 모드에서 미지원이다.
@@ -106,7 +106,7 @@ q1b에서 기존 로그의 도메인 0 확장 이름 조회 실패를 재현했�
 
 ### QVP의 Linux SCMI 응답 대기 시간 변경 (2026-12-15)
 
-[QVP 공통 DT](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi#L139)에
+[QVP 공통 DT](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi#L139)에
 `arm,max-rx-timeout-ms = <1000>`을 지정했다. 위 분석 당시의 30 ms에서 1초로 늘렸다.
 응답이 오면 즉시 대기가 끝나지만 무응답 시 오류 판정이 늦어진다.
 SCP 송신 채널 대기, FVP 및 QVP 기본 quantum은 유지했다.
@@ -295,7 +295,7 @@ CONFIG_ARM_SMMU_V3_PMU=y
 [기존 FVP DT](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi#L639)와
 [FVP defconfig](../../hsoc-stack/components/primary_compute/linux/arch/arm64/configs/apollo_fvp_defconfig#L323)부터 맞추는 편이 가장 작다.
 QVP는 [CPU 인터럽트 연결](../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/cpu.lua#L46)과
-[DSU 정의](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi#L596)를 기준으로 CPU PMU부터 검증한다.
+[DSU 정의](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo.dtsi#L596)를 기준으로 CPU PMU부터 검증한다.
 실행 시 `/sys/bus/event_source/devices`, `perf list`, 부하 전후의 `perf stat`과 SPE 레코드를 각각 확인한다.
 `perf` 패키지는 양쪽에 이미 설치되어 있다.
 

@@ -83,7 +83,7 @@ Runtime PASS, FVP parity 또는 hardware qualification을 새로 주장하지 �
 
 ### AP와 CL1이 같은 buffer를 다른 address로 본다
 
-[Linux apollo.dtsi](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi)의 reserved-memory와 [CL1 board DTS](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/apollo_qvp_safety_island_c1.dts)의 `rsc_table`, `shared_data`는 domain별 address view다. 숫자가 다르다는 이유만으로 mismatch라고 판단하지 않고 변환 관계를 확인한다.
+[Linux apollo-fvp.dtsi](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi)의 reserved-memory와 [CL1 board DTS](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/apollo_qvp_safety_island_c1.dts)의 `rsc_table`, `shared_data`는 domain별 address view다. 숫자가 다르다는 이유만으로 mismatch라고 판단하지 않고 변환 관계를 확인한다.
 
 | 대상 | AP DT view | CL1 DT view | 확인 의미 |
 |---|---|---|---|

@@ -61,7 +61,7 @@ FVP 설정값과 실행 frequency·waveform은 구분한다.
 
 | ID | 근거 | 확인 내용 |
 |---|---|---|
-| L1 | [AP DTS](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts) 8행, [base DTS](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi) 718–723행, [kernel fragment](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/apollo-kmeta/bsp/arm-platforms-extra/apollo-qvp.cfg) 10행 | arm,sbsa-gwdt, 두 frame, GIC_SPI50, built-in driver 선택 |
+| L1 | [AP DTS](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts) 8행, [base DTS](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi) 718–723행, [kernel fragment](../../../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/apollo-kmeta/bsp/arm-platforms-extra/apollo-qvp.cfg) 10행 | arm,sbsa-gwdt, 두 frame, GIC_SPI50, built-in driver 선택 |
 | L2 | [sbsa_gwdt driver](../../../hsoc-stack/components/primary_compute/linux/drivers/watchdog/sbsa_gwdt.c) 101–118·153–169·199–272·306–397행 | action0/1, WOR 환산, WRR ping, CNTFRQ/timeleft, optional panic ISR, probe는 start 아님 |
 | L3 | [watchdog core](../../../hsoc-stack/components/primary_compute/linux/drivers/watchdog/watchdog_dev.c) 795–815·864–895·942–975행 | open/start, ioctl KEEPALIVE, magic-close/nowayout와 close 동작 |
 | L4 | [guest diagnostics](../../../scripts/autosd_demo/watchdog_guest.py) 31–66·149–180행 | inactive timeleft 회피, systemd policy 조회, FD 유지한 feeding 중단의 시험 설계 |

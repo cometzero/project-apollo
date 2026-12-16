@@ -116,7 +116,7 @@ BSP 실패 셸 프롬프트 처리와 타입 표기 정리는 실행 시작 후 
 
 1. **현재 주소 배치를 유지하고 OP-TEE만 단계적으로 올린다.**
    [QBox 메모리](../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/memory.lua)와
-   [QVP Linux DT](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts)는
+   [QVP Linux DT](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts)는
    두 번째 뱅크를 `0x20000000000`에서 2 GiB로 정의한다.
    [QVP TF-A](../../hsoc-stack/components/primary_compute/trusted-firmware-a/plat/arm/board/automotive_rd/platform/apollo_qvp/include/platform_def.h)도 같은 시작 주소를 사용한다.
    QVP용 OP-TEE 포트를 v2.3의 4d0b6a60dabc에서 만들 때 DRAM 상수는 별도로 둔다.

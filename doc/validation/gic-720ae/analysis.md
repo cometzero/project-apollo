@@ -210,8 +210,8 @@ AXI5-Stream ordering, wake/power handshake 또는 interrupt effect가 없다.
 
 Linux DT는 GICD, 16개 GICR region, ITS를 기술한다.
 
-- [`apollo-qvp.dtsi`](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-qvp.dtsi)
-- [`apollo-qvp.dts`](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-qvp.dts)
+- [`apollo-qvp.dtsi`](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi)
+- [`apollo-qvp.dts`](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts)
 
 현재 kernel은 `CONFIG_ARM_GIC_V3=y`, `CONFIG_ARM_GIC_V3_ITS=y`, SMP,
 CPU hotplug, PCI MSI를 활성화한다. normal QVP DT에는 PCI test consumer가

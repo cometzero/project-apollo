@@ -414,7 +414,7 @@ AP CPU enabled 구성에서 [memory.lua][ap-memory]가 다음 backing을 생성�
 | `0xFFA00000` | 1 MiB | `host_ap_cper` | CPER backing |
 | `0xFFBF0000` | 8 KiB | `host_ap_ffa_mm_comm_buffer` | FF-A communication buffer |
 | `0xFFC00000` | `0x003E0000` | `host_ap_spmc_sdram` | SPMC backing |
-| `0x20000000000` | 2 GiB | `host_ap_dram2` | high DRAM |
+| `0x880000000` | 22 GiB | `host_ap_dram2` | high DRAM |
 
 Low aperture 전체가 단일 2 GiB RAM은 아니다. 일반 DRAM1, 별도 reserved
 backing 및 그 사이의 미할당 범위를 구분해야 한다. Guest가 사용할 수 있는

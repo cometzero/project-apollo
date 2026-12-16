@@ -249,8 +249,8 @@ CL1 overlay는 `0xe0130000`의 non-cacheable shared memory와 `vq0/vq1`, `attach
 이는 raw doorbell 전달 위에 service-level handshake가 더 필요하다는 source 근거다.
 
 근거: [Arm HIPC design·memory map](../../../../arm-zena-css/documentation/design/hipc.rst),
-[AP SRAM/remoteproc DT](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi),
-[현재 QVP board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts),
+[AP SRAM/remoteproc DT](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi),
+[현재 QVP board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts),
 [CL1 HIPC overlay](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/overlays/hipc/apollo_fvp_safety_island_c1.overlay),
 [QVP shared-memory bridge](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl1/interconnect.lua).
 

@@ -20,7 +20,7 @@ Apollo AP Domain의 Linux Kernel Component를 **소스·빌드 → 초기화 →
 | Architecture / Source version | ARM64 / 현재 소스 `6.18.5` |
 | Yocto provider | `auto-ad-nexios`의 `virtual/kernel` → `linux-yocto-rt` |
 | Configuration | `apollo_qvp_defconfig`, `CONFIG_PREEMPT_RT=y` |
-| Platform description | `hsoc/apollo-qvp-saturn-v.dts` 및 공통 DTSI |
+| Platform description | `hsoc/apollo-qvp.dts` 및 공통 DTSI |
 | Boot interface | UEFI/UKI → Kernel Image·DTB·command line·외부 initramfs |
 | BSP userspace | `nexios-bsp-initramfs`: BusyBox `/init`·selftest·shell |
 | Product userspace | `nexios-image`: 초기 rootfs 준비 → systemd·서비스 |
@@ -145,14 +145,14 @@ hsoc-stack/components/primary_compute/linux/
 
 ### 3.4 Apollo Platform Code 및 Device Tree
 
-DT include 구조는 `apollo-qvp-saturn-v.dts → apollo-qvp.dtsi → apollo.dtsi → apollo-pinctrl.dtsi`다.
+DT include 구조는 `apollo-qvp.dts → apollo-qvp.dtsi → ../arm/apollo-fvp.dtsi`다.
 
 - **공통 SoC:** CPU topology·GIC·Timer·MHU·peripheral 주소와 interrupt.
 - **Machine 설정:** Memory·reserved-memory·device status·idle policy.
-- **Board 설정:** Saturn-V의 활성 device, chosen·console·boot 기본값.
+- **Board 설정:** QVP의 활성 device, chosen·console·boot 기본값.
 - HIPC·PFDI 드라이버는 Apollo 커널의 `drivers/remoteproc`, `drivers/net`, `drivers/misc`에서 모듈로 빌드된다.
 
-`CONFIG_NR_CPUS=512`는 compile-time 최대값이다. DT의 16 CPU node, command line의 `nr_cpus`, firmware가 기동한 CPU와 실제 online CPU 수는 각각 구분한다.
+`CONFIG_NR_CPUS=512`는 compile-time 최대값이다. DT의 4 CPU node, command line의 `nr_cpus`, firmware가 기동한 CPU와 실제 online CPU 수는 각각 구분한다.
 
 ### 3.5 Kconfig·Defconfig·PREEMPT_RT 설정
 
@@ -187,7 +187,7 @@ Defconfig는 입력이다. Kconfig 의존성·선택 fragment가 반영된 `${B}
 | 산출물 | 생성 / 소비 |
 |---|---|
 | `Image` | ARM64 executable Kernel; EFI stub/UKI가 boot |
-| `apollo-qvp-saturn-v.dtb` | Kernel용 OS DTB; UKI에 포함 |
+| `apollo-qvp.dtb` | 4코어 OS DTB, TF-A HW_CONFIG에 포함 |
 | `modules-apollo-qvp.tgz` | 배포 module archive; image 설치용 package와 구분 |
 | `*.ko` | Module package → rootfs의 `/lib/modules/<release>/` 또는 usrmerge 대응 경로 |
 | `vmlinux`, `System.map` | Symbol·debug·분석용; UKI payload의 `Image`와 용도 구분 |

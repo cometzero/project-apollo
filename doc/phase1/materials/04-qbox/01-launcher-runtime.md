@@ -42,7 +42,7 @@ Lua에서 먼저 정의한 module이 firmware도 먼저 실행한다는 뜻은 �
 | `ap-flash-image.img`, `bl2.elf` | AP firmware package·boot 실행 입력 | Linux kernel만 바꿔서는 대체할 수 없다 |
 | `si0_ramfw.bin` | SI CL0 SCP firmware | 전원·reset·SCMI 준비를 담당한다 |
 | `zephyr-demos-cl1.bin` / `.elf` | SI CL1 runtime / symbols | standalone boot smoke image와 구분한다 |
-| `apollo-qvp-saturn-v-4cpus.dtb` / `apollo-qvp-saturn-v.dtb`, `*.wic` | AP4 / AP16 OS topology·device description, disk | CPU 수와 platform topology를 맞춘다 |
+| `apollo-qvp.dtb`, `*.wic` | AP4 OS topology·device description, disk | CPU 수와 platform topology를 맞춘다 |
 
 Launcher는 `.qboxconf`의 provider를 `qbox-apollo-qvp-native`로 확인하고,
 provider의 `bin/lib/share`와 native sysroot가 허용된 Yocto 경로 안에 있는지 검사한다.

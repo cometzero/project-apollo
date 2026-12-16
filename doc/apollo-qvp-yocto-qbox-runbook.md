@@ -112,7 +112,7 @@ build/tmp/deploy/images/apollo-qvp/
 The four-core QVP deployment includes these files.
 
 - `nexios-image-apollo-qvp.*`
-- `apollo-qvp-saturn-v-4cpus.dtb`
+- `apollo-qvp.dtb`
 - `rse-rom-image.img`, `rse-flash-image.img` and `rse-otp-image.img`
 - `combined_provisioning_message.bin` and `ap-flash-image.img`
 - `efi-capsule-update-disk-image-apollo-qvp.img`

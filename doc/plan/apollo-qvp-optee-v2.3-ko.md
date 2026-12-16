@@ -14,7 +14,7 @@ OP-TEE, GIC, FF-A, 전원 관리와 gPTP를 점검했다. 대상은 `nexios-imag
   `apollo_qvp`의 두 번째 RAM은 `0x20000000000..0x2007fffffff` 2 GiB,
   `apollo_fvp`는 `0x880000000..0xdffffffff` 22 GiB다. FPGA 설정은 사용하지 않는다.
 - QVP의 AP 창은 GICD `0x20800000`, GICR `0x20880000`부터 시작한다.
-  [Linux DT](../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi)가
+  [Linux DT](https://github.com/cometzero/linux/blob/9ef06cad0501b719ac3b0caa000656f92423ca7a/arch/arm64/boot/dts/hsoc/apollo.dtsi)가
   설명하듯 각 재분배기 영역은 자체적으로 `GICR_TYPER.Last=1`을 반환한다.
   첫 4코어 부팅에서 Linux는 4개, OP-TEE는 CPU0 하나만 발견했다.
   [QVP 초기화](../../hsoc-stack/components/primary_compute/optee_os/core/arch/arm/plat-automotive_rd/main.c)는

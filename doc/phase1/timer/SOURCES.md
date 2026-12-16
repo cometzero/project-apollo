@@ -169,7 +169,7 @@ F4의 NV counters는 보안 NVM counter이며 Generic Timer와 다르다. 조사
 
 | ID | 근거 | 확인 내용 |
 |---|---|---|
-| A1 | [Apollo DTS](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo.dtsi) 645·815행 | CPU timer와 MMIO timer node 분리 |
+| A1 | [Apollo DTS](../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi) 645·815행 | CPU timer와 MMIO timer node 분리 |
 | A2 | [Linux arm_arch_timer.c](../../../hsoc-stack/components/primary_compute/linux/drivers/clocksource/arm_arch_timer.c) 564·616·674·858·911·1012·1091행 | ISR mask, CVAL write, clocksource/clockevent 선택, per-CPU IRQ |
 | A3 | [clockevents.c](../../../hsoc-stack/components/primary_compute/linux/kernel/time/clockevents.c) 303행, [tick-oneshot.c](../../../hsoc-stack/components/primary_compute/linux/kernel/time/tick-oneshot.c) 23·124행, [hrtimer.c](../../../hsoc-stack/components/primary_compute/linux/kernel/time/hrtimer.c) 1873행 | expiry→cycles, highres handler, callback·rearm |
 | A4 | [tick-sched.c](../../../hsoc-stack/components/primary_compute/linux/kernel/time/tick-sched.c) 253·969·1051·1570행 | scheduler tick·NOHZ·next deadline |

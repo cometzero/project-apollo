@@ -143,7 +143,7 @@ OFF 상태로 남아 AP BL2가 실행되지 않는 문제를 막기 위한 필�
 | FVP 영역 | QBox instance | Module | 비고 |
 | --- | --- | --- | --- |
 | Low DRAM `0x80000000` | `host_ap_dram1` | `gs_memory` | AP firmware/Linux runtime memory |
-| High DRAM bank1 `0x200_0000_0000` / `0x20000000000` | `host_ap_dram2` | `gs_memory` | 현재 Arm Zena CSS FVP boot artifact와 맞춘 2 GiB backing. AP 9.1.1의 `0x08_8000_0000` row는 deferred parity로 추적 |
+| High DRAM bank1 `0x08_8000_0000` / `0x880000000` | `host_ap_dram2` | `gs_memory` | Arm Zena CSS v2.3 Cfg2와 동일한 22 GiB 주소 범위 |
 | AP shared SRAM | `host_ap_shared_sram` | `gs_memory` | SDS, SCMI payload, reset syndrome seed |
 | AP SCMI shared memory | `host_ap_mhu_ns_shared_sram` | `gs_memory` | `0x00180000` 4 KiB |
 | SI CL1 remoteproc carveouts | AP/SI shared memory aliases | `gs_memory` | AP-visible HIPC reserved memory |
@@ -195,7 +195,7 @@ P1 범위를 정적으로 추적한다. 이는 full FVP-equivalent AP memory-map
 
 | AP 9.1.1 row | QBox 상태 | 비고 |
 | --- | --- | --- |
-| High DRAM | `ram_1`, `host_ap_dram2` | 현재 FVP handoff와 맞춰 bank1 base를 `0x200_0000_0000` / `0x20000000000`로 둔다. DTS high-memory cells도 `<0x200 0x00000000 0x0 0x80000000>`로 맞춘다. AP 9.1.1의 `0x08_8000_0000` row는 full programmer-model parity 항목으로 남긴다. |
+| High DRAM | `host_ap_dram2` | DTS의 두 번째 뱅크는 `<0x8 0x80000000 0x5 0x80000000>`이다. |
 | AP SID | `ap_sid` / `host_scr` | `0x1a4a0000..0x1a4affff` AP System ID register window를 AP logical view에 노출한다. |
 | AP secure watchdog control/refresh | `ap_secure_wdog`, `ap_secure_wdog_refresh` / `gs_memory` | `0x1a460000..0x1a46ffff`와 `0x1a470000..0x1a47ffff`를 각각 좁은 명시 placeholder로 AP logical view에 노출한다. watchdog side effect, interrupt/reset 동작, access-control fidelity는 후속 full model debt다. |
 | AP REFCLK timer frame 1 | `ap_timer_mem` / `qemu_arm_arch_timer_mmio` | `0x1a820000..0x1a82ffff` secure `AP_SYS_CNT_BASE_S` frame이다. SPI 48을 사용하며 frame 0과 같은 125MHz counter source를 공유한다. |

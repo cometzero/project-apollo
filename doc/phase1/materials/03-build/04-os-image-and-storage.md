@@ -11,7 +11,7 @@
 
 [draw.io 편집 원본](../diagrams/phase1/build-08-os-assembly.drawio)
 
-*그림 3-5. Apollo product image assembly. Rootfs hash 정보가 initramfs로 들어가고, 그 initramfs가 UKI에 들어간 뒤 WIC의 ESP에 배치된다. 그림의 `apollo-qvp-saturn-v.dtb` 표기는 AP16 이름이며, 현재 AP4 기본값에서는 `apollo-qvp-saturn-v-4cpus.dtb`를 선택한다. Firmware FIP와 OS UKI는 다른 container다.*
+*그림 3-5. 이전 UKI 구성이다. 현재 QVP는 4코어용 `apollo-qvp.dtb`를 FIP의 HW_CONFIG에 포함한다.*
 
 | 구분 | `nexios-image` | `nexios-bsp-initramfs` |
 |---|---|---|

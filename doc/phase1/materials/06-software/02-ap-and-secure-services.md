@@ -93,12 +93,12 @@ OP-TEE의 source상 지원 CPU 수 16은 현재 QVP AP4 실행 구성과 다르�
 
 | 항목 | 현재 source의 선택 | 변경 시 함께 읽을 곳 |
 |---|---|---|
-| OS DT | AP4: `apollo-qvp-saturn-v-4cpus.dts`; AP16: `apollo-qvp-saturn-v.dts` | machine의 `APOLLO_QVP_DTB` 선택, DTS include, matching Lua |
+| OS DT | 4코어 `apollo-qvp.dts` | machine의 `APOLLO_QVP_DTB` 선택, DTS include, matching Lua |
 | U-Boot boot | `virtio scan` → `aanxbootselect` → UKI load → `bootefi` → fallback | image의 partition/UKI layout와 U-Boot 환경 |
 | TPS6594/PMIC | SI CL0 firmware ownership | SCP PMIC module 및 QVP board peripheral 구성 |
 | HIPC/PFDI module | Apollo Linux Kconfig·Kbuild | kernel ABI, Module.symvers, package 포함 여부 |
 
-근거: [AP4 board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v-4cpus.dts), [AP16 board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts), [machine DTB 선택](../../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf), [U-Boot boot command](../../../../hsoc-stack/components/primary_compute/u-boot/configs/apollo_qvp_defconfig). Board 파일명 자체는 Saturn-V schematic parity의 증거가 아니다.
+근거: [AP4 board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts), [machine DTB 선택](../../../../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf), [U-Boot boot command](../../../../hsoc-stack/components/primary_compute/u-boot/configs/apollo_qvp_defconfig). Board 파일명 자체는 Saturn-V schematic parity의 증거가 아니다.
 
 ### 4.1 Device tree 세 종류를 섞지 않기
 
