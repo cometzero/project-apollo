@@ -161,7 +161,7 @@ def _run(args, cache):
     from image_architecture import inspect_image_architecture
     architecture = inspect_image_architecture(disk)
     (args.work_dir / 'image-architecture.json').write_text(json.dumps(architecture, indent=2) + '\n')
-    dtb = args.output / 'apollo-qvp-saturn-v.dtb'
+    dtb = args.output / 'apollo-qvp.dtb'
     shutil.copy2(rpm / receipt['dtb'], dtb)
     profile = 'automotive' if args.customize else 'minimal-qm'
     osbuild = json.loads((args.work_dir / 'fetch/minimal_qm.osbuild.json').read_text())

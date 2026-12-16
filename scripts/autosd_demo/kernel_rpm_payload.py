@@ -171,13 +171,13 @@ def main():
         shutil.copyfile(rpm,repo/rpm.name)
         rpms[rpm.name] = original
     run(['createrepo_c','--revision',str(epoch),'--set-timestamp-to-revision',str(repo)])
-    shutil.copyfile('/inputs/deploy/apollo-qvp-saturn-v-4cpus.dtb',OUT/'apollo-qvp-saturn-v.dtb')
+    shutil.copyfile('/inputs/deploy/apollo-qvp.dtb',OUT/'apollo-qvp.dtb')
     if {name:digest(path) for name,path in inputs.items()} != hashes:
         raise ValueError('Yocto inputs changed during packaging')
     receipt = {'status':'PACKAGED_NOT_BOOT_TESTED','kernel_release':RELEASE,
                'kernel_rpm_version':version+'-'+rpm_release,'repo':'repo','payload':'payload',
-               'dtb':'apollo-qvp-saturn-v.dtb','rpm_sha256':rpms,'inputs_sha256':identity,
-               'artifact_sha256':{name:digest(OUT/name) for name in ('apollo-qvp-saturn-v.dtb','payload/workload','payload/latency-probe')},
+               'dtb':'apollo-qvp.dtb','rpm_sha256':rpms,'inputs_sha256':identity,
+               'artifact_sha256':{name:digest(OUT/name) for name in ('apollo-qvp.dtb','payload/workload','payload/latency-probe')},
                'kernel_origin':'unmodified Yocto deploy Image and signed matching modules',
                'input_sha256':hashes,'module_count':len(module_files),'repeat_build_sha256_match':True,
                'embedded_config_sha256':hashlib.sha256(embedded_config).hexdigest(),

@@ -27,7 +27,7 @@ def main():
     inputs = {}
     for name, path in [('Image', deploy/'Image'), ('modules', deploy/'modules-apollo-qvp.tgz'),
                        ('config', artifacts/'.config'), ('System.map', artifacts/f'System.map-{kernel_version}'),
-                       ('dtb', deploy/'apollo-qvp-saturn-v-4cpus.dtb')]:
+                       ('dtb', deploy/'apollo-qvp.dtb')]:
         inputs[name] = {'path':str(path.resolve()), 'sha256':digest(path)}
     canonical = root/'hsoc-stack/components/primary_compute/linux/arch/arm64/configs/apollo_qvp_defconfig'
     image = (deploy/'Image').read_bytes()
