@@ -290,22 +290,13 @@ class Resolver:
         return ("cells", references) if references is not None else ("bytes", data.hex())
 
 
-SOC_OPTIONAL = frozenset({
-    "/soc/serial@1a400000", "/soc/gpio@40750000", "/soc/iommu@1c0000000",
-    "/soc/dma-controller@31000000", "/soc/dma-controller@31010000",
-    "/soc/gpio@301e0000", "/soc/gpio@301f0000", "/soc/si_remoteproc",
-    "/soc/si_remoteproc/si-cl1", "/soc/mailbox@400b0000", "/soc/mailbox@400e0000",
+APPROVED_STATUS = frozenset({
+    "/soc/serial@1a400000", "/soc/iommu@1c0000000", "/soc/si_remoteproc",
+    "/soc/si_remoteproc/si-cl1", "/soc/mailbox@40020000", "/soc/mailbox@40050000",
+    "/soc/mailbox@400b0000", "/soc/mailbox@400e0000",
     "/reserved-memory/rsctbl@100000", "/reserved-memory/vdev0vring0@120000",
     "/reserved-memory/vdev0vring1@140000", "/reserved-memory/vdev0buffer@160000",
-    *(f"/soc/i2c@{0x30100000 + n * 0x10000:x}" for n in range(6)),
-    *(f"/soc/spi@{0x30160000 + n * 0x10000:x}" for n in range(4)),
-    *(f"/soc/serial@{0x301A0000 + n * 0x10000:x}" for n in range(4)),
-    "/soc/i2s@30200000", "/soc/i2s@30210000",
 })
-VP_OPTIONAL = frozenset({"/soc/pcie@43b50000", "/soc/pcie-epc@30300000", "/i2s0-sound", "/i2s1-sound"})
-APPROVED_STATUS = SOC_OPTIONAL | VP_OPTIONAL
-PIN_BANKS = {"/soc/gpio@301e0000": (8,) * 6 + (1,) * 8,
-             "/soc/gpio@301f0000": (8,) * 4 + (1,) * 4}
 
 
 EFI_RUNTIME_VALUES = {
@@ -377,34 +368,6 @@ def compare_trees(
     return differences
 
 
-def bank_issues(tree: Tree, resolver: Resolver) -> list[str]:
-    issues = []
-    for parent, widths in PIN_BANKS.items():
-        if parent not in tree.nodes:
-            issues.append(f"missing pin controller: {parent}")
-            continue
-        banks = [path for path in tree.nodes[parent].children if "gpio-controller" in tree.nodes[path].properties]
-        expected = [f"{parent}/gpio@{i:x}" for i in range(len(widths))]
-        if banks != expected:
-            issues.append(f"changed GPIO bank topology/order: {parent}")
-        offset = 0
-        for i, width in enumerate(widths):
-            path = expected[i]
-            if path in tree.nodes:
-                props = tree.nodes[path].properties
-                if props.get("status") not in (None, b"okay\0", b"ok\0"):
-                    issues.append(f"disabled GPIO bank: {path}")
-                if cells(props.get("reg", b""), f"{path}:reg") != (i,):
-                    issues.append(f"changed GPIO bank index: {path}")
-                if cells(props.get("hsoc,npins", b""), f"{path}:hsoc,npins") != (width,):
-                    issues.append(f"changed GPIO bank width: {path}")
-                ranges = resolver.references(path, "gpio-ranges", props.get("gpio-ranges", b""))
-                if ranges != (("ref", parent), 0, offset, width):
-                    issues.append(f"changed GPIO pin range: {path}")
-            offset += width
-    return issues
-
-
 def dependency_issues(tree: Tree) -> list[str]:
     resolver = Resolver(tree)
     issues = []
@@ -420,15 +383,10 @@ def dependency_issues(tree: Tree) -> list[str]:
 
 
 def validate_soc(tree: Tree) -> list[str]:
-    resolver = Resolver(tree)
-    issues = dependency_issues(tree) + bank_issues(tree, resolver)
-    for path in sorted(SOC_OPTIONAL):
-        node = tree.nodes.get(path)
-        if node is None or node.properties.get("status") != b"disabled\0":
-            issues.append(f"SoC optional node must exist and be disabled: {path}")
+    issues = dependency_issues(tree)
     forbidden = {"atmel,24c02", "nxp,pca9539", "virtio,mmio", "qbox,pcie-epc",
                  "pci-host-ecam-generic", "linux,spi-loopback-test", "linux,spdif-dit",
-                 "linux,spdif-dir", "simple-audio-card", "arm,idle-state", "domain-idle-state"}
+                 "linux,spdif-dir", "simple-audio-card"}
     for path, node in tree.nodes.items():
         compatible = strings(node.properties["compatible"], f"{path}:compatible") if "compatible" in node.properties else ()
         if (forbidden.intersection(compatible) or any("tps6594" in item for item in compatible)
@@ -445,23 +403,21 @@ def validate_soc(tree: Tree) -> list[str]:
 
 
 def validate_board(tree: Tree) -> list[str]:
-    resolver = Resolver(tree)
-    issues = dependency_issues(tree) + bank_issues(tree, resolver)
-    for path in sorted(APPROVED_STATUS):
+    issues = dependency_issues(tree)
+    required = APPROVED_STATUS | {
+        "/memory@80000000", "/soc/rtc@300d0000", "/soc/interrupt-controller@20800000",
+        *(f"/soc/virtio@300{n}0000" for n in (2, 3, 4, 5, 6, 8)),
+    }
+    for path in sorted(required):
         if not tree.available(path):
-            issues.append(f"Saturn-V required node unavailable: {path}")
+            issues.append(f"QVP required node unavailable: {path}")
     for path, node in tree.nodes.items():
+        if path.startswith(("/soc/gpio@", "/soc/pcie@", "/soc/pcie-epc@", "/soc/i2c@",
+                            "/soc/spi@", "/soc/i2s@", "/soc/dma-controller@", "/soc/serial@301")):
+            issues.append(f"unexpected board peripheral: {path}")
         compatible = strings(node.properties["compatible"], f"{path}:compatible") if "compatible" in node.properties else ()
         if any("tps6594" in item for item in compatible):
             issues.append(f"SI-owned PMIC must not be populated by Linux: {path}")
-    for bus in range(6):
-        parent = f"/soc/i2c@{0x30100000 + bus * 0x10000:x}"
-        for address in ((0x50, 0x51, 0x52) if bus == 0 else (0x50,)):
-            path = f"{parent}/eeprom@{address:x}"
-            if not tree.available(path):
-                issues.append(f"missing/unavailable board EEPROM: {path}")
-    if not tree.available("/soc/i2c@30100000/gpio@74"):
-        issues.append("missing/unavailable board PCA9539: /soc/i2c@30100000/gpio@74")
     return issues
 
 

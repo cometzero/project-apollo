@@ -13,13 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pytest
 
 from scripts.test.apollo_dt_contract import (
-    APPROVED_STATUS, ContractError, Node, Resolver, Tree, bank_issues,
+    APPROVED_STATUS, ContractError, Node, Resolver, Tree,
     compare_trees, dependency_issues, main, validate_board, validate_soc,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 LINUX = ROOT / "hsoc-stack/components/primary_compute/linux"
-DTS = LINUX / "arch/arm64/boot/dts/hsoc/apollo-qvp-saturn-v.dts"
+DTS = LINUX / "arch/arm64/boot/dts/hsoc/apollo-qvp.dts"
 
 
 def u32(*values: int) -> bytes:
@@ -207,51 +207,41 @@ def test_canonical_board_composes_all_dependencies(board):
 
 
 @pytest.mark.parametrize("provider", [
-    "/soc/gpio@301e0000", "/soc/dma-controller@31000000", "/soc/gpio@40750000",
+    "/soc/mailbox@40020000", "/soc/mailbox@40050000", "/soc/mailbox@400b0000",
     "/soc/si_remoteproc", "/soc/mailbox@400e0000", "/reserved-memory/vdev0buffer@160000",
 ])
 def test_board_missing_enable_fails_provider_or_parent_contract(board, provider):
     changed = copy.deepcopy(board)
     changed.nodes[provider].properties["status"] = b"disabled\0"
-    assert f"Saturn-V required node unavailable: {provider}" in validate_board(changed)
+    assert f"QVP required node unavailable: {provider}" in validate_board(changed)
     if provider != "/soc/si_remoteproc":
         assert any("unavailable dependency" in issue for issue in dependency_issues(changed))
 
 
-def test_gpio_middle_bank_removal_and_bank_disable_are_detected(board):
+@pytest.mark.parametrize("path", ["/soc/gpio@40750000", "/soc/pcie@43b50000", "/soc/i2c@30100000"])
+def test_board_rejects_extra_devices(board, path):
     changed = copy.deepcopy(board)
-    bank = "/soc/gpio@301e0000/gpio@7"
-    changed.nodes["/soc/gpio@301e0000"].children.remove(bank)
-    del changed.nodes[bank]
-    assert any("bank topology/order" in issue for issue in bank_issues(changed, Resolver(changed)))
-    assert any("missing node: " + bank == issue for issue in compare_trees(board, changed))
-    changed = copy.deepcopy(board)
-    changed.nodes[bank].properties["status"] = b"disabled\0"
-    assert f"disabled GPIO bank: {bank}" in validate_board(changed)
+    changed.nodes[path] = Node(path)
+    assert f"unexpected board peripheral: {path}" in validate_board(changed)
 
 
 @pytest.mark.parametrize("path,property_name,index", [
     ("/memory@80000000", "reg", 4),
-    ("/soc/spi@30160000", "dmas", 1),
-    ("/soc/dma-controller@31000000", "interrupts", 1),
+    ("/soc/mailbox@40050000", "interrupts", 1),
+    ("/soc/iommu@1c0000000", "interrupts", 1),
 ])
-def test_real_board_high_dram_irq_and_dma_request_mutations_fail(board, path, property_name, index):
+def test_real_board_high_dram_and_irq_mutations_fail(board, path, property_name, index):
     changed = copy.deepcopy(board)
     value = bytearray(changed.nodes[path].properties[property_name])
     struct.pack_into(">I", value, index * 4, 0)
     changed.nodes[path].properties[property_name] = bytes(value)
-    # SPI TX request is already zero; change it to another valid channel.
-    if property_name == "dmas":
-        value = bytearray(value)
-        struct.pack_into(">I", value, index * 4, 1)
-        changed.nodes[path].properties[property_name] = bytes(value)
     assert f"changed property: {path}:{property_name}" in compare_trees(board, changed)
 
 
-def test_soc_rejects_board_population_and_enabled_optional(board):
+def test_soc_rejects_board_population_and_identity(board):
     issues = validate_soc(board)
     assert any("board/VP node leaked" in issue for issue in issues)
-    assert any("SoC optional node must exist and be disabled" in issue for issue in issues)
+    assert any("board identity leaked into SoC" in issue for issue in issues)
 
 
 def test_parser_and_cli_fail_closed_for_corrupt_fdt(tmp_path):
