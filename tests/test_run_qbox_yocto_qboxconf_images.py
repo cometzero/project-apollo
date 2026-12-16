@@ -53,7 +53,7 @@ def create_deploy_artifacts(deploy: Path, work: Path) -> None:
         deploy / "ap-flash-image.img",
         deploy / "bl2.elf",
         deploy / "combined_provisioning_message.bin",
-        deploy / "apollo-qvp-saturn-v.dtb",
+        deploy / "apollo-qvp.dtb",
         deploy / "si0_ramfw.bin",
         deploy / "zephyr-demos-cl1.bin",
         deploy / "zephyr-demos-cl1.elf",
@@ -293,8 +293,8 @@ def test_dtb_manifest_and_explicit_override_precede_canonical_fallback(tmp_path:
     yocto_build, deploy, _work, _imgdeploy = create_tree(tmp_path)
     rootfs = deploy / "nexios-image-apollo-qvp.wic"
     touch_file(rootfs)
-    legacy = deploy / "apollo-qvp.dtb"
-    legacy.symlink_to("apollo-qvp-saturn-v.dtb")
+    legacy = deploy / "alternate.dtb"
+    legacy.symlink_to("apollo-qvp.dtb")
     write_qboxconf(
         deploy / "nexios-image-apollo-qvp.qboxconf", yocto_build,
         {"wic": rootfs.name, "dtb": legacy.name},
