@@ -31,7 +31,7 @@ AP_COMPUTE = (
 )
 
 
-@pytest.mark.parametrize("selected", [None, "apollo-qvp-saturn-v-4cpus.dtb", "apollo-qvp-saturn-v.dtb"])
+@pytest.mark.parametrize("selected", [None, "alternate.dtb", "apollo-qvp.dtb"])
 def test_default_dtb_follows_base_disk_manifest(tmp_path, monkeypatch, selected):
     builder = load_module(BUILDER_PATH, "qbox_profile_dtb")
     disk = tmp_path / "bsp-image.wic"
@@ -39,7 +39,7 @@ def test_default_dtb_follows_base_disk_manifest(tmp_path, monkeypatch, selected)
         disk.with_suffix(".qboxconf").write_text(json.dumps({"images": {"dtb": selected}}))
     monkeypatch.setattr(sys, "argv", [str(BUILDER_PATH), "--base-disk", str(disk),
                                     "--fvp-reference-gate", str(GATE)])
-    assert builder.parse_args().base_dtb == tmp_path / (selected or "apollo-qvp-saturn-v.dtb")
+    assert builder.parse_args().base_dtb == tmp_path / (selected or "apollo-qvp.dtb")
 
 
 def test_explicit_base_dtb_preserves_override(tmp_path, monkeypatch):

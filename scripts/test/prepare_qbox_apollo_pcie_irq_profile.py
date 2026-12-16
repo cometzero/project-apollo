@@ -21,7 +21,7 @@ import jsonschema
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.run.qbox_dtb import LEGACY_DTB, read_dtb_config
+from scripts.run.qbox_dtb import DEFAULT_DTB, read_dtb_config
 
 try:
     import qbox_apollo_pcie_irq_artifacts as artifact_io
@@ -245,7 +245,7 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     if args.base_dtb is None:
         selected, _ = read_dtb_config(args.base_disk.with_suffix(".qboxconf"))
-        args.base_dtb = selected or args.base_disk.parent / LEGACY_DTB
+        args.base_dtb = selected or args.base_disk.parent / DEFAULT_DTB
     return args
 
 

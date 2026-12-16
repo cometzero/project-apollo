@@ -19,7 +19,7 @@ from scripts.run.qbox_dtb import deployment_dtb
 
 STABLE_ROLES = {
     "kernel": "Image",
-    "dtb": "apollo-qvp-saturn-v.dtb",
+    "dtb": "apollo-qvp.dtb",
     "wic": "nexios-bsp-initramfs-apollo-qvp.wic",
     "qboxconf": "nexios-bsp-initramfs-apollo-qvp.qboxconf",
     "si0": "si0_ramfw.bin",

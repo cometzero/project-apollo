@@ -26,7 +26,7 @@ def populate(root: Path, suffix: str) -> None:
     root.mkdir()
     (root / f"Image-{suffix}.bin").write_bytes(b"kernel")
     (root / "Image").symlink_to(f"Image-{suffix}.bin")
-    (root / "apollo-qvp-saturn-v.dtb").write_bytes(b"dtb")
+    (root / "apollo-qvp.dtb").write_bytes(b"dtb")
     (root / f"nexios-bsp-initramfs-{suffix}.wic").write_bytes(b"wic")
     (root / "nexios-bsp-initramfs-apollo-qvp.wic").symlink_to(
         f"nexios-bsp-initramfs-{suffix}.wic"
@@ -50,7 +50,7 @@ def test_complete_instance_detects_any_default_deploy_change(tmp_path: Path) -> 
         "--root", str(deploy), "--mode", "complete-instance",
         "--schema", str(SCHEMA), "--output", str(before),
     ).returncode == 0
-    (deploy / "apollo-qvp-saturn-v.dtb").write_bytes(b"changed")
+    (deploy / "apollo-qvp.dtb").write_bytes(b"changed")
     after = tmp_path / "after.json"
     result = run_capture(
         "--root", str(deploy), "--mode", "complete-instance",
@@ -88,8 +88,8 @@ def test_stable_contract_ignores_datetime_names_and_symlink_text(
 def test_stable_contract_captures_selected_population_without_legacy_dtb(tmp_path):
     deploy = tmp_path / "deploy"
     populate(deploy, "fixture")
-    (deploy / "apollo-qvp-saturn-v.dtb").unlink()
-    selected = deploy / "apollo-qvp-saturn-v-4cpus.dtb"
+    (deploy / "apollo-qvp.dtb").unlink()
+    selected = deploy / "alternate.dtb"
     selected.write_bytes(b"selected-four-cpu-tree")
     (deploy / "nexios-bsp-initramfs-apollo-qvp.qboxconf").write_text(
         json.dumps({"images": {"dtb": selected.name}})
@@ -104,7 +104,7 @@ def test_stable_contract_captures_selected_population_without_legacy_dtb(tmp_pat
     tree = next(entry for entry in payload["entries"] if entry["role"] == "dtb")
     assert tree["sha256"] == hashlib.sha256(selected.read_bytes()).hexdigest()
     selected.unlink()
-    (deploy / "apollo-qvp-saturn-v.dtb").write_bytes(b"stale-sixteen-cpu-tree")
+    (deploy / "apollo-qvp.dtb").write_bytes(b"stale-sixteen-cpu-tree")
     result = run_capture(
         "--root", str(deploy), "--mode", "stable-contract",
         "--schema", str(SCHEMA), "--output", str(output),

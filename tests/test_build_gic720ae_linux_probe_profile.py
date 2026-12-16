@@ -78,7 +78,7 @@ def test_force_clean_removes_only_isolated_deploy_children(
     assert sibling.read_text(encoding="utf-8") == "preserve"
 
 
-@pytest.mark.parametrize("name", ["apollo-qvp-saturn-v-4cpus.dtb", "apollo-qvp-saturn-v.dtb"])
+@pytest.mark.parametrize("name", ["alternate.dtb", "apollo-qvp.dtb"])
 def test_probe_uses_kernel_selected_cpu_population(tmp_path, monkeypatch, name):
     builder = load_builder()
     args = arguments(tmp_path / "profile")
