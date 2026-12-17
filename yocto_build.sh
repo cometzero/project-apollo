@@ -46,7 +46,7 @@ Environment:
   MACHINE=apollo-fvp|apollo-qvp
                           Select the Apollo Yocto machine.
   BUILD_DIR=PATH          Select the Yocto build directory (default: build).
-  FVP_CSS_ZENA_CFG2=PATH  Select the installed Cfg2 FVP executable.
+  FVP_CSS_ZENA_CFG2=PATH  Select an installed Cfg2 FVP on non-x86_64 hosts.
 EOF
 }
 

@@ -107,9 +107,10 @@ The templates load
 the v2.3 Trusted Services, OP-TEE, fiptool and EDK2 changes in
 `meta-hsoc-bsp`. The Apollo kernel metadata stages the module signing key.
 
-For an FVP build, set `FVP_CSS_ZENA_CFG2` to the absolute path of the
-installed Cfg2 11.32.5 executable before invoking the wrapper. The
-release recipe verifies the model and Crypto plugin.
+On x86_64 Linux, the Apollo FVP Cfg2 build downloads and installs
+11.32.5 in the native sysroot with Arm FVP EULA acceptance enabled.
+It verifies the archive, executable and Crypto plugin. No host FVP
+path is needed. Other variants and hosts use the installed model.
 
 The first QVP Baremetal launch from a v2.3 image also uses this model to
 provision the RSE OTP. Keep the deployed ROM, flash and
