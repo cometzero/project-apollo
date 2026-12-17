@@ -76,6 +76,15 @@ python3 scripts/test/audit_qbox_apollo_fvp_full_coverage.py \
   --output build/qbox-apollo-qvp/full-coverage-audit.json
 ```
 
+For v2.3 Baremetal OTP changes, use a new `--rse-state-dir` and repeat
+with that directory. Check `qbox-rse-provisioning.log` for DM, SE, BL2
+validation and decryption in order. Inspect SAM trigger 4, DMA ACK, LCM
+reset and integrity checker zero counts if progress stalls. Verify the
+deployed OTP stays empty and the private seed is 64 KiB. Check
+`rse_otp_auto_provision.action` in `result.json` for `created` then `reused`.
+Report its `elapsed_s` separately from the main boot markers. Do not
+publish OTP contents or key material.
+
 Use the lower-level RSE runner only for focused RSE compatibility evidence.
 
 `run_qbox_yocto.sh` replaces only managed sessions and processes owned by the
@@ -84,8 +93,7 @@ launcher passes `--no-post-login-probe` even in headless mode. Use the
 canonical Python runner with post-login probes for full qualification.
 
 For source-level debug, select one of `qbox`, `rse`, `si_cl0`, `si_cl1`,
-`tf-a`, `u-boot`, or `linux` with the root launcher. Yocto debug requires
-interactive tmux.
+`tf-a`, `u-boot`, or `linux` with the root launcher. Interactive mode requires tmux. Probe and server modes run headless.
 
 ## Evidence
 

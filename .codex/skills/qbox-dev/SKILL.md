@@ -14,7 +14,11 @@ address decode, reset and IRQ behavior. Use actual SystemC/TLM or libqemu
 behavior, and document remaining fidelity limits.
 
 For the relevant operation, consult [workflows](references/qbox-workflows.md).
-Compile narrowly with `./yocto_build.sh qbox-apollo-qvp-native -c compile`.
+Confirm the selected template is apollo-qvp. Compile narrowly with
+`./yocto_build.sh --machine apollo-qvp qbox-apollo-qvp-native -c compile`.
+Use `./yocto_build.sh --bsp` for BSP validation with that machine.
+For Cfg2 boot failures distinguish the private OTP provisioning pass
+from the normal SE boot before debugging firmware.
 Run affected recipe `do_check` suites and guest traffic for driver-visible changes.
 The root launcher disables post-login probing even in headless mode; its login
 PASS is not full qualification.
