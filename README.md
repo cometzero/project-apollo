@@ -1,10 +1,30 @@
-# Apollo QVP Workspace
+# Apollo FVP and Apollo QVP
 
-This workspace builds the Apollo QVP software stack and runs it on QBox. Arm
-FVP is kept as the reference platform for comparison, qualification, and
-source-level debugging. The Yocto baseline is Arm Zena CSS v2.3 (Wrynose)
-with `apollo-qvp`, RD-Aspen `cfg2`, four Primary Compute CPUs and
-`build/tmp`.
+Both Baremetal templates use Arm Zena CSS v2.3 (Wrynose), RD-Aspen
+`cfg2` and four Primary Compute CPUs by default. Select the machine
+explicitly when switching between the Arm model and QBox.
+
+| Machine | Model | Product launch metadata | Linux DTB |
+| --- | --- | --- | --- |
+| `apollo-fvp` | Arm FVP Zena CSS Cfg2 11.32.5 on x86_64 Linux | `nexios-image-apollo-fvp.fvpconf` | `apollo-fvp.dtb` |
+| `apollo-qvp` | QBox with SystemC/TLM and libqemu | `nexios-image-apollo-qvp.qboxconf` | `apollo-qvp.dtb` |
+
+Run one pair at a time from the workspace root. Both machines share
+`build/conf/` and `build/tmp/`. Each deploys to its own directory under
+`build/tmp/deploy/images/`.
+
+```bash
+./yocto_build.sh --machine apollo-fvp
+./run_fvp.sh --machine apollo-fvp --headless --timeout 900
+
+./yocto_build.sh --machine apollo-qvp
+./run_qbox_yocto.sh --machine apollo-qvp --headless --exit-after-pass
+```
+
+For BSP, add `--bsp` to both commands of a pair. The metadata filename
+then starts with `nexios-bsp-initramfs-`. Headless boot results cover the
+selected launcher's checks. See [runtime tests](#qbox-runtime-pytest)
+for guest commands and per-case reports.
 
 ## Source Structure
 
@@ -16,7 +36,7 @@ Make source changes and commits at the repository that owns the file.
 | `arm-zena-css/` | Arm Zena CSS BSP, RD-Aspen guides, FVP integration, firmware, and Safety Island reference sources. |
 | `sw-ref-stack/` | Automotive images, demos, tests, CI fragments, HIPC/PFDI integration, and shared metadata. |
 | `hsoc-stack/components/primary_compute/` | Linux, U-Boot, TF-A, and OP-TEE source submodules. |
-| `hsoc-stack/components/system_mgmt/` | TF-M, SCP-firmware, and the Apollo Zephyr workspace. |
+| `hsoc-stack/components/system_mgmt/` | RSE firmware (`rse-fw`), MCUboot, SCP-firmware and Zephyr (SI CL1 and vMCU). |
 | `hsoc-stack/yocto/meta-hsoc-auto-solutions/` | Apollo distro, image, template, and QBox boot metadata. |
 | `hsoc-stack/yocto/meta-hsoc-bsp/` | Apollo machine/BSP, firmware, kernel, signing, OP-TEE, WIC, and native-tool recipes. |
 | `hsoc-stack/tools/qbox/` | Reusable QBox core, libqbox/libqemu integration, and SystemC/TLM/QEMU components. |
@@ -24,6 +44,7 @@ Make source changes and commits at the repository that owns the file.
 | `hsoc-stack/tools/qemu/` | QBox-local QEMU/libqemu source. |
 | `hsoc-stack/tools/buildroot/` | Retained Buildroot source; not part of the supported root build flow. |
 | `scripts/` | Categorized build, run, debug, setup, analysis, and test helpers. |
+| `qa-tests/` | Apollo QVP guest tests, fixtures and per-case reports. |
 | `tests/` | Repository-local launcher and workflow tests. |
 | `doc/` | Architecture notes, plans, runbooks, and verification reports. |
 
@@ -72,7 +93,7 @@ The root entrypoints are the stable user interface:
 | `./run_gem5_linux.sh --workload cache` | Run the Apollo Linux cache benchmark on gem5; see [architecture, build and run guides](doc/gem5/README.md). |
 | `./run_gem5_linux.sh --checkpoint PATH` / `--resume PATH` | Save the booted gem5 initramfs once, then resume it with a selected workload. |
 | `./run_fvp.sh` | Run the Yocto `apollo-fvp` product image in an interactive FVP tmux session. |
-| `./run_fvp.sh --machine apollo-qvp --bsp` | Run the QVP BSP initramfs artifacts on FVP. |
+| `./run_fvp.sh --machine apollo-fvp --bsp` | Run the Apollo FVP BSP image. |
 | `./run_test.sh` | Run the categorized FVP validation wrapper and preserve structured evidence. |
 
 Run `COMMAND --help` for the complete option set. The sections below describe
@@ -99,7 +120,7 @@ validation commands and unsupported peripherals.
 ## Yocto Build
 
 The build uses the split OE-Core, BitBake and meta-yocto repositories.
-Nine submodules under `layers/` follow the v2.3 Wrynose release pins.
+Nine of the ten submodules under `layers/` follow the v2.3 release pins.
 Apollo pins `meta-arm` to upstream `052c2cf333ec`. The `meta-arm` and
 `meta-arm-toolchain` directories match the release revision `01c33e494636`.
 The templates load
@@ -126,7 +147,8 @@ keeps the previous artifacts available for comparison:
 BUILD_DIR="$PWD/build/wrynose-qvp" ./yocto_build.sh --machine apollo-qvp --dry-run
 ```
 
-The active template is:
+The default QVP template is shown below. The FVP build selects its
+sibling `apollo-fvp/` template.
 
 ```text
 hsoc-stack/yocto/meta-hsoc-auto-solutions/conf/templates/apollo-qvp/
@@ -162,9 +184,11 @@ to change the product and BSP disk layout for that machine.
 
 U-Boot executes `boot.scr` and starts `EFI/BOOT/bootaa64.efi`.
 The systemd-boot entry in `loader/entries/boot.conf` loads `/Image`
-and selects the root partition by PARTUUID. QVP supplies the
-Saturn-V device tree matching the configured CPU count through the
-authenticated TF-A `HW_CONFIG` payload.
+and selects the root partition by PARTUUID. Use the matching DTB for TF-A
+`HW_CONFIG` and Linux. Under `arch/arm64/boot/dts/` the FVP sources are
+`arm/apollo-fvp.dts` and `.dtsi`. QVP uses `hsoc/apollo-qvp.dts` and
+`.dtsi` and requires `PC_CPUS_COUNT=4`. The Baremetal boot path uses
+separate EFI and kernel files without UKI or dm-verity.
 Use a fresh WIC for this layout. Back up any persistent data from
 older disks before replacing them. Firmware capsule updates use
 a separate disk.
@@ -320,10 +344,17 @@ Use the Yocto wrapper for structured QBox evidence:
 Expected evidence includes `result.json`, `summary.txt`, the QBox platform log,
 and per-domain UART logs. A running process or tmux screen is not boot proof.
 
-The Yocto wrapper can run without tmux:
+To check first-run provisioning, use a new state directory and repeat
+the launch with the same directory. For a blank release OTP, check
+`qbox-rse-provisioning.log` on the first run and
+`rse_otp_auto_provision.action` in each `result.json` (`created`, then
+`reused`). The cache key covers the ROM, flash and provisioning bundle.
+Use `--no-persistent-rse-state` for isolated runs.
 
 ```bash
-./run_qbox_yocto.sh --headless --exit-after-pass
+state=$(mktemp -d)
+./run_qbox_yocto.sh --headless --exit-after-pass --rse-state-dir "$state"
+./run_qbox_yocto.sh --headless --exit-after-pass --rse-state-dir "$state"
 ```
 
 ## Debug
@@ -342,24 +373,19 @@ Examples:
 ./run_qbox_yocto.sh --bsp --debug linux
 ```
 
-The interactive shell pane becomes the selected GDB session. Yocto QBox debug
-requires interactive tmux and therefore rejects `--headless --debug`.
+The interactive shell pane becomes the selected GDB session. The default interactive mode requires tmux.
+Use `--debug-mode probe` or `--debug-mode server` for unattended runs.
 Firmware/AP targets use the component entrypoint from the generated
 `symbols.json`; host QBox debugging uses `gdbserver`.
 
 ### FVP Iris
 
-FVP exposes Iris rather than a native GDB remote stub. The Yocto native
-`lite-cornea` package bridges GDB to Iris:
-
-```bash
-./run_fvp.sh --machine apollo-qvp --debug linux
-./run_fvp.sh --machine apollo-qvp --debug rse --iris-port 7110
-```
-
-Supported targets are `rse`, `si_cl0`, `si_cl1`, `tf-a`, `u-boot`, and
-`linux`. This debug mode is currently restricted to
-`--machine apollo-qvp`.
+FVP exposes Iris through the Yocto `lite-cornea` bridge. The current
+`run_fvp.sh --debug` path accepts only `apollo-qvp` and expects an FVP
+configuration. Standard v2.3 QVP builds emit only QBox metadata, and
+the RSE debug lookup still expects the older TF-M ELF. Use the FVP
+UART logs below for initial diagnosis. Never substitute the other
+machine's firmware or symbols to satisfy a missing input.
 
 ## Run FVP and Tests
 
@@ -374,7 +400,8 @@ Build and launch an explicit FVP machine:
 supervisor state, ports, and per-UART logs under
 `build/fvp-tmux/<machine>-<timestamp>/`. It does not create `result.json`.
 
-For a log-backed Yocto FVP qualification:
+The headless wrapper writes to `build/fvp-headless/<machine>-<timestamp>/`
+by default. For a log-backed check with explicit output and no login:
 
 ```bash
 python3 scripts/run/runfvp_log_boot.py \
@@ -403,7 +430,7 @@ It writes a structured result under `build/tests/<timestamp>/` and exits with
 
 ## QBox runtime pytest
 
-The [Apollo runtime suite](qa-tests/README.md) boots QBox and checks AP, RSE,
+The current [Apollo runtime suite](qa-tests/README.md) boots QBox and checks AP, RSE,
 SI CL0 and SI CL1 using UART logs, console commands and guest SSH:
 
 ```bash
@@ -413,6 +440,12 @@ python3 -m pytest -c qa-tests/pyproject.toml qa-tests/tests --image=product -v
 
 Each invocation automatically writes domain/category reports, per-test
 durations, failure logs and JUnit XML under `build/qbox-apollo-qvp/`.
+Read `report.html`, `report.md`, `results.json` and `junit.xml` in the
+run directory. An interrupted session can leave partial reports.
+For a vanilla Cfg2 comparison, use the Arm `demo-baremetal` mapping
+and the `baremetal` marker. Keep virtualization and SystemReady results
+outside the Baremetal report. The QBox suite does not drive Arm FVP.
+
 Host tests remain separate: `python3 scripts/test/run_pytest.py -q`.
 The existing profile/OEQA tooling now lives in `scripts/validation/`.
 
