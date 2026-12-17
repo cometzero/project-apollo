@@ -5,9 +5,22 @@ description: Resolve Apollo cross-repository ownership, firmware handoffs and QV
 
 # Apollo integration
 
-Use root AGENTS.md for source boundaries and build entrypoints.
-For cross-domain source discovery, consult [project map](references/project-map.md);
-confirm local build configuration rather than copying its baseline snapshot.
+Start with AGENTS.md and the [project map](references/project-map.md).
+Resolve the requested machine, image and active build configuration before
+selecting artifacts. Use Yocto for integration. `hsoc-stack/tools/buildroot`
+is retained for reference.
+
+For Arm Zena CSS v2.3 Cfg2 Baremetal, distinguish three targets.
+
+- Vanilla `fvp-rd-aspen` uses the Arm reference checkout and `aas-image`.
+- `apollo-fvp` uses its own DTB, firmware and `.fvpconf` on Arm FVP.
+- `apollo-qvp` uses a four-core DTB and `.qboxconf` on QBox. It provisions
+  its own RSE OTP. Do not require the Arm model for this path.
+
+Compare the same boot stage and image class across targets. Identify
+the model, firmware generation, Linux device tree and guest command
+behind each result. Keep virtualization and SystemReady outside Cfg2
+Baremetal test selection.
 
 Trace the affected hardware/firmware contract using the relevant Zena guide
 section, owning sources and matching runtime artifacts. Select domain specialists

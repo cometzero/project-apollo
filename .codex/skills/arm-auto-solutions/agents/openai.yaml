@@ -1,4 +1,4 @@
 interface:
   display_name: "Arm Auto Solutions"
-  short_description: "Route Apollo QVP, Yocto, QBox, and firmware work"
+  short_description: "Route Apollo FVP and QVP builds, firmware and runtime checks"
   default_prompt: "Use $arm-auto-solutions to identify source ownership and the relevant Apollo integration checks."
