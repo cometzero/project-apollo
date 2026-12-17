@@ -112,6 +112,11 @@ On x86_64 Linux, the Apollo FVP Cfg2 build downloads and installs
 It verifies the archive, executable and Crypto plugin. No host FVP
 path is needed. Other variants and hosts use the installed model.
 
+Apollo QVP images only generate QBox launch metadata and do not build
+the FVP. First-time OTP provisioning for the default secure lifecycle
+still needs the matching Cfg2 model at runtime. Set `FVP_CSS_ZENA_CFG2`
+to its executable if it is absent from PATH and the native sysroot.
+
 The first QVP Baremetal launch from a v2.3 image also uses this model to
 provision the RSE OTP. Keep the deployed ROM, flash and
 `combined_provisioning_message.bin` from the same build together. The
