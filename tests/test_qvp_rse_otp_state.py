@@ -73,12 +73,12 @@ def launch(tmp_path, monkeypatch):
                               "--rse-flash-state", str(tmp_path / "state/flash")])
     calls = []
 
-    def provision(output, rom, flash, bundle, *, timeout):
-        calls.append((rom, flash, bundle))
+    def provision(output, args, images):
+        calls.append((images["rse_rom"], images["rse_flash"], images["provisioning_bundle"]))
         output.write_bytes(b"provisioned:" + bytes([len(calls)]))
         output.chmod(0o600)
 
-    monkeypatch.setattr(provisioner, "provision_otp", provision)
+    monkeypatch.setattr(runner, "provision_otp", provision)
     monkeypatch.setattr(provisioner, "is_provisioned_otp",
                         lambda path: path.read_bytes().startswith(b"provisioned:"))
     return args, artifacts, calls
@@ -116,11 +116,11 @@ def test_failed_reset_preserves_existing_seed(launch, monkeypatch):
     first = deploy.copy()
     assert runner.auto_provision_rse_otp(args, first) is None
 
-    def fail(output, *inputs, timeout):
+    def fail(output, *inputs):
         output.write_bytes(b"partial")
         raise RuntimeError("provisioning failed")
 
-    monkeypatch.setattr(provisioner, "provision_otp", fail)
+    monkeypatch.setattr(runner, "provision_otp", fail)
     args.reset_rse_flash_state = True
     assert "provisioning failed" in runner.auto_provision_rse_otp(args, deploy.copy())
     args.reset_rse_flash_state = False
@@ -133,14 +133,14 @@ def test_failed_reset_preserves_existing_seed(launch, monkeypatch):
 def test_concurrent_first_use_publishes_one_seed(launch, monkeypatch):
     args, deploy, calls = launch
     entered, release = Event(), Event()
-    provision = provisioner.provision_otp
+    provision = runner.provision_otp
 
-    def wait_then_provision(output, *inputs, timeout):
+    def wait_then_provision(output, *inputs):
         entered.set()
         assert release.wait(5)
-        provision(output, *inputs, timeout=timeout)
+        provision(output, *inputs)
 
-    monkeypatch.setattr(provisioner, "provision_otp", wait_then_provision)
+    monkeypatch.setattr(runner, "provision_otp", wait_then_provision)
     with ThreadPoolExecutor(2) as pool:
         a = pool.submit(runner.prepare_release_rse_otp, args, deploy.copy())
         assert entered.wait(5)

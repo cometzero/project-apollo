@@ -1076,14 +1076,46 @@ def persist_provisioned_rse_otp(
     return True, str(runtime_otp.resolve())
 
 
+def provision_otp(output: Path, args: argparse.Namespace, artifacts: dict[str, Path]) -> None:
+    from scripts.run.provision_qvp_rse_otp import OTP_SIZE, publish_otp
+
+    child = make_rse_otp_provision_args(args)
+    child.rse_flash_state = None
+    child.reset_rse_flash_state = False
+    child.no_copy_writable_flash = False
+    child.host_gdb_script = None
+    child.si_cl0_command = []
+    child.validation_profile = None
+    child.monitor = False
+    child.platform_param = [param for param in child.platform_param
+                            if not param.startswith("platform.rse_lcm_regs.")]
+    child.platform_param.extend([
+        f"platform.rse_lcm_regs.lcs={RSE_LCS_CM}",
+        "platform.rse_lcm_regs.tp_mode=0x33cc",
+        "platform.rse_lcm_regs.sp_enable=0",
+    ])
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        child.out_dir = Path(tmp)
+        blank = child.out_dir / "otp.img"
+        blank.write_bytes(bytes(OTP_SIZE))
+        rc, _ = run_child(child, {**artifacts, "rse_otp": blank})
+        log = child.out_dir / "qbox-rse.log"
+        if log.is_file():
+            shutil.copyfile(log, args.out_dir / "qbox-rse-provisioning.log")
+        if rc or not log.is_file():
+            raise RuntimeError(f"QBox RSE provisioning failed (exit {rc})")
+        publish_otp(output, child.out_dir / "writable-images" / blank.name,
+                    log.read_text(errors="replace"))
+
+
 def prepare_release_rse_otp(args: argparse.Namespace, artifacts: dict[str, Path]) -> str:
-    from scripts.run.provision_qvp_rse_otp import is_provisioned_otp, provision_otp
+    from scripts.run.provision_qvp_rse_otp import is_provisioned_otp
 
     sources = tuple(artifacts[key] for key in ("rse_rom", "rse_flash", "provisioning_bundle"))
     args.out_dir.mkdir(parents=True, exist_ok=True)
     private = Path(tempfile.mkdtemp(prefix="rse-otp-", dir=args.out_dir)) / "rse-otp-image.img"
     if args.rse_flash_state is None:
-        provision_otp(private, *sources, timeout=args.rse_otp_provision_timeout)
+        provision_otp(private, args, artifacts)
         action = "ephemeral"
     else:
         def source_key() -> str:
@@ -1099,7 +1131,7 @@ def prepare_release_rse_otp(args: argparse.Namespace, artifacts: dict[str, Path]
             if args.reset_rse_flash_state or not seed.is_file() or not is_provisioned_otp(seed):
                 with tempfile.TemporaryDirectory(dir=cache) as temporary:
                     candidate = Path(temporary) / seed.name
-                    provision_otp(candidate, *sources, timeout=args.rse_otp_provision_timeout)
+                    provision_otp(candidate, args, artifacts)
                     if source_key() != key:
                         raise RuntimeError("RSE provisioning inputs changed during provisioning")
                     os.replace(candidate, seed)
@@ -1129,7 +1161,9 @@ def auto_provision_rse_otp(
 
     if reason == "empty_release_rse_otp":
         try:
+            start = time.monotonic()
             status["action"] = prepare_release_rse_otp(args, artifacts)
+            status["elapsed_s"] = round(time.monotonic() - start, 3)
         except (OSError, RuntimeError) as exc:
             status["error"] = str(exc)
             return "rse_otp_auto_provision_failed:" + str(exc)
@@ -2407,6 +2441,8 @@ def child_command(args: argparse.Namespace, artifacts: dict[str, Path]) -> list[
         cmd.append("--rse-fast-boot-sram-dmi")
     if getattr(args, "provision_blank_rse_otp", False):
         cmd.append("--allow-blank-rse-otp")
+        if args.release_rse_fw:
+            cmd.append("--provision-rse-only")
     if args.post_login_probe and not args.uboot_only:
         cmd.append("--post-login-probe")
     if args.dwc_peripheral_probe and not args.uboot_only:

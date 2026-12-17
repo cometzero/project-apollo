@@ -26,7 +26,7 @@ import sys
 import time
 import tempfile
 
-from scripts.run.provision_qvp_rse_otp import is_provisioned_otp
+from scripts.run.provision_qvp_rse_otp import MILESTONES, is_provisioned_otp
 from scripts.run.qbox_load_stats import LoadStats, add_arguments as add_stats_arguments, interval_from_args, read_stat
 from scripts.run.qbox_monitor_manifest import monitor_plan
 
@@ -4763,6 +4763,9 @@ def run_platform(
                     # Stats are log annotations, never boot/probe input.
                     log.write("\n" + line + "\n")
                 logs = read_console_logs(out_dir)
+                if getattr(args, "provision_rse_only", False) and MILESTONES[-1] in logs.get("rse", ""):
+                    stop_process(proc)
+                    break
                 drive_post_login_probe(args, logs, post_login_probe, primary_uart_fd)
                 if profile_session is not None:
                     active_profile = profile_session
@@ -5718,6 +5721,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Use deploy flash/OTP images directly instead of per-run copies.",
     )
+    parser.add_argument("--provision-rse-only", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--allow-blank-rse-otp",
         action="store_true",
@@ -7003,6 +7007,8 @@ def main(argv: list[str] | None = None) -> int:
     ) = run_platform(
         root, args, run_artifacts
     )
+    if args.provision_rse_only:
+        return int(timed_out or interrupted or MILESTONES[-1] not in logs.get("rse", ""))
     host_si_cl0_sram = analyze_host_si_cl0_sram(
         host_si_cl0_sram_path, run_artifacts.get("rse_flash")
     )

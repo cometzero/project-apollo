@@ -1652,12 +1652,6 @@ QBOX_PRESET=--qbox-performance-preset
 if [[ "${RELEASE_RSE_FW}" == 1 ]]; then
     QBOX_PRESET=--no-qbox-performance-preset
     QBOX_ACCEL_ARGS=()
-    if [[ -z "${FVP_CSS_ZENA_CFG2:-}" && -z "$(command -v FVP_Zena_CSS_Cfg2)" ]]; then
-        native_model="${YOCTO_BUILD_DIR}/${YOCTO_TMP_NAME}/sysroots-components/$(uname -m)/fvp-rd-aspen-native/usr/bin/FVP_Zena_CSS_Cfg2"
-        if [[ -x "${native_model}" ]]; then
-            export FVP_CSS_ZENA_CFG2="${native_model}"
-        fi
-    fi
 fi
 if [[ "${HEADLESS}" == "1" ]]; then
     RUNNER_CMD=(
