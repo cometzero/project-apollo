@@ -23,7 +23,7 @@ debugger. Select one target:
 
 | Target | Component | Default breakpoint |
 | --- | --- | --- |
-| `rse` | TF-M BL1_1 | `Reset_Handler` |
+| `rse` | RSE loader (legacy lookup, see below) | `Reset_Handler` |
 | `si_cl0` | SCP-firmware | `arch_exception_reset` |
 | `si_cl1` | Zephyr | `z_cstart` |
 | `tf-a` | TF-A BL2 | `bl2_main` |
@@ -41,13 +41,18 @@ Choose a unique output directory and a deadline long enough to reach the
 breakpoint. Preserve an existing QBox session with `--multi-session` when
 needed.
 
-FVP reference probe:
+For v2.3 Cfg2 start with the matching FVP launch configuration.
 
 ```bash
-./run_fvp.sh --machine apollo-qvp \
-  --debug tf-a --debug-mode probe --debug-timeout 600 \
-  --out-dir build/agent-debug/fvp-tfa
+./run_fvp.sh --machine apollo-fvp --headless --timeout 900
 ```
+
+This captures UARTs only. The current Iris wrapper restricts `--debug`
+to `apollo-qvp`, which normally deploys only `.qboxconf`. Report a
+blocked Iris probe when matching FVP inputs are unavailable. For RSE
+check the actual symbol resolver before probing. The legacy FVP lookup
+uses `trusted-firmware-m/.../bl1_1.elf` while v2.3 builds
+`rse-fw/.../bl1_loader.elf`. Never reuse stale TF-M symbols.
 
 Yocto QBox BSP probe:
 
@@ -72,7 +77,7 @@ socket without opening it.
 Read the result before interpreting console output:
 
 ```bash
-python3 - <<'PY' build/agent-debug/fvp-tfa/debug-result.json
+python3 - <<'PY' build/agent-debug/qbox-yocto-tfa/debug-result.json
 import json
 from pathlib import Path
 import sys
