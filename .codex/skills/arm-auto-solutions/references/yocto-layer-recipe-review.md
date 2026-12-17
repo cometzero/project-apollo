@@ -10,6 +10,10 @@ Route Yocto metadata reviews to `yocto-expert`. Route runtime-only failures to
 
 ## Source Boundaries
 
+- `hsoc-stack/yocto/meta-hsoc-bsp`: Apollo machines, RSE, boot media,
+  kernel, FVP installation and QBox provider.
+- `hsoc-stack/yocto/meta-hsoc-auto-solutions`: Apollo templates, distro,
+  images and launch metadata.
 - `arm-zena-css/yocto/meta-zena-css-bsp`: RD-Aspen BSP, firmware, machine,
   kernel, FVP.
 - `arm-zena-css/yocto/meta-zena-css-safety-island`: Safety Island Zephyr.
@@ -32,7 +36,7 @@ Route Yocto metadata reviews to `yocto-expert`. Route runtime-only failures to
    recipe validation.
 6. Use `yocto-check-layer` for new layers or compatibility-sensitive changes
    when the tool is available in the initialized Yocto environment.
-7. Use `oelint-adv --release walnascar ...` only as optional static lint.
+7. For optional static lint, verify that the installed tool supports Wrynose.
 
 ## Closeout
 

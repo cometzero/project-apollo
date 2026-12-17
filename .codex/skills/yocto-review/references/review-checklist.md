@@ -26,7 +26,7 @@
 
 ## Project-Specific
 
-- `meta-zena-css-bsp`: check machine, firmware, kernel, OP-TEE, TF-A, TF-M, and
+- `meta-zena-css-bsp`: check machine, firmware, kernel, OP-TEE, TF-A, RSE firmware and
   FVP coupling.
 - `meta-zena-css-safety-island`: check Zephyr source coupling and patch-status
   QA.

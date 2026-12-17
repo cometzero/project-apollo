@@ -6,7 +6,9 @@ description: Review Apollo Yocto metadata changes for reachable build, packaging
 # Yocto metadata review
 
 Review the affected layer/provider and effective BitBake overrides.
-Project metadata lives in hsoc-stack/yocto/meta-hsoc-{bsp,auto-solutions}.
+Review `hsoc-stack/yocto/meta-hsoc-bsp` and `meta-hsoc-auto-solutions`.
+Both machines inherit RD-Aspen overrides. Check that FVP installation
+stays scoped to Apollo FVP and QVP still builds without the Arm model.
 Check affected dependencies, task signatures, licenses, patch ordering,
 package ownership, services/permissions and deployment contracts.
 

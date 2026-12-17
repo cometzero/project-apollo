@@ -22,5 +22,13 @@ For task-specific packaging/fetch/systemd guidance read only the relevant
 section of [workflows](references/workflows.md).
 
 Root yocto_build.sh builds the product; --bsp selects nexios-bsp-initramfs.
-For artifact-format/deploy changes verify the produced UKI/WIC/configuration,
-not merely rootfs success. Runtime claims require matching runtime artifacts.
+Check `build/tmp/deploy/images/<machine>/` for the selected WIC, DTB,
+firmware and launcher metadata. Cfg2 Baremetal uses machine-specific
+`files/wic/<machine>-efi-disk.wks.in` in meta-hsoc-bsp, a 256 MiB ESP
+and an ext4 root partition. Verify `boot.scr`, the EFI loader, `/Image`
+and the root PARTUUID. UKI and dm-verity are outside this boot path.
+
+Check `apollo-fvp` for `.fvpconf` and the x86_64 native Cfg2 model.
+For `apollo-qvp`, preserve the shared RD-Aspen overrides while keeping
+`fvpboot` and the FVP provider out of the image. Verify `.qboxconf`.
+Runtime claims require matching runtime artifacts.
