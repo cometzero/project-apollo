@@ -112,17 +112,12 @@ On x86_64 Linux, the Apollo FVP Cfg2 build downloads and installs
 It verifies the archive, executable and Crypto plugin. No host FVP
 path is needed. Other variants and hosts use the installed model.
 
-Apollo QVP images only generate QBox launch metadata and do not build
-the FVP. First-time OTP provisioning for the default secure lifecycle
-still needs the matching Cfg2 model at runtime. Set `FVP_CSS_ZENA_CFG2`
-to its executable if it is absent from PATH and the native sysroot.
-
-The first QVP Baremetal launch from a v2.3 image also uses this model to
-provision the RSE OTP. Keep the deployed ROM, flash and
-`combined_provisioning_message.bin` from the same build together. The
-launcher keeps the provisioned OTP in the runtime state directory. A
-subsequent launch with the same inputs reuses it. Provisioning runs the
-model in a private network namespace using Linux `unshare --user --net`.
+Apollo QVP Baremetal uses QBox for both provisioning and boot. Keep the
+RSE ROM, flash and `combined_provisioning_message.bin` from the same
+build together. On first use, the launcher starts QBox with a private
+blank OTP and caches the resulting 64 KiB image after RSE authenticates
+and decrypts BL2. Reuse the same state directory for subsequent boots.
+The deployed OTP stays empty. See the [QVP runbook](doc/apollo-qvp-yocto-qbox-runbook.md).
 
 When migrating a populated Walnascar checkout, a fresh build directory
 keeps the previous artifacts available for comparison:

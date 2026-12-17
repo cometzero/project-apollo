@@ -225,14 +225,30 @@ sparse 파일이어도 논리 크기 전체를 읽으므로 QBox 프로세스 �
 걸릴 수 있다. 자동화에서는 `RUN_QBOX_RECORD_INITIAL_STATE=1`로 같은 동작을
 요청할 수 있다.
 
-QVP 이미지 빌드는 FVP를 설치하지 않으며 `.qboxconf`를 생성한다.
-v2.3 Baremetal 이미지의 `rse-otp-image.img`는 0바이트다. 기본 SE 상태에서
-최초 OTP 생성 시 공식 Cfg2 11.32.5가 필요하다. PATH 또는 같은 빌드의
-FVP native sysroot에 모델이 없으면 실행 전에 `FVP_CSS_ZENA_CFG2`를
-해당 실행 파일의 절대 경로로 설정한다.
-런처가 같은 빌드의 RSE ROM, flash, `combined_provisioning_message.bin`을
-모델에 전달해 실행용 OTP를 생성한다. 같은 입력과 상태 디렉터리로 다시 실행하면
-생성한 OTP를 재사용한다. 배포 디렉터리의 OTP는 빈 파일로 유지한다.
+### QBox에서 RSE OTP 생성
+
+v2.3 Baremetal의 기본 SE 부팅에는 FVP 설치나 환경변수 설정이 필요 없다.
+배포된 `rse-otp-image.img`는 0바이트로 유지한다. 런처는 같은 빌드의 RSE ROM,
+flash, `combined_provisioning_message.bin`을 사용해 다음 순서로 부팅한다.
+
+1. 유효한 캐시가 없으면 QBox를 CM 상태와 Virgin TP 모드로 시작한다.
+   임시 디렉터리에 64 KiB의 빈 OTP와 플래시 사본을 둔다.
+2. RSE 펌웨어가 프로비저닝 메시지를 처리한다. SAM 설정 요청은 DMA-350
+   트리거 4에서 응답하고, LCM은 보안 프로비저닝 진입과 수명 주기 전환에
+   필요한 리셋을 요청한다. 무결성 검사기는 SRAM과 OTP의 0비트 수를 계산한다.
+3. 런처는 `qbox-rse-provisioning.log`에서 DM 전환, SE 전환, BL2 검증,
+   BL2 복호화 순서를 확인하고 OTP 크기, 수명 주기 필드와 BL1 해시 영역을
+   검사한다. 실패한 사본은 캐시에 반영하지 않는다.
+4. 실제 부팅은 SE 상태에서 새 QBox 프로세스로 시작한다. 최초 OTP와
+   롤백 카운터가 갱신되는 실행용 OTP는 별도로 관리한다.
+
+`result.json`의 `rse_otp_auto_provision.action`에서 새로 생성한 경우
+`created`, 재사용한 경우 `reused`를 확인한다. `elapsed_s`는 이 단계의
+호스트 경과 시간이며 Linux 부팅 시간과 별개다. 캐시 키는 ROM, flash,
+프로비저닝 메시지의 SHA256으로 결정한다. 기존에 생성한 유효한 캐시도
+재사용한다. 새로운 경로를 `--rse-state-dir`로 지정하면 기존 상태를
+덮어쓰지 않고 첫 실행을 검증할 수 있다. `--no-persistent-rse-state`는
+매번 프로비저닝한다. Xen은 사전 프로비저닝된 OTP를 사용한다.
 
 QVP의 RSE BL2는 SI CL0를 기동한 후 시스템 타이머로 최대 30초 동안 SCP의
 SCMI Power Domain 응답을 기다린다. RSE UART의 `SCP ready. Power domain

@@ -2,6 +2,16 @@
 
 Initialized: 2026-05-20
 
+## QVP Baremetal RSE provisioning
+
+QBox runs the v2.3 RSE provisioning firmware with private flash and OTP
+images. The model connects SAM to DMA-350 trigger 4 and implements LCM
+provisioning resets, OTP key counts and integrity checker zero-count
+operations. The launcher checks CM to DM to SE progress and BL2 validation
+and decryption before publishing a reusable seed. The [runbook](apollo-qvp-yocto-qbox-runbook.md)
+covers cache lifetime and diagnostic logs. Scope is the Cfg2 TCI flow.
+Xen retains its pre-provisioned OTP.
+
 ## Zena CSS v2.3 Cfg2 guest device tree
 
 The four-core baremetal QVP images use `apollo-qvp.dtb` for Linux and TF-A
