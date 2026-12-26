@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright 2026 Arm Limited and/or its affiliates
 # SPDX-License-Identifier: MIT
-"""QVP Cfg2 adaptation of Arm v2.3 test_fwu and its partial ESRT checks."""
+"""Apollo Cfg2 adaptation of Arm v2.3 test_fwu and its partial ESRT checks."""
 
 import json
 from pathlib import Path
@@ -44,12 +44,12 @@ def _validate_esrt(before, after, selected, repeated):
 def _reboot(manager, bank, trial):
     offsets = {name: len(manager.read_log(name)) for name in ("ap", "secure", "rse", "si_cl0")}
     manager.run_cmd("ap", "reboot", 30)
-    deadline = time.monotonic() + 900
+    deadline = time.monotonic() + max(900, manager.platform_config["boot_timeout"])
     while True:
         logs = {name: manager.read_log(name)[start:] for name, start in offsets.items()}
         ap = logs["ap"]
         assert "Unhandled exception:" not in logs["si_cl0"], logs["si_cl0"][-3200:]
-        if "apollo-qvp login:" in ap:
+        if re.search(r"apollo-[qf]vp login:", ap):
             break
         assert manager.is_running() and time.monotonic() < deadline, {
             name: text[-500:] for name, text in logs.items()}
@@ -75,9 +75,15 @@ def _reboot(manager, bank, trial):
 def test_consecutive_partial_fwu(platform_driver, session_manager):
     mgr = session_manager
     run = platform_driver.run_dir.resolve()
-    env = json.loads((run / "board-launch.json").read_text())["environment"]
-    for name in ("ROOTFS", "EXTRA_BLK1", "RSE_FLASH", "RSE_OTP", "AP_FLASH"):
-        path = Path(env["QBOX_RDASPEN_" + name]).resolve(strict=True)
+    if platform_driver.config["type"] == "fvp":
+        media = list(platform_driver.media.values())
+    else:
+        env = json.loads((run / "board-launch.json").read_text())["environment"]
+        media = [Path(env["QBOX_RDASPEN_" + name]) for name in
+                 ("ROOTFS", "EXTRA_BLK1", "RSE_FLASH", "RSE_OTP", "AP_FLASH")]
+    assert len(set(media)) == 5
+    for image in media:
+        path = image.resolve(strict=True)
         assert path.is_relative_to(run) and path.stat().st_nlink == 1, path
     manifest = platform_driver.deploy_dir / "partial-update-efi-capsule-image.img.json"
     payloads = {p["Component"]: p["Guid"].lower() for p in json.loads(manifest.read_text())["Payloads"]
