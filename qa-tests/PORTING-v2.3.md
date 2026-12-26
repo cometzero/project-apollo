@@ -1,4 +1,313 @@
-# Apollo QVP용 sw-ref-stack v2.3 테스트 이식과 SCP 검증
+# Apollo Cfg2 Baremetal 테스트 이식
+
+현재 [실행 방법](README.md#cfg2-baremetal)은 Apollo FVP와 QVP 모두 지원한다.
+두 플랫폼은 별도 머신 산출물을 사용한다. Arm FVP는 [FVP 어댑터](test_automation/targets/fvp.py)가
+`.fvpconf`의 장치별 UART를 연결하고 QVP는 QBox가 제공하는 FIFO를 사용한다.
+AP 명령 경계, SCP CLI, Zephyr 프롬프트, SSH 및 리포트 판정은 공유한다.
+
+## v2.3 비교 범위
+
+원본 `arm-zena-css`의 `aaaf6037cfc1`, `sw-ref-stack`의 `13cdb120e04a`에서
+`demo-baremetal`은 324건이다. Cfg4 전용 41건을 빼면 Cfg2 후보는 283건이다.
+`bsp-baremetal`은 31건이다. 이 수에는 실행 전제조건에 따라 건너뛸 항목도 포함된다.
+가상화 시나리오 및 SystemReady는 제외한다. 원본 테스트의 PASS를 추정하지 않는다.
+
+| 기능 | Apollo 검증 경계 |
+| --- | --- |
+| TF-A, RSE | 배포 testdata의 암호화 설정, FIP 헤더, MCUboot 서명 슬롯 구조, 필수·선택 이미지의 SEC_CNT와 별도의 실제 부팅 로그 |
+| HIPC | [공유 메모리, Linux 스택, 양방향 ICMP·UDP·TCP 및 UDP 경계](#cfg2-hipc) |
+| 성능 | CPU별 cycles와 instructions, INTID 23, DSU, CMN, SPE 메모리 샘플 및 SMMU PMCG 6개 확인. 필수 이벤트 소스 누락 시 FAIL |
+| gPTP | [AP와 CL1 역할, UTC, 링크 단절과 복구](#cfg2-gptp) |
+| Podman | [이미지 다운로드, 실행·삭제, 브리지, Alpine 저장소](#cfg2-podman) |
+| AP 웜 리셋 | [잘못된 모드 거부, Linux와 U-Boot의 연속 리셋](#cfg2-ap-warm-reset) |
+| UEFI Secure Boot | [WIC 서명 구분, UEFI 변수 유지, 미서명 커널 거부와 정상 부팅 복구](#cfg2-uefi-secure-boot) |
+| SI GIC-720AE | [FMU와 SSU 통지, GICT 오류 처리 및 인자 검사](#cfg2-si-gic-720ae-ras) |
+| AP GIC-720AE | [SPI 정정 오류 연속 주입과 Linux FFH 인터럽트](#cfg2-ap-gic-ffh) |
+| SMCF Box 1 | [SMD 센서와 AP 클러스터 4개의 연속 샘플](#cfg2-smcf-box-1) |
+| Linux 종료 | [Linux와 RSE 종료 메시지, 호스트 실행기 종료 및 QVP AP 전원 상태](#cfg2-linux-shutdown) |
+| BlueChi | localrootfs와 nginx 수명 주기 및 HTTP. 최초 nginx 실행에는 외부 이미지 레지스트리 연결 필요 |
+| PSA | Crypto, PS, ITS, IAT 각각의 반환 코드와 합계. 선택 패키지 IAT 미포함 시 해당 항목만 SKIP |
+| SCP | UART에서 SBISTC 1회 및 3회 실행, 잘못된 CLI 인자 응답 |
+| DICE | 두 머신의 BCC와 클라이언트 오류 처리. QBox 호스트 별칭을 쓰는 추가 복호화 데모는 QVP 전용 |
+
+## Cfg2 SMCF Box 1
+
+[Arm 시험](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_smcf.py)의
+`test_05_box_1_telemetry_sources`를 [SI CL0 시험](tests/si_cl0/safety/test_sensor_monitoring.py)으로 이식했다.
+`test smcf` 명령으로 출력을 켠 후 새 SMD 헤더 세 개로 두 주기를 구분한다.
+각 주기에서 SMD 센서 하나와 AP 클러스터 0~3의 AMU 네 개가 각각 MLI 0에서
+인덱스 0~11의 8비트 값 12개를 한 번씩 출력해야 한다.
+두 주기 사이에 각 소스에서 최소 한 값이 변해야 한다. 시험 리포트의 MGI별 속성은
+달라진 값의 개수다. 시험 종료 시 들어올 때의 출력 상태로 복원한다.
+
+QVP의 [SCP 서비스](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/module/smcf_service/src/mod_smcf_service.c)는
+소스별 캐시를 계속 갱신한다. 디버그 출력은 1초에 최대 한 번, 다섯 소스가 모두
+출력 기준 시각 이후에 갱신된 경우에만 시작한다. 한 소스가 멈추면 묶음도 대기한다.
+시험이 직접 출력을 켜고 끈 QVP에서는 마지막 묶음까지 소스 순서와 값의 완전성을 확인한다.
+수집 주기는 125 MHz 기준 8,000,000사이클(64 ms)이다. 샘플은 합성 데이터이며
+실제 센서의 정확도나 AMU 성능 계수, 다섯 소스의 동시 샘플링을 검증하지 않는다.
+
+## Cfg2 AP GIC FFH
+
+[Arm TC-19](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_ras_gic_720ae.py)는
+`einj -ip gic -scope ap -comp 0 -subcomp 1 -type 0 -iterations 10`을 실행한다.
+[test_ap_gic_repeated_spi_ce](tests/si_cl0/safety/test_ras_injection.py)는
+SCP의 ERR1 처리 메시지 10건과 10번째 반복 완료를 검사한다. SCP가 처리 메시지를 남긴 뒤
+CPER 저장에 실패할 수 있으므로 별도의 `test_ap_gic_repeated_spi_ce_ffh`에서 같은 명령을
+다시 실행하고 저장 실패가 없는지, Linux의 `181000.ras-ffh` 인터럽트가 정확히 10회
+증가했는지 검사한다. 전용 SPI 58은 GIC INTID 90이다. 다른 오류를 동시에 주입하지 않는다.
+
+QVP의 [오류 주입기](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/module/einj_tool/src/mod_einj_ras_720ae_gic.c)는
+AP SPI 정정 오류를 반복 주입할 때 CL0가 GICT ERRGSR의 ERR1 비트를 지웠는지 확인한다.
+한 번에 최대 1초까지 기다리며, 시간이 초과되면 주입을 중단한다.
+SCP가 저장 실패를 보고하면 AP UART의 후속 응답을 기다리지 않고 해당 오류를 보고한다.
+
+QVP의 [SCP RAS 처리기](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/module/ras_handlers/src/mod_ras_handlers.c)는
+AP GIC의 정정 오류를 처리할 때 [Linux estatus](../hsoc-stack/components/primary_compute/linux/drivers/firmware/efi/estatus.c)가
+이전 기록의 `block_status`를 지우지 않았다면 새 기록을 최대 16건까지 순서대로 보관한다.
+SCP CLI 실행 중에는 이벤트 큐가 정지하므로 수동 시험에서도 명령 실행 후 Ctrl-D로 CLI를 종료해야 한다.
+대기 중인 기록은 SCP 타이머 기준 10 ms마다 한 건씩 전달을 재시도한다.
+큐가 가득 차면 새 기록의 저장 실패를 보고한다. 연속 1,000회 동안 버퍼가 사용 중이면
+남은 기록 수를 오류로 보고하고 대기열을 비운다. 비정정 오류와 SI GIC는 이 큐를 사용하지 않는다.
+Linux는 같은 CPER 출력을 생략할 수 있다. IRQ 횟수는 알림 전달의 증거이며
+CPER 10건의 내용이나 rasdaemon의 데이터베이스 저장 건수를 보장하지 않는다.
+
+## Cfg2 SI GIC-720AE RAS
+
+Arm의 [RAS 설계](../arm-zena-css/documentation/topics/design/ras.md)와
+[TestSiGic720AeRas](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_ras_gic_720ae.py)를
+기준으로 [SCP CLI 시험](tests/si_cl0/safety/test_ras_injection.py)을 구성했다.
+SPI, SGI, PPI, Target SPI, GICR에 각각 CE와 UE를 주입한다.
+PPI와 GICR 명령은 SCP에서 동일한 GICR_ERRINSR를 사용하므로 물리적으로 독립된
+오류원으로 집계하지 않는다. SI의 ITS와 반복 주입 거부는 기존 인자 검사에 포함된다.
+
+각 명령의 새 출력에서 장치 4, SM 0x10에 대한 FMU의 FHI 통지를 확인한다.
+Cfg2 FVP에서 관측한 대로 CE는 노드 0xc9, UE는 0xca로 한 번씩만 전달되어야 한다.
+SSU 처리, SI GIC 기준 주소 0x30000000과 해당 레코드 처리 메시지도 확인한다.
+UE에서는 FMU 통지 종류와 별개로 SSU의 ERRC 상태가 필요하다.
+PPI UE에서는 SGI 생성 중 오류에 대한 후속 처리까지 요구한다.
+SPI UE에서는 SCP가 ICERRR 검사 전에 복구 시작 메시지를 남긴다. 이후의
+`handle_gict_record failed`를 검사하고 AP UART에서 같은 이벤트 번호의 새 Linux
+CPER에 `recoverable`, GIC, 레코드 번호 2가 모두 있어야 통과한다.
+Linux가 같은 심각도의 CPER 출력을 5초에 두 번으로 제한하므로 SPI UE를
+다른 UE보다 먼저 실행한다. 다른 오류의 Linux 전달은 이 시험의 필수 조건에 포함되지 않는다.
+이 시험은 펌웨어의 진단·복구 경로를 검사한다. 실제 RAM 손상이나 오류 복구 시간은 측정하지 않는다.
+
+## Cfg2 UEFI Secure Boot
+
+Arm의 [부팅 설계](../arm-zena-css/documentation/topics/design/boot_process.md#rd-aspen-design-boot-process-uefi-secure-boot)와
+[Baremetal 원본 시험](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_uefi_secure_boot.py)을
+기준으로 [Product 시험 두 건](tests/ap/security/test_uefi_secure_boot.py)을 실행한다.
+
+* `test_deployed_kernel_signatures`는 기본 배포 WIC의 ESP에서 `Image` 서명이 한 개이고
+  `Image.unsigned`에는 서명 테이블이 없는지 확인한다. 호스트 도구가 없으면 이 검사만
+  SKIP한다. 별도로 지정한 QVP 디스크는 이 배포 검사 대상에 포함되지 않는다.
+* `test_unsigned_kernel_image`는 Linux에서 AP를 웜 리셋하고 자동 부팅을 멈춘다.
+  부트 스크립트가 재등록하기 전에 PK, KEK, db, dbx의 GUID와 속성, 크기를 확인한다.
+  `virtio 0:1`에서 읽은 `Image.unsigned`에 대해 U-Boot가 `Image not authenticated`를
+  출력하고 프롬프트로 돌아와야 한다. 같은 세션에서 `reset -w` 후 Linux가 새
+  `boot_id`로 로그인되고 systemd가 `running`에 도달해야 한다.
+
+[Apollo 커널 레시피](../hsoc-stack/yocto/meta-hsoc-bsp/recipes-kernel/linux/linux-yocto-apollo-common.inc)는
+증분 설치 때 기존 서명이 누적되지 않도록 Kbuild 출력은 미서명으로 유지하고 배포 사본을 서명한다.
+검증 범위는 개발용 키를 사용하는 Cfg2 Product와 AP 웜 리셋이다. 전원 차단 후 저장 상태,
+양산용 인증서 신뢰 체인과 키 교체는 확인하지 않는다.
+
+## Cfg2 Linux shutdown
+
+Arm의 [종료 절차](../arm-zena-css/documentation/topics/user_guide/reproduce.md#rd-aspen-shut-down-fvp)와
+[원본 시험](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_linuxshutdown.py)을
+[Product 시험](tests/ap/power/test_linuxshutdown.py)으로 이식했다.
+`poweroff` 직전부터 새 Linux `reboot: Power down`과 RSE `System shutdown complete`를
+확인한다. 시험 정리 전에 실행기가 정상 종료해야 한다. RSE와 BL2의 재시작,
+SCP 예외, TF-A ASSERT는 실패다.
+
+- FVP는 runfvp의 종료 코드와 AP·RSE·SCP·TF-A의 telnet 연결 종료를 확인한다.
+- QVP는 일반 실행에서 RSE가 종료를 알린 뒤 WFI에 남는다. 호스트 실행기가
+  두 UART의 종료 메시지를 5초간 확인하고 해당 세션의 QBox를 정리한다.
+  시험은 감독 프로세스에 외부 종료 신호가 없었는지 확인한다.
+  `ppu_trace` 표시가 있는 시험을 선택하면 AP 네 코어의 PPU를 추적한다.
+  명령 이후 각 코어에서 OFF_LOCK 설정, 동적 OFF, 리셋 인가, DYNAMIC_MIN 확인 응답,
+  정적 OFF 판독과 잠금 해제를 순서대로 검사한다. 잠금 해제 직후 모델이 기록한
+  PWSR은 `0x0`이어야 한다. 이후 전원 상태 변경, 리셋 해제나 재개는 실패다.
+  WFI 전에 잠금을 해제한 유휴 전환은 이 종료 절차에 포함하지 않는다.
+
+두 모델의 기능적 종료만 확인한다. 실제 전원 레일 차단과 물리적 종료 시간은 검증하지 않는다.
+
+## Cfg2 AP warm reset
+
+Arm의 [Primary Compute domain reset](../arm-zena-css/documentation/topics/design/boot_process.md#rd-aspen-design-primary-compute-domain-reset)
+경로를 [Product 시험](tests/ap/power/test_ap_warm_reset.py)으로 검사한다.
+기존 CPU RAS 오류 주입과 FWU 시험은 각각 별도로 실행한다.
+
+| 선택 조건 | 동작 |
+|---|---|
+| `test_negative_invalid_reboot_mode_value_handling` | Linux의 `/sys/kernel/reboot/mode`에 잘못된 값을 쓰면 거부되고 기존 값이 유지된다. |
+| `test_linux_warm_reset` | Linux에서 `warm`을 설정하고 읽어 본 뒤 `reboot`를 실행한다. |
+| `test_stability_linux_warm_reset_3x` | 같은 모델에서 Linux 웜 리셋과 로그인, systemd 확인을 세 번 반복한다. |
+| `test_stability_uboot_warm_reset_3x` | Linux 웜 리셋으로 U-Boot에 진입한 뒤 `reset -w`를 세 번 실행하고 마지막에 Linux로 부팅한다. |
+
+매회 명령 직전의 UART 위치를 기록한다. 이후 RSE의 웜 리셋 완료, SCP의 `Warm reset complete`,
+TF-A의 웜 리셋 감지와 SCMI 재초기화, AP의 새 U-Boot 출력을 요구한다.
+TF-A가 네 코어의 OoR 성공을 보고해도 SCP가 이전 부팅의 온라인 상태 때문에
+새 OoR 결과를 거부하면 실패다. RSE의 BL1 재시작과 SCP 예외도 실패다.
+Linux로 복귀할 때는 새 로그인 프롬프트에서
+게스트 셸을 다시 확보하고 `boot_id` 변경과 systemd의 `running` 상태를 확인한다.
+`ethsi1` 장치 대기가 만료돼도 systemd가 정상으로 표시될 수 있어
+`brsi1`에서 CL1(`192.168.1.1`)으로 ICMP 응답까지 확인한다.
+
+AP만 재시작하므로 SI의 기존 상태가 남는다. 두 플랫폼의 SCP는 전원이 내려간
+AP 코어의 PFDI 감시 상태를 새 OoR 결과를 받을 수 있도록 초기화한다.
+CL1은 AP의 연결 요청을 받으면 공유 vring을 비우고 RPMsg 리소스 테이블을
+다시 게시한 후 ACK를 보낸다.
+
+리셋당 콘솔 대기 시간은 최소 1,800초로 잡는다. 리셋을 수행한 시험은
+`destructive`로 표시해 다음 시험에서 모델을 새로 시작한다.
+Arm 원본이 Cfg2에서 건너뛰는 웜·콜드 교차 시험은 제외한다.
+
+QVP의 [실행기](../scripts/run/qbox_apollo_runtime.py)는 기존 콜드 부팅의 TF-A 단계와
+로그인, Linux 재부팅과 후속 U-Boot 리셋 횟수, RSE 완료 횟수, 각 BL2의
+`SDS reset syndrome = 0x8` 및 웜 리셋 감지를 대조한다. 이 조건을 만족한 유지 세션에서만
+기존 증명 재사용 메시지를 허용한다. 재사용은 새 콜드 부팅 측정으로 집계하지 않는다.
+CPU RAS 복구는 별도 조건을 사용한다.
+
+QVP에서 BL2 재적재 중 RSE 응답까지 SI 시계로 10.57초가 걸려 기존 10초
+제한을 넘긴 사례가 있다. 일반 리셋과 RAS가 공유하는 [RSE 응답 알람](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/config_si0_platform.c)은
+60초로 설정한다. 응답이 도착하면 즉시 진행하며 워치독 복구용 별도 기한은
+10초로 유지한다. 이 값은 시뮬레이션용이다.
+
+FVP에서는 Linux 종료 시 Platform Fault Detection Application이 중지된 뒤
+AP 전원이 내려가기 전에 온라인 감시 타임아웃이 기록될 수 있다. 이 구간은
+전원 재인가 이후의 OoR 결과 거부와 분리해 보고한다.
+
+## Cfg2 Podman
+
+Arm v2.3의 [컨테이너 시험](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_container_engine.py)을
+Apollo [Product 시험](tests/ap/network/test_container_engine.py)으로 이식했다.
+두 머신의 커널 설정에 `CONFIG_VETH=y`가 있어 원본에서 비활성화한 네트워크 시험도
+실행한다. BlueChi의 nginx는 호스트 네트워크를 사용하므로 브리지 경로를 검증하지 않는다.
+
+| 시험 | 판정 조건 |
+|---|---|
+| `pull_image` | 게스트에서 `podman pull` 후 같은 참조로 로컬 이미지를 찾는다. |
+| `run_container` | `--network=none`으로 시작한 컨테이너의 전체 ID가 실행 목록에 있다. 고유 이름으로 정리한 뒤 `podman container exists`가 부재를 뜻하는 1을 반환한다. |
+| `bridge` | `podman inspect`로 브리지 컨테이너의 IPv4 주소를 읽고 AP에서 해당 주소로 ping을 보낸다. 컨테이너에 `NET_RAW` 권한을 추가하지 않는다. |
+| `network_connectivity` | 별도 브리지 컨테이너에서 `apk update`가 성공하고 사용 가능한 패키지가 1개 이상이다. |
+
+`CE_TEST_IMAGE`가 있으면 그 참조를 사용한다. 없으면 환경 변수, 배포 testdata 순으로
+`MIRROR_DOCKER`를 찾고 그 아래의 `alpine:3.22`를 사용한다. 기본값은
+`docker.io/library/alpine:3.22`이다. 레지스트리 미러는 Alpine 패키지 저장소를 바꾸지 않는다.
+실행 실패 시에도 시험용 컨테이너만 정리하며 기존 이미지와 다른 컨테이너를 일괄 삭제하지 않는다.
+
+## Cfg2 gPTP
+
+Arm v2.3의 `test_baremetal_demos/test_gptp.py`에 대응하는 [5개 시험](tests/ap/network/test_cfg2_services.py)을
+FVP와 QVP에서 `--image=product -k 'test_cfg2_services and gptp'`로 선택한다. BSP는 제외한다.
+
+1. Linux에서 CL1 remoteproc의 연결 또는 실행 상태와 `ethsi1`의 존재를 확인한다.
+2. 링크가 올라와 있고 설정 파일과 활성화된 `ptp4l@ethsi1.service`가 있는지 확인한 뒤
+   `pmc`의 `PORT_DATA_SET`에서 `MASTER`를 확인한다.
+3. CL1의 `net gptp 1` 응답에서 `SLAVE`와 `AS capable: yes`를 함께 확인한다.
+4. CL1의 `date get` 전후에 AP의 UTC를 읽는다. UART 대기를 포함한 두 시각의 구간에서
+   앞뒤로 6초까지 허용한다. QVP의 2초 Sync 주기 3회에 해당하는 자체 기준이며
+   소프트웨어 타임스탬프의 정밀도를 보증하지 않는다.
+5. `ethsi1`을 내리고 게스트에서 BMCA 대기 시간 6초가 지난 뒤 CL1이 `SLAVE`에서
+   벗어나는지 확인한다. 검사 실패 시에도 `finally`에서 링크를 다시 올린다.
+   서비스 재시작 없이 양쪽 역할과 UTC가 복구되고 `brsi1`에서 CL1로 ping이 성공해야 한다.
+   CAM의 서비스 중지·재시작 시험과 별도로 실행한다.
+
+단절 중에는 Arm 원본과 같이 `SLAVE` 이탈만 요구한다. CL1의 Path Delay Request 주기는
+FVP 1초, QVP 4초이고 응답 누락을 3회까지 허용한다. 같은 6초 동안에도 FVP는
+`DISABLED`가 되고 QVP는 `AS capable: yes`인 채로 `MASTER`가 될 수 있다.
+
+## Cfg2 HIPC
+
+Arm v2.3의 `test_baremetal_demos/test_hipc_baremetal.py` 10개 항목을 Product에서
+`-k 'test_cfg2_memory or test_hipc_network'`로 선택한다. 크기와 스트림별로 판정을 분리한다.
+
+- [공유 메모리](tests/si_cl1/network/test_cfg2_memory.py)에서 배포 DTB와 Linux의
+  `/proc/device-tree`를 각각 읽는다. 128 KiB 영역 네 개의 주소와 크기, 순서,
+  CL1의 `memory-region` 참조를 검사한다. 배포 DTB 검사는 BSP에서도 실행한다.
+- [통신 시험](tests/si_cl1/network/test_hipc_network.py)에서 SI remoteproc과 RPMsg 모듈,
+  `ethsi1`, `brsi1`, 경로를 확인한다. AP(`192.168.1.2`)와 CL1(`192.168.1.1`)에서
+  양방향 ping과 `iperf2`·`zperf` 송수신 결과를 대조한다.
+- UDP는 100 Kbit/s 설정으로 3초간 1024·1200·1438·1472바이트를 보내고 1438바이트는
+  2·4개 동시 스트림도 실행한다. 손실과 순서 오류는 허용하지 않는다. 2500바이트는
+  IPv4 재조립이 꺼진 CL1의 수신 성공을 요구하지 않으며 AP 송신 후 커널 오류와 ping 응답을 확인한다.
+- TCP는 AP에서 8 MiB를 보내고 역방향은 CL1에서 1초간 보낸다. 양쪽에서 완료를 확인한다.
+  에뮬레이터의 전송률은 실물 성능 기준으로 쓰지 않는다.
+- `test_hipc_bidirectional_ping`은 양쪽 모델에서 방향별로 응답 10개를 확인한다.
+  QVP는 CL1의 `kernel uptime`으로 1초 간격 9회와 UART 왕복에 걸린 시간이 9초 이상
+  34초 미만인지도 검사한다. 125 MHz에서 2³²주기만큼 시간이 뛰는 현상을 검출하기 위한
+  상한이다. 현재 FVP 펌웨어에는 `kernel` 셸 명령이 없다.
+
+## Cfg2 성능 계측
+
+Product에서 `-k 'test_cfg2_telemetry or test_cpu_pmu'`로 양쪽 모델의 동일한 항목을
+선택한다. [CPU 시험](tests/ap/devices/test_cpu_pmu.py)은 모든 온라인 CPU의 양수
+카운트와 `perf record` 전후의 PMU 인터럽트 증가를 확인한다.
+[계측 시험](tests/ap/devices/test_cfg2_telemetry.py)은 SPE 데이터를 `perf report`와
+`perf script`로 해석해 실제 메모리 샘플의 명령 주소를 확인한다.
+
+[Arm의 CPU 계측 시험](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_cpu_telemetry.py)에 맞춰
+`test_cpu_cache_events`는 memcpy 중 instructions, cycles, cache-references, cache-misses를
+한 번에 수집한다. `test_dsu_cache_events`는 1 MiB 버퍼를 128회 재사용해 같은 구간에
+DSU L3 리필(0x2a)과 접근(0x2b)을 측정한다. 두 시험 모두 각 이벤트의 숫자 출력을
+검사한다. 기본 FVP는 캐시 상태 모델링을 끄므로 0을 허용한다. QVP에서는 L1D와 L3
+각각 접근 수가 리필 수보다 많고 리필도 양수여야 한다. 기존 DSU 단독 시험은 각
+이벤트를 따로 여는 회귀 시험으로 유지한다.
+
+DSU는 CPU 0이 꺼졌다 켜져도 클러스터의 카운터를 유지한다.
+[TCG 전원 시험](../hsoc-stack/tools/qemu/tests/tcg/aarch64/system/a720ae-dsu-power.S)은
+CPU 1이 CPU 0을 다시 기동한 뒤 이벤트 선택값과 카운터를 검사한다.
+Linux 드라이버가 32비트 카운터에 쓴 시작값 0x7fffffff가 0으로 지워지면
+perf에 2147483649가 표시될 수 있다. 두 이벤트가 같은 값으로 고정되는 경우도
+게스트 회귀 시험에서 실패로 판정한다.
+
+QVP에서 PMU를 켠 동안 공통 A64 로드·스토어와 DC ZVA의 첫 가상 주소를 추적한다.
+코어별 L1D·L2와 클러스터 공유 L3는 태그만 갱신한다. 실제 캐시 일관성, 물리 주소
+별칭, 명령 하나가 여러 라인에 걸치는 경우와 모든 명령 종류를 재현하지 않는다.
+
+Arm의 CPU memcpy 부하에서 CMN과 SMMU의 숫자 출력은 이벤트를 열고 읽을 수
+있다는 의미다. 0도 유효하다. 별도 시험은 동일한 StreamID 필터로 PMCG 이벤트
+두 개를 그룹화하고, virtio 디스크에서 직접 읽는 동안 CMN 카운터를 확인한다.
+Cfg2 Product의 virtio-mmio 경로는 PCIe SMMU를 지나지 않는다. PMCG의 양수
+카운트, 필터에 따른 차이와 오버플로는 QBox의 `mmu720ae-pmcg-tests`에서
+TBU별로 입력을 발생시켜 확인한다.
+
+추가 시험 `test_cmn_dma_traffic`은 `/dev/vda`의 첫 1 MiB를 직접 읽을 때
+DTC 클록과 HN-S 캐시 채움·미스가 모두 양수여야 통과한다. Arm의 기본
+수집 시험보다 조건이 엄격하다. QVP는 TLM 전송 외에 AP 주변장치의 DMA
+버퍼 매핑이 허용될 때 시작 주소의 64바이트 라인만 태그에 반영한다.
+CPU의 DMI 접근과 버퍼 안의 후속 전송은 관찰할 수 없다. 이 값으로 실제
+캐시 적중률, DMA 완료량이나 두 모델의 성능을 비교할 수 없다.
+
+## 실행 시 주의 사항
+
+- CL1 부팅과 Zephyr 커널 셸은 독립적으로 판정한다. FVP에서 셸이
+  `kernel: command not found`를 반환하면 해당 명령만 SKIP한다.
+- FVP의 SCP CLI는 긴 명령을 16바이트씩 전송하고 에코를 확인한다.
+  CMN 오류 주입 중 Linux 콘솔에 overrun이 발생할 수 있어 CPER는 SSH로 읽는다.
+- 두 모델 모두 SCP에 Ctrl-E를 보낸 뒤 새 `Entering CLI` 메시지와 프롬프트를
+  기다린다. 명령까지 한꺼번에 보내면 UART 폴링이 첫 글자를 소비할 수 있다.
+- QVP에서 CPU RAS 주입 결과를 담은 전체 저널을 UART로 출력하면 모델 감시기가
+  `[ERROR]`를 감지한다. 게스트에서 저널을 검사하고 활성화 문구와 반환 코드만 출력한다.
+- 두 플랫폼의 치명적 CPU RAS 주입은 명령 직전부터 수집한 SCP의 CPU 식별,
+  Uncontainable Error, SSU ERRC 전환, 오류 해제와 RSE 통지를 확인한다.
+  AP에서는 TF-A의 SError(`ESR_EL3=0xbe000211`), U-Boot, Linux 및 재로그인을 확인한다.
+  주입 직후 기존 셸 프롬프트가 돌아와도 재부팅 판정은 계속한다.
+  QVP에서는 주입 중 코어 전원이 꺼지지 않도록 서브셸에서 CPU 지연시간을
+  0으로 요청한다. 재부팅에 실패해도 명령 반환 2초 뒤 서브셸이 끝나면 요청이 해제된다.
+  QBox의 지속 실행 모드는 이전 콜드 부팅과 RAS SError, RSE 복구 완료, SDS의
+  warm reset 비트가 모두 확인된 경우에만 TF-A의 기존 증거 재사용 메시지로
+  세션을 중단하지 않는다. 이 재부팅은 새 콜드 부팅 측정으로 집계하지 않는다.
+- PFDI는 v2.3의 FMU `CRI`와 CL1의 `result failed (cpuN, err=1)` 형식을 인식한다.
+  강제 오류가 발생한 CPU 번호와 오류 값이 일치해야 한다.
+
+아래는 최초 QVP 이식 시점의 기록이다. 최신 실행 결과는 각 실행 디렉터리의
+`results.json`과 `report.html`을 참조한다.
+
+## 초기 QVP 이식 기록
 
 4코어 Baremetal Product에서 1차 이식한 15개 검사와 기존 12개 검사가 모두 통과했다.
 최초 실패했던 SCP `uptime`은 [펌웨어 변경](#scp-펌웨어-후속-이식)으로 해결했다.
