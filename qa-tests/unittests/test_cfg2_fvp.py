@@ -91,6 +91,31 @@ def test_fvp_uart_write_and_disconnect():
         mgr._write("ap", b"root\n", float("inf"))
 
 
+def test_comparison_retains_attempts_and_missing_cases(tmp_path):
+    from test_automation.cfg2_report import compare
+    runs = []
+    for name, status in (("apollo-fvp", "NOT_RUN"), ("qbox_apollo_qvp", "ERROR"),
+                         ("apollo-qvp", "PASS")):
+        directory = tmp_path / name
+        directory.mkdir()
+        runs.append(directory)
+        (directory / "invocation.json").write_text(json.dumps(
+            {"platform": name, "image_override": "product"}))
+        (directory / "results.json").write_text(json.dumps({
+            "status": status, "tests": [{"nodeid": "tests/test_a", "duration_s": 1,
+                                         "status": status}]}))
+    report = compare(runs)
+    assert "| tests/test_a | NOT_RUN | ERROR (1.00s, #2) → PASS (1.00s, #3)" in report
+    assert "apollo-qvp PASS 1" in report
+    (runs[0] / "invocation.json").write_text(json.dumps({
+        "platform": "apollo-fvp", "image_override": "product", "argv": ["--collect-only"]}))
+    path = runs[1] / "results.json"
+    data = json.loads(path.read_text())
+    data["tests"].append({"nodeid": "obsolete", "duration_s": 1, "status": "FAIL"})
+    path.write_text(json.dumps(data))
+    assert "obsolete" not in compare(runs)
+
+
 def test_scp_bursts_wait_for_echo(monkeypatch):
     mgr = fvp.FvpManager({})
     proc = Mock()

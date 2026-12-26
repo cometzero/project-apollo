@@ -115,6 +115,7 @@ def _render(result: dict) -> tuple[str, str]:
     counts = result["counts"]
     summary = ", ".join(f"{key}={value}" for key, value in counts.items())
     metadata = [
+        f"Platform: {result.get('platform', 'unknown')}", f"Image: {result.get('image', 'unknown')}",
         f"Run: {result['run_id']}", f"Status: {result['status']}",
         f"Exit status: {result['exit_status']}",
         f"Python: {result['python_version']}; pytest: {result['pytest_version']}",
@@ -303,7 +304,11 @@ class RuntimeReporter:
         artifacts.extend(name for name in ("platform.json", "invocation.json") if (self.run_dir / name).is_file())
         artifacts.extend(str(path.relative_to(self.run_dir)) for path in sorted((self.run_dir / "target").rglob("*"))
                          if path.is_file())
+        platform_file = self.run_dir / "platform.json"
+        platform = json.loads(platform_file.read_text()) if platform_file.is_file() else {}
         result = {
+            "platform": session.config.getoption("--platform", default=None),
+            "image": platform.get("image", session.config.getoption("--image", default=None)),
             "schema_version": 1, "run_id": self.run_dir.name, "status": status,
             "python_version": sys.version.split()[0], "pytest_version": pytest.__version__,
             "invocation_dir": str(self.config.invocation_params.dir),
