@@ -22,8 +22,26 @@ Linux command line limits total memory to 4064 MiB.
 
 The Saturn-V Lua entry still instantiates board peripherals. Linux tests
 requiring the extra GPIO, PCIe, I2C, SPI, audio, DMA or UART nodes need a
-custom device tree. FVP PMCG, CMN and MPAM descriptions alone
-do not establish support in the emulator.
+custom device tree. MPAM remains outside the PMU implementation.
+
+## Cfg2 performance monitoring
+
+The QVP defconfig enables the inherited SPE, CMN and SMMUv3 PMCG
+nodes. The [guest tests](../qa-tests/PORTING-v2.3.md#cfg2-성능-계측) check
+the Linux perf interface on both models.
+
+| Source | Functional path | Limits |
+| --- | --- | --- |
+| Cortex-A720AE | Per-vCPU A64 retirement in MTTCG, PMUv3 enables and filters, overflow INTID 23 | Executed guest instructions, no throughput model |
+| CPU L1D | PMUv3 access (0x04) and refill (0x03) from A64 memory operations | 64 KiB, 4 ways. Only the first virtual line of common scalar and SIMD loads/stores and DC ZVA is tracked |
+| DSU-120AE | Private 512 KiB L2 misses feed shared 4 MiB L3 access (0x2b) and refill (0x2a) counters. The cluster PMU drives SPI 184 | 64-byte lines, 8-way L2 and 16-way L3, virtual tags updated while counting. No snoops, physical alias resolution or cycle modelling |
+| MMU-720AE | Six PMCG banks, StreamID filtering, SPI 64 | The PCIe LTI00 path uses TBU 2. TCU counts one request per transfer. No TLB timing model |
+| CMN-S3AE | AP view of the SI mesh at `0x100000000`, DTC clock and HN-S events through DTM counters, SPI 17 | Functional 1 GHz clock and direct-mapped 4 MiB tags for TLM accesses and the first line of each AP peripheral DMA mapping. CPU DMI bypasses tags |
+| SPE | Non-secure SPEv1.0, 64-byte records with PC, branch target or data VA, INTID 21 | Common scalar and SIMD memory operations and branches. No latency or cache-miss synthesis |
+
+The [platform notes](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md)
+describe the model bindings. Guest event counts are unsuitable for comparing
+hardware performance or estimating silicon timing.
 
 ## AP-only gem5 performance experiments
 
@@ -56,13 +74,56 @@ launcher settings and boot measurements.
 ## Cfg2 QVP 오류 주입 경로
 
 전체 시스템에서 AP GICT는 SI CL0 INTID 348·349에 연결된다.
+SI GICT의 FHI와 ERI는 System FMU 4의 레코드 201·202를 거쳐 Root FMU의
+7번으로 전달된다. Cfg2 FVP에서 두 입력 모두 CL0에는 FMU FHI로 전달되지만
+SSU 상태는 정정 오류에서 ERRN, 비정정 오류에서 ERRC로 관측된다.
+QVP는 FMU의 IRQ와 SSU 출력을 구분해 이 동작을 모델링한다.
+신호가 유지되는 동안 FMU 상태를 지우면 다시 래치된다.
+GIC 자체 FMU의 입력 203·204는 별도 경로다.
+Cfg2 SI에서 같은 비정정 오류에 FHI와 ERI가 모두 활성화되면 FMU에 ERI만 전달한다.
+다른 레코드의 정정 오류는 동시에 FHI로 전달할 수 있다.
+SI 전용 `ras_cfg2_diagnostics`는 Cfg2 SCP가 사용하는 FVP의 ICERRR 뱅크 보정을
+반영한다. SPI ID 0의 UE 진단 비트는 Secure View0에서 ICERRR2의 비트 0으로
+읽히며 GICT 상태를 지워도 유지된다. 이 비트에 1을 써서 해제한다.
+실제 SPI 차단을 담당하는 오류 상태는 별도로 관리한다. Cfg2에서 GICR 오류 주입으로
+0번 행에 두 비트 오류를 발생시키면 ERR8MISC0의 SGI/Int 비트를 설정한다.
+이 동작은 SCP의 SGI 생성 중 오류 처리 분기를 재현한다.
 AP GIC FMU는 별도 장치로, SI ATW11의 `0xD0570000`에서 접근한다.
 System FMU 1의 레코드 77·78은 GIC FMU, 60–63은 CMN 오류를 전달한다.
 CL0 한 코어와 CL1 네 코어의 R82AE 외부 RAS 레지스터는 System FMU 3에 연결된다.
 SCP는 오류를 기록한 후 하위 장치부터 상위 FMU 순으로 래치된 상태를 해제한다.
 
+Cfg2에서 SI GIC와 MHU의 FMU는 리셋 직후 오류 인터럽트를 전달한다.
+NI-710AE의 첫 AP 클러스터는 System FMU 1 레코드 3·1·2에 각각 CRI·FHI·ERI를
+전달한다. 나머지 클러스터는 15씩 증가한다. SMD의 FMU 자체 노드는 `0x1a`다.
+초기 노드 선택과 인터럽트 활성화 값은 SCP 초기화 순서와 FVP의 오류 주입
+동작을 재현하기 위한 모델 설정이다.
+
+MHU-320AE 오류 처리에는 GIC와 동일한 플랫폼별 `status_w1c` 설정을 사용한다.
+QVP는 유효 비트에 1을 써서 오류를 해제한다. FVP와 RTL의 기존 쓰기 방식은 유지한다.
+
+AP CPU의 치명적 오류를 처리할 때 SCP의 CPER 생성 코드는 `ERRSTATUS+3`을
+바이트 단위로 읽는다. QVP는 1·2바이트 읽기를 지원하고 쓰기는 4·8바이트로
+제한한다. libqemu는 SI의 클러스터 IRQ와 함께 AP에 물리 SError를 전달한다.
+Core RAM 오류 주입 카운트다운은 1 GHz 기준의 기능 모델이다.
+QVP OP-TEE는 `RAS_EINJ_CDN=500000000`을 사용해 보안 서비스가 반환한 뒤에
+치명적 오류를 발생시킨다. 대기 중 코어 전원이 꺼지면 카운트다운도 초기화된다.
+QA는 주입 직전에 `/dev/cpu_dma_latency`로 일시적인 PM QoS 요청을 설정한다.
+TF-A는 EL3에서 SError를 받아 SCMI를 통해 AP warm reset을 요청한다.
+SCP는 코어와 클러스터의 OFF 상태를 동기화하고, RSE 응답 후 부팅 코어를
+다시 켜기 전에 AP 컨텍스트의 기존 진입 주소(`0x1ff8`)를 지운다.
+[CPU RAS 시험](../qa-tests/tests/ap/safety/test_cpu_ras.py)은 주입 후 새 SCP 오류 기록,
+TF-A의 `ESR_EL3=0xbe000211`, RSE 통지, AP 재부팅과 로그인을 확인한다.
+
+QVP의 SMCF는 64 ms 주기로 수집한 데이터를 계속 갱신한다. SCP의 디버그 출력은
+UART 처리 중 이벤트 큐가 고갈되지 않도록 1초에 최대 한 묶음으로 제한한다.
+출력을 켜거나 다음 출력 시점이 되면 모든 소스의 새 샘플을 기다린 뒤 SMD와
+AP 클러스터 0~3의 값을 순서대로 출력한다. [Box 1 시험](../qa-tests/PORTING-v2.3.md#cfg2-smcf-box-1)은
+두 주기 사이의 소스별 갱신과 QVP의 마지막 출력 묶음을 확인한다.
+
 [제품 이미지 시험](../qa-tests/tests/si_cl0/safety/test_ras_injection.py)은
-AP GIC의 교정 가능 오류와 FMU 주입을 별도로 확인한다. R82AE는 코어와
+SI GIC의 FMU 통지와 SSU 처리, GICT 레코드별 복구 로그를 확인한다.
+AP GIC의 교정 가능 오류와 FMU 주입도 별도로 확인한다. R82AE는 코어와
 오류 상태를 확인하고, CMN은 SCP의 상태값이 Linux의 새 CPER에 전달되는지 검사한다.
 이 모델로 물리적 고장 발생 시간이나 하드웨어 진단 범위를 판단할 수 없다.
 
@@ -161,6 +222,12 @@ for actual evidence and remaining gaps. Simulation clocks and MCIPS configuratio
 are not physical CPU performance, WCET/FTTI, or FVP timing-equivalence evidence.
 
 ## Apollo QVP PSCI 종료의 OFF lock
+
+Cfg2 Product의 [Linux 종료 시험](../qa-tests/tests/ap/power/test_linuxshutdown.py)은
+종료 명령 이후 AP 4코어의 OFF_LOCK 및 정적 OFF 전환을 검사한다.
+QVP 실행기는 Linux와 RSE의 종료를 확인하고 5초 동안 출력이 유지되면
+시뮬레이터를 정리한다. [판정 기준](../qa-tests/PORTING-v2.3.md#cfg2-linux-shutdown)에
+FVP의 runfvp 종료와 QVP의 호스트 처리 차이를 정리했다.
 
 AutoSD 정상 poweroff에서 Linux `Power down`과 RSE `System shutdown complete`
 이후에도 AP core1/core0의 `dynamic-power-off → warm-resume`가 관측되었다.
@@ -396,6 +463,22 @@ is enabled. The gate requires a fixed APUID, an enabled APU and read/write
 permission for both Secure and Non-secure on every 4 KiB page. The NCI
 revokes grants on configuration writes and reset in the next SystemC
 delta. The gate also propagates invalidations from downstream memory.
+For HIPC the SI ATU accepts a DMI grant only inside the physical SRAM at
+`0x100000–0x17ffff` with a forced Secure output. Both SMD and Peripheral
+APUs must authorize Secure reads and writes for SI requester 32 on each
+page. Before enablement both gates suppress DMI hints. ATU reprogramming,
+APU changes, reset and downstream invalidations revoke mappings. The
+[Cfg2 HIPC tests](../qa-tests/PORTING-v2.3.md#cfg2-hipc) check the live DT,
+RPMsg stack and bidirectional traffic on the Product image.
+
+On CL1, the QVP Zephyr board selects `CONFIG_ARM64_FPU_EAGER_SAVE` to
+save FP state before releasing a thread for migration. Restore remains
+lazy. The libqemu counter mirror uses one virtual clock epoch per matching
+running snapshot within the CPU cluster. This keeps the shared Zephyr
+timer baseline valid across cores. Check the [CL1 ping interval](../qa-tests/tests/si_cl1/network/test_hipc_network.py)
+and the HIPC and gPTP results together. Packet delivery alone cannot
+detect a delayed wakeup.
+
 The four DSU banks expose discovery registers in both the four-core and
 sixteen-core maps.
 All nine v2.3 NI discovery checks passed on the four-core QBox RSE UART.
