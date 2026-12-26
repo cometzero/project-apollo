@@ -82,6 +82,18 @@ def test_ras_recovery_keeps_only_the_expected_warm_boot_alive():
         assert not runtime.expected_ras_warm_reset({**logs, "secure_console": secure}, failures)
 
 
+def test_shutdown_requires_terminal_messages_on_both_uarts():
+    linux = "Booting Linux on physical CPU 0x0\r\nreboot: Power down\r\n"
+    rse = "SCMI ready\r\n[NOT][SCMI] System shutdown complete\r\r\n"
+    logs = {"primary_console": linux, "rse": rse}
+    assert runtime.system_shutdown_complete(logs)
+    for bad in ({"primary_console": ""}, {"rse": ""}, {"primary_console": rse, "rse": linux},
+                {"primary_console": linux + "U-Boot 2026.07"},
+                {"rse": rse + "Starting TF-M BL1 main"},
+                {"rse": "echo System shutdown complete"}):
+        assert not runtime.system_shutdown_complete({**logs, **bad})
+
+
 def test_ap_warm_resets_require_matching_requests_and_firmware_receipts():
     warm = ("\nNOTICE:  BL2: v2.15.0\nINFO:    SDS reset syndrome = 0x8\n"
             "INFO:    Warm reset syndrome detected\nINFO:    " + runtime.WARM_ATTESTATION_REUSE)

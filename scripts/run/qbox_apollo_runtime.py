@@ -333,6 +333,17 @@ def expected_ap_warm_reset(logs: dict[str, str], failures: dict[str, bool]) -> b
                               + WARM_ATTESTATION_REUSE, attempt, re.S) for attempt in attempts[1:]))
 
 
+def system_shutdown_complete(logs: dict[str, str]) -> bool:
+    """The RSE stays in WFI after SCMI shutdown, so QBox needs a host stop."""
+    rse = logs.get("rse", "")
+    if "System shutdown complete" not in rse:
+        return False
+    ap = clean_text(logs.get("primary_console", ""))
+    return ("Booting Linux on physical CPU" in ap
+            and ap.rstrip().endswith("\nreboot: Power down")
+            and clean_text(rse).rstrip().endswith("\n[NOT][SCMI] System shutdown complete"))
+
+
 def release_boot_marker_hits(logs: dict[str, str]) -> dict[str, dict[str, bool]]:
     """Use the producing UART for v2.3 authentication, discovery and measurement."""
     rse = clean_text(logs.get("rse", ""))
@@ -4714,6 +4725,7 @@ def run_platform(
     platform_log = out_dir / PLATFORM_STDOUT_LOG
     platform_stdout = ""
     rse_sram_dmi_smoke_pass_at: float | None = None
+    shutdown_at: float | None = None
     shared_memory_cleanup: list[dict[str, object]] = []
     if args.rse_fast_boot_sram_dmi:
         shared_memory_cleanup.append(cleanup_sram_dmi_shared_memory("before_run"))
@@ -4917,6 +4929,18 @@ def run_platform(
                                       or expected_ap_warm_reset(logs, failures)))):
                     stop_process(proc)
                     break
+                if (args.keep_running_after_pass and args.release_rse_fw
+                        and not probe_requested and not required_markers_missing
+                        and system_shutdown_complete(logs)):
+                    # Let the final PPU transitions and UART output drain.
+                    if shutdown_at is None:
+                        shutdown_at = time.monotonic()
+                    elif time.monotonic() - shutdown_at >= 5:
+                        print("Linux and RSE shutdown complete, stopping QBox", flush=True)
+                        stop_process(proc)
+                        break
+                else:
+                    shutdown_at = None
                 if chunk:
                     continue
                 if proc.poll() is not None:
