@@ -147,8 +147,11 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
     assert gic["backend_its_socket"]["bind"] == "&ap_gic_its.mem"
     assert gic["internal_spi"]["bind"] == "&ap_gic.internal_spi"
     si = platform["si_gic_multiview"]
+    assert si["ras_cfg2_diagnostics"]
     assert si["backend_socket"]["bind"] == "&si_gic_backend_router.target_socket"
     assert si["fmu_error_socket"]["bind"] == "&si_cl0_gic_fmu.error_socket"
+    assert si["ras_fault"]["bind"] == "&si_cl0_fmu.gic_fhi"
+    assert si["ras_error"]["bind"] == "&si_cl0_fmu.gic_eri"
     for cluster in (0, 1):
         raw = platform[f"si_cl{cluster}_gic"]
         assert raw["has_multi_view"]
@@ -189,6 +192,8 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
     critical_records = {tuple(map(int, record.split(":")))
                         for record in platform["si_cl0_fmu"]["critical_records"].split(",")}
     assert {(0, record) for record in (0, 2, 4, 6)} <= critical_records
+    assert critical_records.isdisjoint({(4, 201), (4, 202)})
+    assert records.isdisjoint({(4, 201), (4, 202)})
     ni_leaves = {name: device for name, device in platform.items()
                  if isinstance(device, dict) and device.get("moduletype") == "zena_ni710ae_fmu"}
     assert len(ni_leaves) == 6
@@ -197,9 +202,11 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
         assert (device["parent_bank"], device["parent_non_critical_record"]) not in critical_records
     for name, device in ni_leaves.items():
         assert device["fault_socket"]["bind"] == "&si_cl0_fmu.device_fault_socket"
-        assert device.get("critical_vector", 0) == 0
+        assert device["critical_vector"] == 0x3BFFF
+        assert device["ctlr_reset"] == 0x2101
+        assert device["sminfo_reset"] == 0x61
         assert device["parent_bank"] == 1
-        assert device["parent_fault_record"] == device["parent_non_critical_record"] + 1
+        assert device["parent_fault_record"] == device["parent_non_critical_record"] - 1
         for key in ("parent_critical_record", "parent_non_critical_record", "parent_fault_record"):
             record = (device["parent_bank"], device[key])
             assert record not in records
