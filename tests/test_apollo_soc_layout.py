@@ -421,14 +421,31 @@ for i = 0, count - 1 do
     assert(platform["ap_cpu_" .. i].mem.bind == "&ni_ap_direct.target_socket")
 end
 assert(gic["redist_iface_" .. count] == nil)
+local cmn = platform.si_cl0_cmn_cyprus
+assert(cmn.ap_socket.address == 0x100000000 and cmn.ap_socket.size == 0x10000000)
+assert(cmn.pmu_irq.bind == "&ap_gic.spi_in_17")
+assert(cmn.dram_in.address == platform.host_ap_dram1.target_socket.address)
+assert(cmn.dram_in.aliases.dram2.address == platform.host_ap_dram2.target_socket.address)
+assert(cmn.dram_in.relative_addresses == false)
 assert(platform.ap_gic_multiview.view0_redist_15 ~= nil)
 assert((platform.ap_gic_multiview.inactive_redists ~= nil) == (count < 16))
 if os.getenv("QBOX_RDASPEN_SMMU_BACKEND") == "systemc-mmu720ae" then
-    assert(platform.ap_gpex_0.bus_master.bind == "&ap_smmu_lti00.upstream_socket")
+    assert(platform.ap_gpex_0.bus_master.bind == "&ap_smmu_pmcg.upstream_2")
+    local pmcg = platform.ap_smmu_pmcg
+    assert(pmcg.downstream_2.bind == "&ap_smmu_lti00.upstream_socket")
+    assert(pmcg.irq.bind == "&ap_gic.spi_in_64")
+    for i, address in ipairs({0x1c0030000, 0x1c0120000, 0x1c01a0000,
+                              0x1c0220000, 0x1c02a0000, 0x1c0320000}) do
+        local regs = pmcg["regs_" .. (i - 1)]
+        assert(regs.address == address and regs.size == 0x20000)
+        assert(regs.bind == "&ap_router.initiator_socket")
+        assert((regs.priority or 0) < platform.ap_smmu_0.target_socket.priority)
+    end
     assert(platform.ap_smmu_lti00.downstream_socket.bind == "&ni_ap_direct.target_socket")
 else
     assert(platform.ap_gpex_0.bus_master.bind == "&ni_ap_direct.target_socket")
     assert(platform.ap_smmu_0.args[2] == "&platform.ap_gpex_0")
+    assert(platform.ap_smmu_pmcg == nil)
 end
 assert(platform.host_ap_flash.target_socket.bind == "&ap_router.initiator_socket")
 assert(platform.ap_bl2_reset_loader.initiator_socket.bind == "&ni_ap_direct.target_socket")

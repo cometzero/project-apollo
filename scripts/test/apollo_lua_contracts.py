@@ -77,13 +77,27 @@ def contracts(source_root: Path) -> dict[str, bool]:
         "platform:ap-to-system-rse-carveout": bridge("ap_to_system_rse_carveout_bridge", 0xFFFE0000, 0x20000, "ap_router", "system_router"),
         "platform:live-ap-rse-default": eq("host_ap_rse_mhu_pbx.protocol", "doorbell-bridge")
                                        and eq("host_ap_rse_mhu_mbx.protocol", "doorbell-bridge"),
+        "platform:cpu-pmu-ppi": cpus > 0 and all(
+            bind(f"ap_cpu_{i}", signal, f"&ap_gic.ppi_in_cpu_{i}_{intid}")
+            for i in range(cpus) for signal, intid in (("pmu_interrupt", 23), ("spe_interrupt", 21))),
+        "platform:dsu-pmu": bind("ap_cpu_0", "dsu_interrupt", "&ap_gic.spi_in_184"),
+        "platform:cmn-pmu": ap_bound("si_cl0_cmn_cyprus", "ap_socket")
+            and eq("si_cl0_cmn_cyprus.ap_socket.address", 0x100000000)
+            and eq("si_cl0_cmn_cyprus.ap_socket.size", 0x10000000)
+            and bind("si_cl0_cmn_cyprus", "pmu_irq", "&ap_gic.spi_in_17")
+            and eq("si_cl0_cmn_cyprus.dma_origin", value("ap_global_peripheral_initiator.request_origin_id"))
+            and bind("ap_global_peripheral_initiator", "global_initiator", "&ni_ap_direct.target_socket")
+            and bind("si_cl0_cmn_cyprus", "dram_in", "&ni_ap_direct.initiator_socket")
+            and bind("si_cl0_cmn_cyprus", "dram_out", "&ap_router.target_socket"),
         "platform:ap-dram-in-ap-view": ap_bound("host_ap_dram1", "target_socket"),
         "platform:ap-gic-in-ap-view": ap_bound("ap_gic_multiview", "view0_dist")
             and eq("ap_gic_multiview.view1_dist.address", 0x20800000)
             and bind("ap_gic_multiview", "backend_socket", "&ap_gic_backend_router.target_socket")
             and bind("ap_gic", "dist_iface", "&ap_gic_backend_router.initiator_socket"),
         "platform:ap-gpex-in-ap-view": ap_bound("ap_gpex_0", "ecam_iface"),
-        "platform:gpex-systemc-smmu-tbu": bind("ap_gpex_0", "bus_master", "&ap_smmu_lti00.upstream_socket")
+        "platform:gpex-systemc-smmu-tbu": bind("ap_gpex_0", "bus_master", "&ap_smmu_pmcg.upstream_2")
+                                         and exists("ap_smmu_pmcg", "mmu720ae_pmcg")
+                                         and bind("ap_smmu_pmcg", "downstream_2", "&ap_smmu_lti00.upstream_socket")
                                          and exists("ap_smmu_lti00", "smmuv3_tbu"),
         "platform:si-cl0-helper": exists("si_cl0_cpu_0", "cpu_arm_cortexR82"),
         "platform:qvp-ap-router": exists("ap_router", "router"),
