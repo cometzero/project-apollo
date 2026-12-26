@@ -24,8 +24,8 @@ from .types import (
 
 
 SMCF_SENSOR_RE: Final = re.compile(
-    r"\[SMCF_CLIENT\]\s+Values for MGI\s+[A-Z0-9_]+\s+MLI\s+\d+\s+"
-    r"\(Sensor\)\s*$\n.*\[SMCF_CLIENT\]\s+Value\[\d+\]\s+data\s+=\s+"
+    r"\[SMCF_(?:CLIENT|SERVICE)\]\s+Values for MGI\s+[A-Z0-9_]+\s+MLI\s+\d+\s+"
+    r"\(Sensor\)\s*$\n.*\[SMCF_(?:CLIENT|SERVICE)\]\s+Value\[\d+\]\s+data\s+=\s+"
     r"0x[0-9a-fA-F]+",
     re.MULTILINE,
 )
@@ -41,7 +41,7 @@ SMCF_SAMPLE_PROMPT: Final = (
 # must not look like completion of the first command. FWK init precedes actual
 # sampling by seconds, so it is not a readiness marker for this profile.
 SMCF_INITIAL_PROMPT: Final = (
-    r"(?m)(?:\[SMCF_CLIENT\]\s+start data_sampling for MGI\[0\][ \t]*$|"
+    r"(?m)(?:\[SMCF_(?:CLIENT|SERVICE)\]\s+start data_sampling for MGI\[0\][ \t]*$|"
     + SMCF_SAMPLE_PROMPT.removeprefix("(?m)") + r")"
 )
 
@@ -70,7 +70,7 @@ class SmcfEvaluator:
         checks = (
             bool(segment)
             and re.search(
-                r"\[SMCF_CLIENT\]\s+start data_sampling for MGI\[\d+\]",
+                r"\[SMCF_(?:CLIENT|SERVICE)\]\s+start data_sampling for MGI\[\d+\]",
                 segment,
             )
             is not None,

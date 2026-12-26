@@ -179,15 +179,16 @@ def test_si_cl1_requires_boot_and_all_secondary_cores() -> None:
     assert failed["verdict"] == "FAIL"
 
 
-def test_smcf_requires_startup_four_distinct_runs_and_sensor_format() -> None:
+@pytest.mark.parametrize("source", ["SMCF_CLIENT", "SMCF_SERVICE"])
+def test_smcf_requires_startup_four_distinct_runs_and_sensor_format(source) -> None:
     # Given: complete startup, four command outputs, and a sensor sample.
     snapshot = ConsoleSnapshot(
         si0="\n".join(
             (
                 "[SI0_PLATFORM] SCP started",
-                "[SMCF_CLIENT] start data_sampling for MGI[0]",
-                "[SMCF_CLIENT] Values for MGI TEMP MLI 1 (Sensor)",
-                "[SMCF_CLIENT] Value[0] data = 0x1a",
+                f"[{source}] start data_sampling for MGI[0]",
+                f"[{source}] Values for MGI TEMP MLI 1 (Sensor)",
+                f"[{source}] Value[0] data = 0x1a",
                 ">",
             )
         )
