@@ -226,3 +226,23 @@ def platform_base_obj(session_manager, auto_platform_config_data, pytestconfig):
 @pytest.fixture(scope="session")
 def platform_name(pytestconfig):
     return pytestconfig.getoption("--platform")
+
+
+@pytest.fixture(scope="session")
+def deploy_dir(auto_platform_config_data):
+    """Allow artifact checks to run without starting a simulator."""
+    data = auto_platform_config_data
+    machine = {"qbox": "apollo-qvp", "fvp": "apollo-fvp"}[data["type"]]
+    return Path(data["build_dir"]) / "tmp/deploy/images" / machine
+
+
+@pytest.fixture(scope="module")
+def cfg2_testdata(deploy_dir, auto_platform_config_data):
+    image = ("nexios-image" if auto_platform_config_data["image"] == "product"
+             else "nexios-bsp-initramfs")
+    path = deploy_dir / f"{image}-{deploy_dir.name}.testdata.json"
+    assert path.resolve().is_relative_to(deploy_dir.resolve())
+    data = json.loads(path.read_text())
+    assert data["MACHINE"] == deploy_dir.name and data["RD_ASPEN_VARIANT"] == "cfg2"
+    assert data["PC_CPUS_COUNT"] == "4"
+    return data
