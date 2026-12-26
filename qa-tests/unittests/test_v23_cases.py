@@ -7,6 +7,24 @@ import pytest
 from .test_runtime_cases import Manager, load_case
 
 
+def test_gic_repeat_checks_linux_irq_delta_and_storage(monkeypatch):
+    case = load_case("si_cl0/safety/test_ras_injection.py")
+    cli = (case.SPI_CE + "\n") * 10 + "[EINJ_TOOL] Iteration 10\n"
+
+    def check(count, warning="", irq=90):
+        before = "52: 1 0 2 0 GICv3 90 Edge 181000.ras-ffh"
+        after = f"52: 1 {count} 2 0 GICv3 {irq} Edge 181000.ras-ffh"
+        replies = [(0, before)] if warning else [(0, before), (0, after)]
+        platform = SimpleNamespace(target="qbox", mgr=Manager(replies))
+        monkeypatch.setattr(case, "time", SimpleNamespace(monotonic=iter([0, 121]).__next__))
+        case.test_ap_gic_repeated_spi_ce_ffh(platform, lambda *args: cli + warning)
+
+    check(10)
+    for args in ((9,), (11,), (10, "GIC ERR1 status block storage failed: -12"), (10, "", 91)):
+        with pytest.raises(AssertionError):
+            check(*args)
+
+
 def test_si_gic_requires_fresh_fmu_ssu_and_both_ppi_stages(monkeypatch):
     case = load_case("si_cl0/safety/test_ras_injection.py")
     log = ("[FMU] FHI fault received: Device: 0x4, Node 0xca, SM 0x10\n"

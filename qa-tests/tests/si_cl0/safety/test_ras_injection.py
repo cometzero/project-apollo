@@ -142,11 +142,39 @@ def test_ap_gic_nonfatal_ue(inject, component):
     assert "GIC event processing base address = 0xD0770000" in output, output
 
 
-def test_ap_gic_repeated_spi_ce(inject):
+def _repeat_spi_ce(inject):
     output = inject("gic -scope ap -comp 0 -subcomp 1 -type 0 -iterations 10",
                     rf"(?:{SPI_CE}[\s\S]*?){{10}}")
     assert output.count(SPI_CE) == 10, output
     assert re.search(r"\[EINJ_TOOL\]\s+Iteration 10\b", output), output
+    return output
+
+
+def _ffh_count(platform):
+    output = run_ap_command(platform, "grep -F 181000.ras-ffh /proc/interrupts")
+    counts = re.findall(r":\s+((?:\d+\s+)+)GICv3\s+90\s+Edge\s+181000\.ras-ffh\b", output)
+    assert len(counts) == 1, output
+    return sum(map(int, counts[0].split()))
+
+
+def test_ap_gic_repeated_spi_ce_ffh(platform_base_obj, inject):
+    # Linux coalesces identical CPER messages. Count the dedicated FFH IRQ instead.
+    before = _ffh_count(platform_base_obj)
+    output = _repeat_spi_ce(inject)
+    # Preserve the firmware failure even if CPER output overruns the AP UART.
+    assert not re.search(r"status block .*failed|cper_generate failed|handle_gict_record failed",
+                         output), output
+    deadline = time.monotonic() + 120
+    while True:
+        delta = _ffh_count(platform_base_obj) - before
+        if delta == 10:
+            return
+        assert 0 <= delta < 10 and time.monotonic() < deadline, f"FFH IRQ delta {delta}"
+        time.sleep(1)
+
+
+def test_ap_gic_repeated_spi_ce(inject):
+    _repeat_spi_ce(inject)
 
 
 def test_ap_gic_fmu_noncritical(inject):
