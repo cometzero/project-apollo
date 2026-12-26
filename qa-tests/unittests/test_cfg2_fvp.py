@@ -139,6 +139,34 @@ def test_fvp_kernel_shell_absence_is_not_a_boot_failure():
         execute_profile(SimpleNamespace(target="fvp", mgr=mgr), "si-cl1")
 
 
+@pytest.mark.parametrize("target,hostname", [("fvp", "apollo-fvp"), ("qbox", "apollo-qvp")])
+def test_fatal_ras_requires_fresh_scp_and_ap_recovery(target, hostname):
+    from test_automation.checks.profiles import _fatal_ras
+    mgr = Mock()
+    mgr.platform_config = {"boot_timeout": 30, "type": target}
+    boot = f"ras_uncorrectable_rc:0\nroot@{hostname}:~# \nU-Boot 2026\nBooting Linux on physical CPU\n{hostname} login:"
+    scp = ("Faulty CPU Identified\nFault Type = Uncontainable Error\nSetting SSU FSM to: ERRC\n"
+           "SI Clears Error record\nNotifying RSE and waiting for image load\n"
+           "RSE doorbell received\nAP-facing SCMI mailboxes reset\nWarm reset complete")
+    secure = ("CPU RAS: Uncontainable error detected\nCPU RAS: ESR_EL3 = 0xbe000211\n"
+              "Warm reset syndrome detected")
+    rse = "Warm reset notify: signalling doorbell to SCP\nResetting system (warm) finished"
+    mgr._capture.side_effect = lambda domain, start, check, end: check(boot)
+    mgr.read_log.side_effect = ["old", "", "", "", secure, scp, rse]
+    assert _fatal_ras(mgr, "inject") == boot
+    assert (b"/dev/cpu_dma_latency" in mgr._write.call_args.args[1]) == (target == "qbox")
+    mgr.login_primary.assert_called_once_with(start=3 + boot.index(f"{hostname} login:"))
+    mgr.read_log.side_effect = ["old", "", scp, "", secure, scp]
+    with pytest.raises(AssertionError, match="Faulty CPU"):
+        _fatal_ras(mgr, "inject")
+    mgr.read_log.side_effect = ["old", secure, "", "", secure]
+    with pytest.raises(AssertionError, match="Uncontainable"):
+        _fatal_ras(mgr, "inject")
+    mgr.read_log.side_effect = ["old", "", "", rse, secure, scp, rse]
+    with pytest.raises(AssertionError, match="Warm reset notify"):
+        _fatal_ras(mgr, "inject")
+
+
 def test_cl1_prompt_recovery_does_not_repeat_pfdi(monkeypatch):
     mgr = fvp.FvpManager({})
     response = "pfdi count 1 1\npfdi: cpu1, block id 1 supports 10 parts\n"

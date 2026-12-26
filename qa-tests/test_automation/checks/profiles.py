@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections.abc import Callable
 
 import pytest
@@ -21,6 +22,42 @@ def console_snapshot(manager) -> ConsoleSnapshot:
         for field, port in (("primary", "ap"), ("secure", "secure"),
                             ("rse", "rse"), ("si0", "si_cl0"), ("si1", "si_cl1"))
     })
+
+
+def _fatal_ras(manager, command):
+    # The AP resets before the usual command trailer can reach the UART.
+    start = len(manager.read_log("ap"))
+    offsets = {name: len(manager.read_log(name)) for name in ("secure", "si_cl0", "rse")}
+    qvp = manager.platform_config["type"] == "qbox"
+    login = "apollo-qvp login:" if qvp else "apollo-fvp login:"
+    if qvp:
+        # A core power-off cancels its PFG countdown. Hold PM QoS only
+        # across injection and the 500 ms window, even if reset fails.
+        command = (r"""(exec 9<>/dev/cpu_dma_latency && printf '\000\000\000\000' >&9 || exit 1; """
+                   + command + "; sleep 2)")
+    deadline = time.monotonic() + manager.platform_config["boot_timeout"]
+    manager._write("ap", (command + "\n").encode(), deadline)
+    rc, boot = manager._capture("ap", start, lambda text: (0, text)
+        if login in text else None, deadline)
+    assert rc == 0 and re.search(r"(?m)^ras_uncorrectable_rc:0\s*$", boot), boot[-1500:]
+    assert re.search(r"U-Boot .*Booting Linux on physical CPU", boot, re.S), boot[-1500:]
+    markers = {
+        "secure": ("CPU RAS: Uncontainable error detected", "CPU RAS: ESR_EL3 = 0xbe000211",
+                   "Warm reset syndrome detected"),
+        "si_cl0": ("Faulty CPU Identified", "Fault Type = Uncontainable Error",
+                   "Setting SSU FSM to: ERRC", "SI Clears Error record",
+                   "Notifying RSE and waiting for image load", "RSE doorbell received",
+                   "AP-facing SCMI mailboxes reset", "Warm reset complete"),
+        "rse": ("Warm reset notify: signalling doorbell to SCP",
+                "Resetting system (warm) finished"),
+    }
+    for name, expected in markers.items():
+        fresh = manager.read_log(name)[offsets[name]:]
+        assert "Unhandled exception:" not in fresh, fresh[-1500:]
+        for marker in expected:
+            assert marker in fresh, f"{name}: {marker}"
+    manager.login_primary(start=start + boot.rindex(login))
+    return boot
 
 
 def execute_profile(platform, profile_id: str, record_property: Callable | None = None):
@@ -45,6 +82,10 @@ def execute_profile(platform, profile_id: str, record_property: Callable | None 
             # Host deadlines must allow guest sleep intervals under FVP emulation.
             if profile_id in ("cpuidle", "ras_cpu", "pfdi-si-cl1") and platform.target == "fvp":
                 timeout = max(timeout, 900 if "__QBOX_RAS_REPEAT_START__" in step.command else 300)
+            if (profile_id == "ras_cpu"
+                    and "ts-ras-inject UncorrectableFatalCpuError" in step.command):
+                outputs.append(_fatal_ras(manager, step.command))
+                continue
             try:
                 rc, output = manager.execute_command_with_prompt_capture(
                     port, step.command, timeout=timeout,
