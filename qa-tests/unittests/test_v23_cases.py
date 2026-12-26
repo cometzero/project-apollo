@@ -284,3 +284,63 @@ def test_container_bridge_and_repository_have_separate_verdicts():
         case.test_container_engine_network_connectivity(manager, "alpine")
     manager.run_cmd = lambda *_: "OK: 123 distinct packages available"
     case.test_container_engine_network_connectivity(manager, "alpine")
+
+
+WARM_TFA = "Warm reset syndrome detected\nSCMI driver initialized\n" + "\n".join(
+    f"PFDI: OoR tests on {core} succeeded" for core in ("primary core", "core 1", "core 2", "core 3"))
+
+
+@pytest.mark.parametrize("port,bad_log", [
+    ("rse", ""),
+    ("rse", "Starting TF-M BL1 main\nResetting system (warm) finished"),
+    ("si_cl0", "Unhandled exception:\nWarm reset complete"),
+    ("si_cl0", "Warm reset complete\nReceived OoR PFDI status for core 0 after Onl PFDI status"),
+    ("secure", WARM_TFA.replace("core 2 succeeded", "core 2 failed")),
+    ("secure", "SCMI driver initialized\nWarm reset syndrome detected"),
+])
+def test_warm_reset_requires_fresh_firmware_logs(port, bad_log):
+    from test_automation.checks import ap_reset as case
+    logs = {"ap": "apollo-qvp login:", "rse": "Resetting system (warm) finished",
+            "si_cl0": "Warm reset complete",
+            "secure": WARM_TFA}
+    case._check_firmware(logs["rse"], logs["si_cl0"], logs["secure"])
+    fresh = dict(logs, ap="Restarting system\nU-Boot 2026\nBooting Linux on physical CPU\napollo-qvp login:")
+    fresh[port] = bad_log
+
+    def write(domain, data, deadline):
+        assert (domain, data) == ("ap", b"reboot\n")
+        for key in logs:
+            logs[key] += fresh[key]
+
+    manager = SimpleNamespace(
+        platform_config={"type": "qbox", "boot_timeout": 600},
+        run_cmd=lambda *_: "warm", read_log=logs.get, _write=write,
+        _capture=lambda domain, start, match, deadline: match(logs[domain][start:]))
+    with pytest.raises(AssertionError):
+        case.reset_ap(manager)
+
+
+def test_uboot_reset_loop_stops_autoboot_only_before_next_reset(monkeypatch):
+    case = load_case("ap/power/test_ap_warm_reset.py")
+    calls = []
+    monkeypatch.setattr(case, "reset_ap", lambda mgr, from_uboot=False, stop_at_uboot=False:
+                        calls.append((from_uboot, stop_at_uboot)))
+    replies = iter(["1" * 32, "2" * 32, "running", "ok"])
+    commands = []
+
+    def run(domain, command, timeout):
+        commands.append(command)
+        return next(replies)
+
+    case.test_stability_uboot_warm_reset_3x(SimpleNamespace(run_cmd=run))
+    assert commands[-1] == "ping -I brsi1 -c 1 -W 10 192.168.1.1"
+    assert calls == [(False, True), (True, True), (True, True), (True, False)]
+
+
+@pytest.mark.parametrize("after,state", [("1" * 32, "running"), ("2" * 32, "degraded")])
+def test_warm_reset_requires_new_kernel_and_healthy_systemd(monkeypatch, after, state):
+    case = load_case("ap/power/test_ap_warm_reset.py")
+    monkeypatch.setattr(case, "reset_ap", lambda *args, **kwargs: None)
+    replies = iter(["1" * 32, after, state])
+    with pytest.raises(AssertionError):
+        case.test_linux_warm_reset(SimpleNamespace(run_cmd=lambda *_: next(replies)))
