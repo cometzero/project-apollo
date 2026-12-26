@@ -197,6 +197,51 @@ def load_case(relative):
     return module
 
 
+def test_gptp_requires_both_role_and_as_capable(monkeypatch):
+    case = load_case("ap/network/test_cfg2_services.py")
+    statuses = iter(["Port id : 1 (SLAVE)\nAS capable : no",
+                     "Port id : 1 (MASTER)\nAS capable : yes",
+                     "Port id : 1 (SLAVE)\nAS capable : yes"])
+    monkeypatch.setattr(case, "time", SimpleNamespace(monotonic=lambda: 0, sleep=lambda _: None))
+    case.test_gptp_cl1_client(SimpleNamespace(run_cmd=lambda *args: next(statuses)))
+    assert not list(statuses)
+
+
+@pytest.mark.parametrize("stamp,error", [
+    ("1970-01-01 00:00:05 UTC", AssertionError),
+    ("2026-02-30 00:00:00 UTC", ValueError),
+    ("2026-12-25 19:00:00", AssertionError),
+    ("2025-01-01 00:00:00 UTC", AssertionError),
+])
+def test_gptp_rejects_unset_invalid_or_stale_date(stamp, error):
+    case = load_case("ap/network/test_cfg2_services.py")
+    responses = iter(["1767225600", stamp, "1767225601"])
+    with pytest.raises(error):
+        case._check_clock(SimpleNamespace(run_cmd=lambda *args: next(responses)))
+
+
+def test_gptp_clock_brackets_slow_uart_read():
+    case = load_case("ap/network/test_cfg2_services.py")
+    responses = iter(["1767225600", "date get\n2026-01-01 00:00:30 UTC\nuart:~$ ", "1767225660"])
+    case._check_clock(SimpleNamespace(run_cmd=lambda *args: next(responses)))
+
+
+def test_gptp_restores_link_when_cl1_status_is_missing():
+    case = load_case("ap/network/test_cfg2_services.py")
+    commands = []
+    outputs = iter(["4: ethsi1: <UP,LOWER_UP>", "active\nportState MASTER",
+                    "Port id : 1 (SLAVE)\nAS capable : yes", "",
+                    "4: ethsi1: <LOWER_UP>", "", "truncated", "", "4: ethsi1: <UP>"])
+
+    def run(port, command, timeout):
+        commands.append(command)
+        return next(outputs)
+
+    with pytest.raises(AssertionError, match="truncated"):
+        case.test_gptp_link_recovery(SimpleNamespace(run_cmd=run))
+    assert commands[-2:] == ["ip link set dev ethsi1 up", "ip -o link show dev ethsi1"]
+
+
 @pytest.mark.parametrize("rc,output,passes", [
     (0, "APOLLO_SSH_OK\nLinux\naarch64\n0\n", True),
     (255, "APOLLO_SSH_OK\nLinux\naarch64\n0\n", False),
