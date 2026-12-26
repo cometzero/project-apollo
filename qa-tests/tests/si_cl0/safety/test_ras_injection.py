@@ -127,8 +127,19 @@ def test_r82ae_core(inject, cluster, core, device, node, kind):
     assert bool(status & (1 << 23)) == (kind == "de"), output
 
 
+def _ras_command(platform, command):
+    # FVP ttyAMA0 can overrun while the kernel logs injected errors.
+    if platform.target == "fvp":
+        return platform.mgr.run_cmd("ssh", command, 240)
+    return run_ap_command(platform, command)
+
+
 def _cper_events(platform):
-    output = run_ap_command(platform, "dmesg | grep -F '[Hardware Error]' || true")
+    output = _ras_command(platform, "dmesg | grep -F '[Hardware Error]' || true")
+    return _parse_cper(output)
+
+
+def _parse_cper(output):
     events = {}
     for event, message in re.findall(r"\{(\d+)\}\[Hardware Error\](.*)", output):
         events.setdefault(event, []).append(message)
@@ -184,7 +195,7 @@ def test_cmn_root_stays_local(platform_base_obj, inject, node, kind):
 def test_cmn_nonsecure_cper(platform_base_obj, inject, node, kind, severity):
     if node == "HN-S" and kind == "de":
         # Linux can suppress an identical HN-I DE record for ten guest seconds.
-        run_ap_command(platform_base_obj, "sleep 11")
+        _ras_command(platform_base_obj, "sleep 11")
     before = _cper_events(platform_base_obj)
     status = _inject_cmn(inject, node, 0, "NS", kind)
 
