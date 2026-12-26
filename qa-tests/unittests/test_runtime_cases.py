@@ -365,3 +365,57 @@ def test_dsu_command_keeps_perf_failure_output(tmp_path):
     assert "DSU event=0x002A rc=17" in result.stdout
     assert "fixture PMU unavailable" in result.stdout
     assert "__QBOX_BSP_CORE_DSU_OK__" not in result.stdout
+
+
+@pytest.mark.parametrize("report", [
+    "0/ 27 (0%)", "0/ 27 (0%)\n1/ 29 (3.4%)", "0/ 27 (0%)\n0/ 0 (0%)",
+    "0/ 27 (0%)\n10/ 100 (10%)",
+])
+def test_hipc_rejects_missing_empty_or_lossy_stream(report):
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    with pytest.raises(AssertionError):
+        case._check_udp_report(report, 2)
+
+
+def test_hipc_rejects_cl1_clock_jump_despite_all_ping_replies():
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    replies = "\n".join(f"28 bytes from 192.168.1.2 icmp_seq={i}" for i in range(1, 11))
+    responses = iter(["Uptime: 1000 ms", replies, "Uptime: 44360 ms"])
+    manager = SimpleNamespace(run_cmd=lambda *args: next(responses))
+    with pytest.raises(AssertionError, match="CL1 ping elapsed 43360 ms"):
+        case.test_hipc_bidirectional_ping(manager, {"type": "qbox"})
+
+
+def test_hipc_stops_download_after_client_failure():
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    calls = []
+
+    def run(port, command, timeout):
+        calls.append(command)
+        if port == "ap":
+            raise RuntimeError("iperf failed")
+        return "UDP server stopped" if command.endswith("stop") else "UDP server started on port 5001"
+
+    manager = SimpleNamespace(run_cmd=run, read_log=lambda port: "")
+    with pytest.raises(RuntimeError, match="iperf failed"):
+        case.test_hipc_udp_ap_to_cl1(manager, 1438, 1)
+    assert calls[-1] == "zperf udp download stop"
+
+
+def test_hipc_waits_for_complete_fresh_report_and_compares_packet_counts():
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    stale = "End of session!\nrate: 100 Kbps\n"
+    replies = iter(("UDP server started on port 5001", "Server Report:\n0/28 (0%)",
+                    "UDP server stopped"))
+
+    def capture(port, cursor, complete, deadline):
+        assert port == "si_cl1" and cursor == len(stale)
+        stats = ("End of session!\nreceived packets: 27\nnb packets lost: 0\n"
+                 "nb packets outorder: 0\nuart:~$ rate: ")
+        assert complete(stats) is None
+        return complete(stats + "uart:~$ 100 Kbps\n")
+
+    manager = SimpleNamespace(run_cmd=lambda *args: next(replies), read_log=lambda port: stale,
+                              _capture=capture)
+    with pytest.raises(AssertionError, match="received packets: 27"):
+        case.test_hipc_udp_ap_to_cl1(manager, 1438, 1)
