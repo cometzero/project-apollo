@@ -339,6 +339,18 @@ def test_topology_command_reports_actual_values_without_hiding_failure(tmp_path,
     assert ("__QBOX_BSP_CORE_TOPOLOGY_OK__" in result.stdout) == (dt_cpus == 4)
 
 
+@pytest.mark.parametrize("refills,accesses", [
+    ("2147483649", "2147483649"), ("0", "5"), ("8", "7"), ("<not counted>", "12"),
+])
+def test_qvp_rejects_invalid_dsu_counts(monkeypatch, refills, accesses):
+    case = load_case("ap/devices/test_cfg2_telemetry.py")
+    output = (f"{refills},,arm_dsu_0/event=0x002a/,100,100.00,,\n"
+              f"{accesses},,arm_dsu_0/event=0x002b/,100,100.00,,\n")
+    monkeypatch.setattr(case, "run_ap_command", lambda *args: output)
+    with pytest.raises(AssertionError):
+        case.test_dsu_cache_events(SimpleNamespace(target="qbox"))
+
+
 def test_dsu_command_keeps_perf_failure_output(tmp_path):
     from test_automation.checks.bsp import DSU_COMMAND
 

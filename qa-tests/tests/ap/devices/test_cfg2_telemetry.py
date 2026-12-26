@@ -95,3 +95,35 @@ def test_spe_buffer_ppi(platform_base_obj):
         'perf record -m ,4 -c 1024 -e arm_spe_0/ts_enable=1/ -o "$data" -- perf bench mem memcpy',
         600)
     assert irq_count() > before
+
+
+def _event_count(output, event):
+    match = re.search(rf"(?m)^(\d+),,{re.escape(event)},", output)
+    assert match, output
+    return int(match[1])
+
+
+def test_cpu_cache_events(platform_base_obj):
+    output = run_ap_command(platform_base_obj,
+        "perf stat -x, -e instructions,cycles,cache-references,cache-misses "
+        "-- perf bench mem memcpy", 300)
+    for event in ("instructions", "cycles"):
+        assert _event_count(output, event) > 0, output
+    accesses = _event_count(output, "cache-references")
+    misses = _event_count(output, "cache-misses")
+    # The default Cfg2 FVP disables cache state modelling.
+    if platform_base_obj.target != "fvp":
+        assert 0 < misses < accesses, output
+
+
+def test_dsu_cache_events(platform_base_obj):
+    refill = "arm_dsu_0/event=0x002a/"
+    access = "arm_dsu_0/event=0x002b/"
+    output = run_ap_command(platform_base_obj,
+        f"perf stat -x, -e {refill} -e {access} -- "
+        "dd if=/dev/zero of=/dev/null bs=1M count=128", 500)
+    refills = _event_count(output, refill)
+    accesses = _event_count(output, access)
+    if platform_base_obj.target != "fvp":
+        # Reusing a 1 MiB buffer should generate hits in the 4 MiB L3.
+        assert 0 < refills < accesses, output
