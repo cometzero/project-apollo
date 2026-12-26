@@ -36,7 +36,7 @@ FIFOS = {
     "ap": "primary-uart-input.fifo",
 }
 SI1_PROMPT = r"(?m)(?:^|\n)(?:(?:uart:)?~\$\s*)+$"
-AP_SHELL = r"(?m)(?:^|\n)(?:root@apollo-qvp[^\n]*[#>]|\S+ #)\s*$"
+AP_SHELL = r"(?m)(?:^|\n)(?:root@apollo-[qf]vp[^\n]*[#>]|\S+ #)\s*$"
 logger = logging.getLogger(__name__)
 
 
@@ -73,7 +73,7 @@ class QBoxNetworkManager(BaseNetworkManager):
 
     def connect(self):
         if self.log_dir is None:
-            raise RuntimeError("QBox generation has not been prepared")
+            raise RuntimeError("Apollo generation has not been prepared")
         self._connected = True
 
     def disconnect(self):
@@ -92,11 +92,11 @@ class QBoxNetworkManager(BaseNetworkManager):
         for name, handle in self.terminal_to_port.items():
             if handle == port:
                 return name
-        raise ValueError(f"Unknown QBox console handle: {port}")
+        raise ValueError(f"Unknown Apollo console handle: {port}")
 
     def log_path(self, port):
         if self.log_dir is None:
-            raise RuntimeError("QBox generation has not been prepared")
+            raise RuntimeError("Apollo generation has not been prepared")
         return self.log_dir / LOGS[self._domain(port)]
 
     def read_log(self, port):
@@ -258,7 +258,7 @@ class QBoxNetworkManager(BaseNetworkManager):
             if known.exists():
                 keys.load(str(known))
                 if host in keys and not keys.check(host, key):
-                    raise ConnectionError("QBox SSH host key changed within this generation")
+                    raise ConnectionError("Apollo SSH host key changed within this generation")
             # Trust only this generation's local guest, never global host keys.
             if host not in keys:
                 keys.add(host, key.get_name(), key)
@@ -310,7 +310,7 @@ class QBoxNetworkManager(BaseNetworkManager):
         timeout = positive_timeout(timeout if timeout is not None else self.platform_config.get("command_timeout", 120))
         with self._locks[domain]:
             start = time.monotonic()
-            logger.info("QBox %s command: %s", domain, command)
+            logger.info("Apollo %s command: %s", domain, command)
             try:
                 if domain == "ap":
                     rc, output = self._ap(command, start + timeout)
@@ -326,7 +326,7 @@ class QBoxNetworkManager(BaseNetworkManager):
                       "duration_s": time.monotonic() - start,
                       "status_semantics": "guest_exit_code" if domain in ("ap", "ssh") else "firmware_response"}
             self.command_records.append(record)
-            logger.info("QBox %s command rc=%d duration=%.3fs (%s)",
+            logger.info("Apollo %s command rc=%d duration=%.3fs (%s)",
                         domain, rc, record["duration_s"], record["status_semantics"])
             with (self.log_dir / "commands.jsonl").open("a", encoding="utf-8") as stream:
                 stream.write(json.dumps(record) + "\n")
@@ -346,10 +346,10 @@ class QBoxNetworkManager(BaseNetworkManager):
         timeout = kwargs.get("timeout", getattr(options, "timeout", None))
         return self.execute_command_with_prompt_capture(port, command, timeout)[0]
 
-    def login_primary(self):
+    def login_primary(self, start=0):
         timeout = positive_timeout(self.platform_config.get("boot_timeout", 600))
         if self.platform_config.get("image", "bsp") == "product":
-            text = self.read_log("ap")
+            text = self.read_log("ap")[start:]
             if not re.search(AP_SHELL, text):
                 cursor = len(self.read_log("ap"))
                 self._write("ap", b"root\n", time.monotonic() + timeout)
@@ -359,6 +359,6 @@ class QBoxNetworkManager(BaseNetworkManager):
                     time.monotonic() + timeout,
                 )
                 if rc:
-                    raise RuntimeError(f"QBox product login failed rc={rc}: {output}")
+                    raise RuntimeError(f"Apollo product login failed rc={rc}: {output}")
         # An executed nonce-marked command proves we reached a live shell.
         self.run_cmd(self.get_port("ap"), "true", timeout=timeout)

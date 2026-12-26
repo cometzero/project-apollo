@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "apollo-runtime-tests"
 version = "0.1.0"
-description = "Apollo SoC runtime pytest on QBox"
+description = "Apollo Cfg2 runtime pytest on Arm FVP and QBox"
 requires-python = ">=3.12"
 dependencies = ["pytest>=8", "PyYAML>=6", "paramiko>=3", "jsonschema>=4"]
 readme = "README.md"
@@ -24,5 +24,5 @@ markers = [
     "domain(name): Apollo execution domain",
     "category(name): Runtime feature category",
     "image(scope): Image applicability (bsp-only, product-only, any; default any)",
-    "destructive: Restart QBox before the next runtime test",
+    "destructive: Restart the model before the next runtime test",
 ]

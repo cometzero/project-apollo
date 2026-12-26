@@ -40,7 +40,8 @@ def pytest_configure(config):
         run_dir = Path(requested).expanduser().resolve()
         run_dir.mkdir(parents=True, exist_ok=False)
     else:
-        root = WORKSPACE / "build/qbox-apollo-qvp"
+        root = WORKSPACE / ("build/fvp-boot" if config.getoption("--platform") == "apollo-fvp"
+                            else "build/qbox-apollo-qvp")
         root.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         run_dir = Path(tempfile.mkdtemp(prefix=f"qa-runtime-{stamp}-", dir=root))
@@ -80,7 +81,7 @@ def pytest_collection_modifyitems(config, items):
                           build_dir=config.getoption("--build-dir"))
         image = settings.get_platform(config.getoption("--platform"))["image"]
     if image not in ("bsp", "product"):
-        raise pytest.UsageError("QBox image must be bsp or product")
+        raise pytest.UsageError("Apollo image must be bsp or product")
     for item in items:
         scope = get_image_scope(item)
         item.user_properties.append(("image_scope", scope))
@@ -92,7 +93,8 @@ def pytest_collection_modifyitems(config, items):
     if deselected:
         config.hook.pytest_deselected(items=deselected)
     # Capture initial boot evidence before hotplug and fault-injection cases.
-    items[:] = sorted(selected, key=lambda item: item.path.parent.name != "boot")
+    items[:] = sorted(selected, key=lambda item: (
+        bool(item.get_closest_marker("destructive")), item.path.parent.name != "boot"))
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -104,12 +106,15 @@ def pytest_runtest_makereport(item, call):
     generations = sorted((item.config._apollo_run_dir / "target").glob("run-*"))
     if not generations:
         return
-    for path in sorted(generations[-1].glob("qbox-*.log")):
+    for path in sorted(generations[-1].glob("*.log")):
+        if not path.name.startswith(("qbox-", "fvp-", "fvp_stdout.")):
+            continue
+        model = "QBox" if path.name.startswith("qbox-") else "FVP"
         with path.open("rb") as stream:
             stream.seek(0, 2)
             stream.seek(max(0, stream.tell() - 8192))
             tail = stream.read().decode("utf-8", errors="replace")
-        report.sections.append((f"Captured QBox {path.name} {report.when}", tail))
+        report.sections.append((f"Captured {model} {path.name} {report.when}", tail))
 
 
 @pytest.fixture(scope="session")
@@ -131,7 +136,7 @@ def auto_platform_config_data(cfg, pytestconfig):
         if value is not None:
             data[key] = value
     if data.get("image") not in ("bsp", "product"):
-        raise ValueError("QBox image must be bsp or product")
+        raise ValueError("Apollo image must be bsp or product")
     for key in ("boot_timeout", "command_timeout", "run_timeout"):
         if key in data and (isinstance(data[key], bool)
                             or not math.isfinite(float(data[key])) or float(data[key]) <= 0):
@@ -145,6 +150,7 @@ def auto_platform_config_data(cfg, pytestconfig):
 
 @pytest.fixture(scope="session")
 def platform_bundle(auto_platform_config_data):
+    from test_automation.targets import fvp  # noqa: F401
     from test_automation.targets.qbox import plugin  # noqa: F401
 
     data = dict(auto_platform_config_data)
@@ -152,7 +158,7 @@ def platform_bundle(auto_platform_config_data):
     if factory is None:
         raise ValueError(f"Unregistered target type: {data['type']}")
     with ExitStack() as resources:
-        if data.get("image") == "product":
+        if data["type"] == "qbox" and data.get("image") == "product":
             network = resources.enter_context(platform_network_server(
                 Path(data["log_dir"]) / "network-server.jsonl"
             ))
@@ -178,7 +184,7 @@ def platform_bundle(auto_platform_config_data):
 def _ready_platform(request, auto_platform_config_data):
     bundle = request.getfixturevalue("platform_bundle")
     if getattr(bundle, "_apollo_start_error", None) is not None:
-        raise RuntimeError("QBox restart failed earlier in this session") from bundle._apollo_start_error
+        raise RuntimeError("Apollo restart failed earlier in this session") from bundle._apollo_start_error
     if bundle._apollo_dirty:
         try:
             bundle.driver.reset()

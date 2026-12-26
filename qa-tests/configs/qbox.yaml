@@ -1,5 +1,5 @@
 platforms:
-  qbox_apollo_qvp:
+  qbox_apollo_qvp: &qvp
     type: qbox
     target: qbox
     image: bsp
@@ -37,3 +37,10 @@ platforms:
           name: sensor_avg
           data_size: 8
           timestamp_rate_khz: 1000000
+
+  apollo-qvp: *qvp
+  apollo-fvp:
+    <<: *qvp
+    type: fvp
+    target: fvp
+    boot_timeout: 1500

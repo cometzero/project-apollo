@@ -87,6 +87,8 @@ def test_dice_unavailable_server(platform_base_obj):
 
 def test_dice_demo_decryption(platform_base_obj, monkeypatch):
     """Use the Arm Cfg2 format checker and demo key over QBox user networking."""
+    if platform_base_obj.target != "qbox":
+        pytest.skip("QBox-only DICE demo needs the host alias 10.0.2.2")
     pytest.importorskip("cbor2")
     host = (Path(__file__).resolve().parents[4] / "sw-ref-stack/yocto/"
             "meta-arm-auto-solutions/recipes-demos/dice/files/host")

@@ -41,9 +41,13 @@ def execute_profile(platform, profile_id: str, record_property: Callable | None 
             if step.console == Console.SI0:
                 previous_completion = manager.command_completion_patterns.get(completion_key)
                 manager.command_completion_patterns[completion_key] = step.prompt_pattern
+            timeout = step.timeout_s
+            # Host deadlines must allow guest sleep intervals under FVP emulation.
+            if profile_id in ("cpuidle", "ras_cpu", "pfdi-si-cl1") and platform.target == "fvp":
+                timeout = max(timeout, 900 if "__QBOX_RAS_REPEAT_START__" in step.command else 300)
             try:
                 rc, output = manager.execute_command_with_prompt_capture(
-                    port, step.command, timeout=step.timeout_s,
+                    port, step.command, timeout=timeout,
                 )
             finally:
                 if step.console == Console.SI0:
@@ -51,6 +55,9 @@ def execute_profile(platform, profile_id: str, record_property: Callable | None 
                         manager.command_completion_patterns.pop(completion_key, None)
                     else:
                         manager.command_completion_patterns[completion_key] = previous_completion
+            if (profile_id == "si-cl1" and rc == 1 and "kernel: command not found" in output
+                    and platform.target == "fvp"):
+                pytest.skip("unsupported: FVP CL1 does not expose CONFIG_KERNEL_SHELL")
             # Zephyr negative PFDI cases deliberately produce firmware errors.
             allowed = (0, 1) if step.console == Console.SI1 else (0,)
             assert rc in allowed, f"{profile_id} step {index}: command rc={rc}: {output}"
