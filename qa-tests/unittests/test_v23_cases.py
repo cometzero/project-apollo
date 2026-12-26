@@ -344,3 +344,44 @@ def test_warm_reset_requires_new_kernel_and_healthy_systemd(monkeypatch, after, 
     replies = iter(["1" * 32, after, state])
     with pytest.raises(AssertionError):
         case.test_linux_warm_reset(SimpleNamespace(run_cmd=lambda *_: next(replies)))
+
+
+@pytest.mark.parametrize("fault", [None, "guid", "attrs", "empty", "load", "other_image",
+                                   "stale", "same_boot", "degraded"])
+def test_secure_boot_requires_unsigned_rejection_and_signed_recovery(monkeypatch, fault):
+    case = load_case("ap/security/test_uefi_secure_boot.py")
+    resets = []
+    monkeypatch.setattr(case, "reset_ap", lambda mgr, **kw: resets.append(kw))
+    global_guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c (EFI_GLOBAL_VARIABLE_GUID)"
+    db_guid = "d719b2cb-3d3a-4596-a3bc-dad00e67656f (EFI_IMAGE_SECURITY_DATABASE_GUID)"
+    rejection = "Booting /Image.unsigned\nImage not authenticated"
+    mgr = Manager(logs={"ap": rejection + "\n=> "})
+    replies = iter(["1" * 32, ("1" if fault == "same_boot" else "2") * 32,
+                    "degraded" if fault == "degraded" else "running"])
+    mgr.run_cmd = lambda *_: next(replies)
+    mgr._capture = lambda port, start, match, deadline: match(mgr.logs[port][start:])
+
+    def write(port, data, deadline):
+        command = data.decode().strip()
+        if command.startswith("env print -e -n "):
+            name = command.split()[-1]
+            guid = global_guid if name in ("PK", "KEK") or fault == "guid" else db_guid
+            attrs = "NV|BS|RT" if fault == "attrs" else "NV|BS|RT|AT"
+            size = "0" if fault == "empty" else "335"
+            output = f"{name}:\n    {guid}\n    2105-05-25 17:44:48\n    {attrs}, DataSize = 0x{size}"
+        elif command == "load virtio 0:1 ${loadaddr} Image.unsigned":
+            output = "0 bytes read" if fault == "load" else "32473600 bytes read in 88 ms"
+        else:
+            assert command == "bootefi ${loadaddr}"
+            output = rejection.replace(".unsigned", "") if fault == "other_image" else rejection
+            if fault == "stale":
+                output = "Loading image failed"
+        mgr.logs[port] += command + "\n" + output + "\n=> "
+
+    mgr._write = write
+    if fault:
+        with pytest.raises(AssertionError):
+            case.test_unsigned_kernel_image({"UEFI_SECURE_BOOT": "1"}, mgr)
+    else:
+        case.test_unsigned_kernel_image({"UEFI_SECURE_BOOT": "1"}, mgr)
+        assert resets == [{"stop_at_uboot": True}, {"from_uboot": True}]
