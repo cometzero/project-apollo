@@ -71,3 +71,14 @@ def test_si_cl1_pfdi_probe_accepts_redrawn_zephyr_prompt() -> None:
     # Then: the first SI CL1 command is ready for FIFO delivery.
     assert command == "pfdi get-status 0\n"
     assert state["command_index"] == 1
+
+
+def test_si_cl1_v23_force_error_matches_cpu_and_error_id() -> None:
+    checks = si_cl1_pfdi_checks()
+    outputs = ["\n".join(check.pattern_examples) for check in checks]
+    index = next(i for i, check in enumerate(checks) if check.name == "test_13_failed_result_cpu0")
+    outputs[index] = "pfdi: result failed (cpu0, err=1)"
+    assert evaluate_si_cl1_pfdi_records(checks, outputs)["passed"]
+    for mismatch in ("cpu1, err=1", "cpu0, err=2"):
+        outputs[index] = f"pfdi: result failed ({mismatch})"
+        assert not evaluate_si_cl1_pfdi_records(checks, outputs)["passed"]

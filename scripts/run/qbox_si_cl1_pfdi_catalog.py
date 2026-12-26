@@ -220,7 +220,7 @@ def si_cl1_pfdi_checks() -> list[SiCl1PFDICheck]:
             SiCl1PFDICheck(
                 f"test_13_failed_result_cpu{cpu}",
                 f"pfdi result {cpu}",
-                (rf"cpu{cpu}.*FAILED",),
+                (rf"cpu{cpu}.*FAILED|result failed \(cpu{cpu}, err=1\)",),
                 (f"pfdi: cpu{cpu} result FAILED",),
                 cpu=cpu,
                 observations=("failed_result_seen",),

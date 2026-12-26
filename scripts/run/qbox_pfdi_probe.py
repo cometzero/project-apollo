@@ -221,7 +221,7 @@ def evaluate_pfdi_probe(
         )
 
     fmu_fault_count = len(
-        re.findall(r"\[FMU\] (?:Non-critical|Critical) fault received:", scp)
+        re.findall(r"\[FMU\] (?:Non-critical|Critical|CRI) fault received:", scp)
     )
     if fmu_fault_count < PFDI_CPU_COUNT:
         failed_checks.append("fmu_fault_count")

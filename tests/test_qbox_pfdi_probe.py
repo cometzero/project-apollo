@@ -178,3 +178,8 @@ def test_pfdi_scp_console_prefers_full_system_si0_log(
     assert runtime.pfdi_scp_console(tmp_path, {"scp": "placeholder"}) == (
         "real SI0 PFDI evidence\n"
     )
+
+
+def test_pfdi_accepts_v23_critical_signal_name() -> None:
+    scp = pfdi_scp_log().replace("Critical fault", "CRI fault")
+    assert evaluate_pfdi_probe(pfdi_primary_log(), scp)["passed"]
