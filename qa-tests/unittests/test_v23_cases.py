@@ -7,6 +7,53 @@ import pytest
 from .test_runtime_cases import Manager, load_case
 
 
+def test_smcf_box1_cycles_and_print_restore(monkeypatch):
+    case = load_case("si_cl0/safety/test_sensor_monitoring.py")
+
+    def cycle(value):
+        return "".join(
+            f"[SMCF_SERVICE] Values for MGI {source} MLI 0 ({kind})\n"
+            + "".join(f"[SMCF_SERVICE] Value[{i}] data = 0x{value:x}\n" for i in range(12))
+            for source, kind in case.SOURCES.items())
+
+    def check(second, initial):
+        mgr = Manager(logs={"si_cl0": cycle(5) * 3})
+        mgr.platform_config = {"type": "qbox"}
+        enabled = initial
+
+        def toggle(port, command, timeout):
+            nonlocal enabled
+            assert (port, command) == ("si_cl0", "test smcf")
+            enabled = not enabled
+            return ("[INTEGRATION_TEST] Start: smcf\n1 Tests 0 Failures 0 Ignored\nOK\n"
+                    f"[TEST_SMCF] Set SMCF print to {'on' if enabled else 'off'}\n"
+                    "[INTEGRATION_TEST] End: smcf")
+
+        def capture(domain, cursor, complete, deadline):
+            assert cursor == len(mgr.logs[domain])
+            assert complete(cycle(1) + second) is None
+            mgr.logs[domain] += cycle(1) + second + cycle(3)
+            return complete(mgr.logs[domain][cursor:])
+
+        mgr.run_cmd, mgr._capture = toggle, capture
+        changes = {}
+        try:
+            case.test_box_1_telemetry_sources(mgr, monkeypatch, changes.__setitem__)
+            assert changes == dict.fromkeys(case.SOURCES, 12)
+        finally:
+            assert enabled == initial
+
+    for initial in (True, False):
+        check(cycle(2), initial)
+    with pytest.raises(AssertionError):
+        case._check_qvp_window(cycle(1) * 2 + case.START)
+    for invalid in (cycle(1), cycle(2).replace("Value[8]", "Value[7]"),
+                    cycle(256), cycle(2).replace("MGI_3", "MGI_2"),
+                    cycle(2).rsplit("[SMCF_SERVICE] Values", 1)[0]):
+        with pytest.raises(AssertionError):
+            check(invalid, False)
+
+
 def test_gic_repeat_checks_linux_irq_delta_and_storage(monkeypatch):
     case = load_case("si_cl0/safety/test_ras_injection.py")
     cli = (case.SPI_CE + "\n") * 10 + "[EINJ_TOOL] Iteration 10\n"
