@@ -385,3 +385,27 @@ def test_secure_boot_requires_unsigned_rejection_and_signed_recovery(monkeypatch
     else:
         case.test_unsigned_kernel_image({"UEFI_SECURE_BOOT": "1"}, mgr)
         assert resets == [{"stop_at_uboot": True}, {"from_uboot": True}]
+
+
+def test_shutdown_requires_four_static_off_receipts_without_wake():
+    case = load_case("ap/power/test_linuxshutdown.py")
+    events = ("write offset=0x0 len=0x4 value=0x1100", "dynamic-power-off asserted=true",
+              "power-on-reset asserted=true", "write offset=0x38 len=0x4 value=0x20",
+              "read offset=0x8 len=0x4 value=0x1000",
+              "write offset=0x1c len=0x4 value=0x1 pwsr=0x0")
+    prefix = "platform.si_cl0_ap_cluster0_core"
+    trace = "".join(f"{prefix}{cpu}_ppu {event}\n" for event in events for cpu in range(4))
+    case._check_ppu_shutdown(trace)
+    idle = (events[0], "write offset=0x0 len=0x4 value=0x100",
+            "write offset=0x1c len=0x4 value=0x1 pwsr=0x108", events[1], events[2],
+            "warm-resume asserted=true", "power-on-reset asserted=false")
+    case._check_ppu_shutdown("".join(f"{prefix}1_ppu {event}\n" for event in idle) + trace)
+    with pytest.raises(pytest.fail.Exception):
+        case._check_ppu_shutdown(trace.replace("core3_ppu", "core2_ppu"))
+    for bad in (trace.replace("value=0x1000", "value=0x1100"),
+                trace.replace("pwsr=0x0", "pwsr=0x8"),
+                trace + prefix + "2_ppu read offset=0x8 len=0x4 value=0x8\n",
+                trace + prefix + "1_ppu warm-resume asserted=true\n",
+                trace + prefix + "0_ppu power-on-reset asserted=false\n"):
+        with pytest.raises(AssertionError):
+            case._check_ppu_shutdown(bad)
