@@ -217,7 +217,7 @@ def evaluate_cpuidle_probe(outputs: tuple[str, ...]) -> tuple[bool, ...]:
         )
         and bool(available)
         and len(set(available)) == len(available)
-        and set(available) <= {"menu", "teo"}
+        and set(available) <= {"menu", "teo", "ladder"}
         and original in available
         and governor.value("current_ro") == original
     )

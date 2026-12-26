@@ -171,7 +171,9 @@ governors)
     current_ro=$(cat $idle_root/current_governor_ro)
     set -- $available
     available="$*"
-    case "$available" in menu|teo|"menu teo"|"teo menu") ;; *) exit 1 ;; esac
+    for gov in "$@"; do
+        case "$gov" in menu|teo|ladder) ;; *) exit 1 ;; esac
+    done
     case " $available " in *" $current "*) ;; *) exit 1 ;; esac
     test x$current = x$current_ro
     csv=$(printf '%s' "$available" | tr ' ' ',')

@@ -218,7 +218,7 @@ def test_cpuidle_zero_or_two_of_eight_records_never_pass(
         (4, "usage_before=00 ", "", "cpuidle-residency-latency"),
         (4, "latency=4200", "latency=4199", "cpuidle-residency-latency"),
         (5, "current_ro=menu", "current_ro=ghost", "cpuidle-governors"),
-        (5, "available=menu,teo", "available=menu,teo,ladder", "cpuidle-governors"),
+        (5, "available=menu,teo", "available=menu,teo,unknown", "cpuidle-governors"),
         (6, "current=teo", "current=menu", "cpuidle-governor-switching"),
         (7, "rejected=1", "rejected=0", "cpuidle-invalid-governor"),
         (7, "restored=1", "restored=0", "cpuidle-invalid-governor"),
@@ -425,6 +425,10 @@ def test_cpuidle_guest_accepts_sysfs_governor_whitespace(tmp_path: Path) -> None
                             capture_output=True, text=True, check=True)
     assert result.stdout.strip() == (
         "CPUIDLE_GOVERNORS available=menu current=menu current_ro=menu")
+    (idle / "available_governors").write_text("ladder menu\n")
+    result = subprocess.run(["sh", str(probe), "governors"], env=env,
+                            capture_output=True, text=True, check=True)
+    assert "available=ladder,menu current=menu current_ro=menu" in result.stdout
 
 
 @pytest.mark.parametrize("present,passes", [("0-3", True), ("0-15", False)])
