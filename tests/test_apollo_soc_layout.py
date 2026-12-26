@@ -679,14 +679,20 @@ def test_si_irq_contract_rejects_duplicate_binding(sources):
 
 
 @pytest.mark.parametrize("host_dmi", [False, True])
-def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi):
+@pytest.mark.parametrize("atu_dmi", [False, True])
+def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi, atu_dmi):
     """Check against the TF-M css-aspen NCI ownership and address map."""
     platform = DESCRIPTOR.plain_descriptor(
         DESCRIPTOR.evaluate_modules(
             sources, entrypoint="apollo-qvp-saturn-v.lua",
-            environment={"QBOX_RDASPEN_HOST_MEMORY_DMI": str(host_dmi).lower()},
+            environment={"QBOX_RDASPEN_HOST_MEMORY_DMI": str(host_dmi).lower(),
+                         "QBOX_RDASPEN_ATU_DMI": str(atu_dmi).lower()},
         )["descriptor"]
     )
+    hipc_dmi = host_dmi and atu_dmi
+    assert platform["host_si_atu"]["enable_dmi"] == hipc_dmi
+    if hipc_dmi:
+        assert platform["host_si_atu"]["secure_dmi_window"] == {1: 0x100000, 2: 0x17FFFF}
     peripheral = {
         ("host_ni710ae_sysctrl", 0x18000): {(0x20000000, 0x8000000)},
         ("host_ni710ae_peripheral", 0x08000): {
@@ -722,6 +728,10 @@ def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi):
             assert device.get("dual_pas_dmi", False) == (
                 host_dmi and router == "ni_ap_direct" and device["nci"] == "host_ni710ae_peripheral"
             )
+            assert device.get("secure_atu_dmi", False) == (hipc_dmi and (router, key) in {
+                ("ni_si_smd", ("host_ni710ae_smd", 0x1B000)),
+                ("ni_si_peripheral", ("host_ni710ae_peripheral", 0x08000)),
+            })
             assert key not in observed
             observed[key] = {
                 (alias["address"], alias["size"])
