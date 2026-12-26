@@ -99,3 +99,51 @@ def test_gptp_link_recovery(session_manager):
     _wait_client(session_manager)
     _check_clock(session_manager)
     session_manager.run_cmd("ap", "ping -I brsi1 -c 1 -W 10 192.168.1.1", 180)
+
+
+def test_bluechi_topology(platform_base_obj):
+    output = run_ap_command(platform_base_obj, "bluechictl status")
+    nodes = [(row[0], row[2]) for line in output.splitlines()
+             if len(row := line.split()) >= 3 and row[2] in ("online", "offline")]
+    assert nodes == [("localrootfs", "online")], output
+
+
+@pytest.fixture
+def nginx(platform_base_obj):
+    mgr = platform_base_obj.mgr
+    show = "systemctl show -p ActiveState --value nginx.service"
+    initial = mgr.run_cmd("ap", show)
+    assert initial in {"active", "inactive"}, initial
+
+    def switch(action):
+        expected = "active" if action == "start" else "inactive"
+        # The first start pulls the image on the guest under emulation.
+        mgr.run_cmd("ap", f"bluechictl {action} localrootfs nginx.service",
+                    3600 if action == "start" else 600)
+        if mgr.run_cmd("ap", show) != expected:
+            pytest.fail(mgr.run_cmd("ap", "systemctl show nginx.service "
+                                    "-p ActiveState -p Result -p ExecMainStatus"))
+        if action == "start":
+            # Podman can report active before nginx accepts connections.
+            output = run_ap_command(platform_base_obj,
+                                    "wget --no-proxy --retry-connrefused --tries=10 -T 30 "
+                                    "--server-response -O /dev/null http://127.0.0.1 2>&1", 360)
+            assert re.search(r"HTTP/\S+ 200\b", output), output
+
+    try:
+        yield switch
+    finally:
+        current = mgr.run_cmd("ap", show)
+        if current == "failed" and initial == "inactive":
+            mgr.run_cmd("ap", "systemctl reset-failed nginx.service")
+        elif current != initial:
+            switch("start" if initial == "active" else "stop")
+
+
+def test_bluechi_nginx_connection(nginx):
+    nginx("start")
+
+
+def test_bluechi_service_lifecycle(nginx):
+    for action in ("start", "stop", "start"):
+        nginx(action)
