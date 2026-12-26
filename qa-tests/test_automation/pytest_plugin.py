@@ -126,7 +126,7 @@ def cfg(pytestconfig):
 
 
 @pytest.fixture(scope="session")
-def auto_platform_config_data(cfg, pytestconfig):
+def auto_platform_config_data(cfg, pytestconfig, request):
     data = dict(cfg.get_platform(pytestconfig.getoption("--platform")))
     data.setdefault("workspace_root", str(WORKSPACE))
     data["build_dir"] = str(Path(pytestconfig.getoption("--build-dir")).expanduser().resolve())
@@ -137,6 +137,9 @@ def auto_platform_config_data(cfg, pytestconfig):
             data[key] = value
     if data.get("image") not in ("bsp", "product"):
         raise ValueError("Apollo image must be bsp or product")
+    if data["image"] == "product" and data.get("type") == "qbox":
+        data["ppu_trace"] = any(item.get_closest_marker("ppu_trace")
+                                for item in request.session.items)
     for key in ("boot_timeout", "command_timeout", "run_timeout"):
         if key in data and (isinstance(data[key], bool)
                             or not math.isfinite(float(data[key])) or float(data[key]) <= 0):

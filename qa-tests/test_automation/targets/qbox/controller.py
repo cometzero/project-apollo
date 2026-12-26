@@ -136,6 +136,9 @@ class LocalQBox(Device):
                        "env": {"SSH_PORT": str(self.ssh_port),
                                "IMAGE_BASENAME": "nexios-bsp-initramfs" if self.image == "bsp" else "nexios-image",
                                "QBOX_APOLLO_NETDEV": f"type=user,hostfwd=tcp:127.0.0.1:{self.ssh_port}-:22"}}
+        if self.config.get("ppu_trace"):
+            launch_spec["env"].update(QBOX_APOLLO_AP_PPU_TRACE_OFF_LOCK="true",
+                                      QBOX_RDASPEN_HOST_PPU_TRACE_LIMIT="8192")
         spec_path = self.run_dir / "launch-spec.json"
         spec_path.write_text(json.dumps(launch_spec, indent=2) + "\n")
         self.run_id = "pytest-" + uuid.uuid4().hex

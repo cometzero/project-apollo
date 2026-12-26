@@ -257,6 +257,7 @@ def test_board_lifecycle_owns_only_its_processes_and_resets_fresh_logs(fake_work
         assert "--no-vmcu" in spec["command"]
         assert "--validation-profile" not in spec["command"]
         assert "--validation-http-port" not in spec["command"]
+        assert "QBOX_APOLLO_AP_PPU_TRACE_OFF_LOCK" not in spec["env"]
         assert "nexios-image-apollo-qvp.qboxconf" in spec["command"][spec["command"].index("--qboxconf") + 1]
         assert "nexios-bsp-initramfs-apollo-qvp.wic" in spec["command"][spec["command"].index("--rootfs") + 1]
         assert spec["env"]["QBOX_APOLLO_NETDEV"].startswith("type=user,hostfwd=tcp:127.0.0.1:")
@@ -279,7 +280,7 @@ def test_board_lifecycle_owns_only_its_processes_and_resets_fresh_logs(fake_work
 
 
 def test_validation_http_port_reaches_launcher_without_duplicate_guest_forward(fake_workspace):
-    fake_workspace.update(image="product", validation_http_port=18081)
+    fake_workspace.update(image="product", validation_http_port=18081, ppu_trace=True)
     bundle = make_qbox_bundle(fake_workspace)
     try:
         bundle.driver.start()
@@ -288,6 +289,8 @@ def test_validation_http_port_reaches_launcher_without_duplicate_guest_forward(f
         assert bundle.manager.wait_for_prompt_in_log(5, "NEXIOS_BSP_INITRAMFS_READY", 2)
         spec = json.loads((bundle.driver.run_dir / "launch-spec.json").read_text())
         command = spec["command"]
+        assert spec["env"]["QBOX_APOLLO_AP_PPU_TRACE_OFF_LOCK"] == "true"
+        assert int(spec["env"]["QBOX_RDASPEN_HOST_PPU_TRACE_LIMIT"]) >= 8192
         assert command.count("--validation-http-port") == 1
         assert command[command.index("--validation-http-port") + 1] == "18081"
         assert "--validation-profile" not in command

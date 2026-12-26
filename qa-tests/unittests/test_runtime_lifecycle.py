@@ -81,7 +81,7 @@ def test_invalid_timeout_is_rejected_before_device_creation(tmp_path, value):
                "--image": None, "--boot-timeout": None}
     config = SimpleNamespace(getoption=options.get, _apollo_run_dir=tmp_path)
     with pytest.raises(ValueError, match="boot_timeout must be finite and positive"):
-        plugin.auto_platform_config_data.__wrapped__(cfg, config)
+        plugin.auto_platform_config_data.__wrapped__(cfg, config, None)
 
 
 def test_platform_evidence_does_not_save_ssh_password(tmp_path):
@@ -89,7 +89,7 @@ def test_platform_evidence_does_not_save_ssh_password(tmp_path):
     options = {"--platform": "qbox_apollo_qvp", "--build-dir": str(tmp_path),
                "--image": None, "--boot-timeout": None}
     config = SimpleNamespace(getoption=options.get, _apollo_run_dir=tmp_path)
-    data = plugin.auto_platform_config_data.__wrapped__(cfg, config)
+    data = plugin.auto_platform_config_data.__wrapped__(cfg, config, None)
     assert data["ssh_password"] == "test-secret"
     assert "test-secret" not in (tmp_path / "platform.json").read_text()
 

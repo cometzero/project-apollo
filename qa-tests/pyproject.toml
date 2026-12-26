@@ -25,4 +25,5 @@ markers = [
     "category(name): Runtime feature category",
     "image(scope): Image applicability (bsp-only, product-only, any; default any)",
     "destructive: Restart the model before the next runtime test",
+    "ppu_trace: Capture QBox power policy and CPU reset transitions",
 ]
