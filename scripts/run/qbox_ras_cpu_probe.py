@@ -111,9 +111,9 @@ def ras_cpu_probe_commands() -> list[str]:
         _repeat_command(),
         _combined_command(),
         (
-            "rc=0; J=$(journalctl -u rasdaemon.service --no-pager); "
-            "printf '%s\n' \"$J\"; "
-            "grep -q 'rasdaemon: ras:arm_event event enabled' <<<\"$J\" || rc=1; "
+            # Replaying injected arm_event [ERROR] records on UART aborts QBox.
+            "rc=0; J=$(journalctl -u rasdaemon.service --no-pager) || rc=1; "
+            "grep -F 'rasdaemon: ras:arm_event event enabled' <<<\"$J\" || rc=1; "
             "grep -q 'affinity: -1' <<<\"$J\" && rc=1; "
             "echo ras_journal_rc:$rc"
         ),

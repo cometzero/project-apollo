@@ -50,6 +50,8 @@ def test_ras_cpu_probe_commands_cover_fvp_contract() -> None:
     assert "DeferredCpuError" in joined
     assert "UncorrectableFatalCpuError" in joined
     assert "journalctl -u rasdaemon.service" in joined
+    assert "grep -F 'rasdaemon: ras:arm_event event enabled'" in joined
+    assert "grep -q 'affinity: -1'" in joined
     assert "seq 1 10" in joined
     assert commands[-1] == "echo __QBOX_PROBE_DONE__"
 
