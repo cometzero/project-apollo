@@ -206,3 +206,81 @@ def test_telemetry_failure_attempts_both_cleanup_commands():
         "stlm tlm_0 set instance telemetry=disable",
         "stlm tlm_0 set all telemetry=disable tstamp=disable",
     ]
+
+
+def test_container_image_selection(monkeypatch):
+    image = load_case("ap/network/test_container_engine.py").image.__wrapped__
+    monkeypatch.delenv("CE_TEST_IMAGE", raising=False)
+    monkeypatch.delenv("MIRROR_DOCKER", raising=False)
+    assert image({}) == "docker.io/library/alpine:3.22"
+    data = {"MIRROR_DOCKER": "registry.local:5000/library/"}
+    assert image(data) == "registry.local:5000/library/alpine:3.22"
+    monkeypatch.setenv("MIRROR_DOCKER", "mirror.local")
+    assert image(data) == "mirror.local/alpine:3.22"
+    monkeypatch.setenv("CE_TEST_IMAGE", "registry.local/alpine:test")
+    assert image(data) == "registry.local/alpine:test"
+    for invalid in ("--help", "alpine; true", "test\nimage"):
+        monkeypatch.setenv("CE_TEST_IMAGE", invalid)
+        with pytest.raises(AssertionError):
+            image(data)
+
+
+def test_container_cleanup_after_missing_id():
+    case = load_case("ap/network/test_container_engine.py")
+    commands = []
+
+    def run(port, command, timeout):
+        commands.append(command)
+        return "no container id"
+
+    with pytest.raises(AssertionError, match="no container id"):
+        case.test_container_engine_run_container(SimpleNamespace(run_cmd=run), "alpine")
+    name = commands[0].split("--name ")[1].split()[0]
+    assert name.startswith("apollo-qa-")
+    assert commands[1:] == [f"podman rm -f --ignore {name}"]
+
+
+@pytest.mark.parametrize("rc", [0, 125])
+def test_container_removal_requires_confirmed_absence(rc):
+    case = load_case("ap/network/test_container_engine.py")
+    manager = Manager([(rc, "")])
+    manager.run_cmd = lambda *args: "a" * 64
+    with pytest.raises(AssertionError):
+        case.test_container_engine_run_container(manager, "alpine")
+    assert manager.commands[0][1].startswith("podman container exists apollo-qa-")
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "0.0.0.0", "10.88.0.2; true", ""])
+def test_container_bridge_rejects_invalid_address_and_cleans_up(address):
+    case = load_case("ap/network/test_container_engine.py")
+    commands = []
+
+    def run(port, command, timeout):
+        commands.append(command)
+        return "a" * 64 if command.startswith("podman run ") else address
+
+    with pytest.raises((AssertionError, ValueError)):
+        case.test_container_engine_bridge(SimpleNamespace(run_cmd=run), "alpine")
+    assert len(commands) == 3 and commands[-1].startswith("podman rm -f --ignore ")
+
+
+def test_container_bridge_and_repository_have_separate_verdicts():
+    case = load_case("ap/network/test_container_engine.py")
+    manager = Manager([(1, "")])
+    commands = []
+
+    def run(port, command, timeout):
+        commands.append(command)
+        if command.startswith("podman run -id"):
+            return "a" * 64
+        if command.startswith("podman inspect"):
+            return "10.88.0.2"
+        return ""
+
+    manager.run_cmd = run
+    case.test_container_engine_bridge(manager, "alpine")
+    assert "ping -c 1 -W 10 10.88.0.2" in commands
+    with pytest.raises(AssertionError):
+        case.test_container_engine_network_connectivity(manager, "alpine")
+    manager.run_cmd = lambda *_: "OK: 123 distinct packages available"
+    case.test_container_engine_network_connectivity(manager, "alpine")
