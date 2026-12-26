@@ -49,6 +49,8 @@ def uart_peer(manager, domain, respond):
                     payload = os.read(fd, 65536)
                     received.append(payload)
                     respond(payload)
+                    if domain == "si_cl0" and payload == b"\x05":
+                        continue
                     return
         except BaseException as error:
             errors.append(error)
@@ -108,14 +110,17 @@ def test_si0_frames_command_and_waits_for_later_completion(manager, before_exit,
                               "[CLI_DEBUGGER_MODULE] Exiting CLI\n")
 
     def reply(payload):
-        append(manager, "si_cl0", "[CLI_DEBUGGER_MODULE] Entering CLI\r\n> test smcf\r\n"
+        if payload == b"\x05":
+            append(manager, "si_cl0", "[CLI_DEBUGGER_MODULE] Entering CLI\r\n> ")
+            return
+        append(manager, "si_cl0", "test smcf\r\n"
                                   + before_exit + "[CLI_DEBUGGER_MODULE] Exit" + irq + "ing CLI\r\n")
         time.sleep(.08)
         append(manager, "si_cl0", "sample: 42\r\n")
 
     with uart_peer(manager, "si_cl0", reply) as received:
         rc, output = manager.execute_command_with_prompt_capture(port, command, timeout=1)
-    assert received == [b"\x05test smcf\n\x04"]
+    assert received == [b"\x05", b"test smcf\n\x04"]
     assert rc == 0 and output.count("sample: 42") == 1
     assert manager.command_records[-1]["status_semantics"] == "firmware_response"
 

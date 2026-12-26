@@ -185,7 +185,15 @@ class QBoxNetworkManager(BaseNetworkManager):
         cursor = len(self.read_log(domain))
         payload = command.encode() + b"\n"
         if domain == "si_cl0":
-            payload = b"\x05" + payload + b"\x04"
+            # Ctrl-E queues CLI entry. The polling alarm can still consume input
+            # until the SCP processes that event and starts its line editor.
+            self._write(domain, b"\x05", deadline)
+            rc, output = self._capture(domain, cursor, lambda text: (0, text)
+                if re.search(r"\[CLI_DEBUGGER_MODULE\] Entering CLI\s+>", text) else None,
+                deadline)
+            if rc:
+                return rc, output
+            payload += b"\x04"
         self._write(domain, payload, deadline)
         completion = self.command_completion_patterns.get((port, command))
         extra = re.compile(completion) if completion else None
@@ -202,6 +210,8 @@ class QBoxNetworkManager(BaseNetworkManager):
                 # optional completion regex still bounds asynchronous results.
                 body = text[start:].partition("\n")[2]
                 body = body.replace("[CLI_DEBUGGER_MODULE] Exiting CLI", "")
+                if "CONSOLE ERROR:" in body:
+                    return 1, text
             else:
                 prompt = re.search(SI1_PROMPT, text)
                 if prompt is None:

@@ -229,16 +229,20 @@ def test_smcf_profile_with_real_manager_waits_for_samples_and_preserves_uart_fra
 
     def respond(domain, payload, deadline):
         sent.append((domain, payload))
+        if payload == b"\x05":
+            with path.open("a") as stream:
+                stream.write("[CLI_DEBUGGER_MODULE] Entering CLI\r\n> ")
+            return
         transcript = (
-            "[CLI_DEBUGGER_MODULE] Entering CLI\r\n"
+            "test smcf\r\n"
             "[INTEGRATION_TEST] Start: smcf\r\n"
             "4 Tests 0 Failures 0 Ignored\r\nOK\r\n"
             "[INTEGRATION_TEST] End: smcf\r\n"
             "[CLI_DEBUGGER_MODULE] Exiting CLI\r\n"
         )
-        if len(sent) == 1:
+        if len(sent) == 2:
             transcript += "[SMCF_CLIENT] start data_sampling for MGI[0]\r\n"
-        if len(sent) in (1, 3):
+        if len(sent) in (2, 6):
             transcript += (
                 "[SMCF_CLIENT] Values for MGI SYSTEM MLI 0 (Sensor)\r\n"
                 "[SMCF_CLIENT] Value[0] data = 0x01\r\n"
@@ -249,7 +253,7 @@ def test_smcf_profile_with_real_manager_waits_for_samples_and_preserves_uart_fra
     monkeypatch.setattr(manager, "_write", respond)
     result = profiles.execute_profile(SimpleNamespace(mgr=manager), "smcf")
     assert result["verdict"] == "PASS"
-    assert sent == [("si_cl0", b"\x05test smcf\n\x04")] * 4
+    assert sent == [("si_cl0", b"\x05"), ("si_cl0", b"test smcf\n\x04")] * 4
     assert manager.command_completion_patterns == {}
 
 
