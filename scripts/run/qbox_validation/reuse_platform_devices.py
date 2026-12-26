@@ -178,7 +178,11 @@ class PlatformDevicesEvaluator:
             ),
             "systemd-boot-message": all(
                 re.search(pattern, snapshot.primary) is not None
-                for pattern in (r"chainloading systemd-boot for slot [AB]", r"Boot in [0-9]+")
+                for pattern in (
+                    r"chainloading systemd-boot for slot [AB]|"
+                    r"Booting: Label: boot Device path: /HD\(1,GPT,[^)]+\)/\\EFI\\BOOT\\bootaa64\.efi",
+                    r"Boot in [0-9]+",
+                )
             ),
         }
         return tuple(

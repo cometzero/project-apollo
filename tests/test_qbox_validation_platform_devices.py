@@ -188,3 +188,10 @@ def test_platform_device_evaluator_requires_actual_systemd_boot_marker() -> None
     )
 
     assert _statuses(snapshot, _outputs())["systemd-boot-message"] == "FAIL"
+
+
+def test_cfg2_efi_boot_requires_menu_countdown() -> None:
+    efi = r"Booting: Label: boot Device path: /HD(1,GPT,abcd,0x800,0x80000)/\EFI\BOOT\bootaa64.efi"
+    assert _statuses(ConsoleSnapshot(primary=efi), _outputs())["systemd-boot-message"] == "FAIL"
+    snapshot = ConsoleSnapshot(primary=efi + "\r\nBoot in 1s.")
+    assert _statuses(snapshot, _outputs())["systemd-boot-message"] == "PASS"
