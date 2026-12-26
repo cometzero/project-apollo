@@ -23,7 +23,7 @@ Run one pair at a time from the workspace root. Both machines share
 
 For BSP, add `--bsp` to both commands of a pair. The metadata filename
 then starts with `nexios-bsp-initramfs-`. Headless boot results cover the
-selected launcher's checks. See [runtime tests](#qbox-runtime-pytest)
+selected launcher's checks. See [runtime tests](#cfg2-runtime-pytest)
 for guest commands and per-case reports.
 
 ## Source Structure
@@ -428,23 +428,25 @@ The higher-level validation wrapper selects categorized FVP suites:
 It writes a structured result under `build/tests/<timestamp>/` and exits with
 `0` for PASS, `1` for FAIL, or `2` for BLOCKED.
 
-## QBox runtime pytest
+## Cfg2 runtime pytest
 
-The current [Apollo runtime suite](qa-tests/README.md) boots QBox and checks AP, RSE,
+The current [Apollo runtime suite](qa-tests/README.md) boots Arm FVP or QBox and checks AP, RSE,
 SI CL0 and SI CL1 using UART logs, console commands and guest SSH:
 
 ```bash
 python3 -m pytest -c qa-tests/pyproject.toml qa-tests/tests --image=bsp -v
-python3 -m pytest -c qa-tests/pyproject.toml qa-tests/tests --image=product -v
+python3 -m pytest -c qa-tests/pyproject.toml qa-tests/tests --platform=apollo-fvp --image=product -v
+python3 -m pytest -c qa-tests/pyproject.toml qa-tests/tests --platform=apollo-qvp --image=product -v
 ```
 
 Each invocation automatically writes domain/category reports, per-test
-durations, failure logs and JUnit XML under `build/qbox-apollo-qvp/`.
+durations, failure logs and JUnit XML under `build/qbox-apollo-qvp/`
+or `build/fvp-boot/`.
 Read `report.html`, `report.md`, `results.json` and `junit.xml` in the
 run directory. An interrupted session can leave partial reports.
 For a vanilla Cfg2 comparison, use the Arm `demo-baremetal` mapping
 and the `baremetal` marker. Keep virtualization and SystemReady results
-outside the Baremetal report. The QBox suite does not drive Arm FVP.
+outside the Baremetal report. Use `qa-tests/test_automation/cfg2_report.py` to compare runs.
 
 Host tests remain separate: `python3 scripts/test/run_pytest.py -q`.
 The existing profile/OEQA tooling now lives in `scripts/validation/`.
