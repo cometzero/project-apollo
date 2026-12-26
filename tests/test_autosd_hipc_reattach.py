@@ -146,10 +146,11 @@ int main(void) {
     subprocess.run([str(tmp_path / "reattach")], check=True, timeout=5)
 
 
-def test_recipe_uses_generated_qvp_copy():
+def test_recipe_uses_generated_apollo_copy():
     recipe = (PATCH.parent.parent / "zephyr-demos-cl1-apollo-common.inc").read_text()
-    assert 'APOLLO_SAFETY_ISLAND_MODULE:apollo-qvp = "${WORKDIR}/apollo-safety-island"' in recipe
-    assert 'APOLLO_SAFETY_ISLAND_MODULE = "${ZEPHYR_SAFETY_ISLAND_MODULE}"' in recipe
-    assert 'apply=no' in recipe
+    assert 'APOLLO_SAFETY_ISLAND_MODULE = "${WORKDIR}/apollo-safety-island"' in recipe
+    assert f'SRC_URI:append = " file://{PATCH.name};apply=no"' in recipe
+    assert 'if "apollo-qvp" not in' not in recipe
+    assert 'SRC_URI:append:apollo-qvp = " file://pfdi-tx-irq"' in recipe
     assert 'addtask prepare_apollo_hipc after do_unpack before do_configure' in recipe
     assert 'd.appendVarFlag("do_prepare_apollo_hipc", "file-checksums", checksums)' in recipe
