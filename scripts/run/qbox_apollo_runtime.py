@@ -272,10 +272,11 @@ RELEASE_AP_STAGES = {
     "bl31_handoff": "NOTICE:  BL2: Booting BL31",
     "bl31_entry": "NOTICE:  BL31: v",
 }
+WARM_ATTESTATION_REUSE = "Attestation skipped due to warm reboot"
 RELEASE_AP_ERRORS = (
     "Failed to record in DPE", "dpe_derive_context failed",
     "Measure and record failed", "Loading of FW_CONFIG failed",
-    "BL2: Failed to load image id", "Attestation skipped due to warm reboot",
+    "BL2: Failed to load image id", WARM_ATTESTATION_REUSE,
 )
 
 
@@ -292,6 +293,44 @@ def release_ap_boot_marker_hits(secure: str) -> dict[str, bool]:
         position = attempt.find(marker, position) if position >= 0 else -1
         hits[name] = position >= 0
     return hits
+
+
+def expected_ras_warm_reset(logs: dict[str, str], failures: dict[str, bool]) -> bool:
+    """Keep the QA session alive without qualifying a warm boot as a cold boot."""
+    if {key for key, hit in failures.items() if hit} != {WARM_ATTESTATION_REUSE}:
+        return False
+    secure = clean_text(logs.get("secure_console", ""))
+    cold, fatal, recovery = secure.partition("CPU RAS: Uncontainable error detected")
+    return bool(
+        fatal and all(release_ap_boot_marker_hits(cold).values())
+        and secure.count(WARM_ATTESTATION_REUSE) == 1
+        and "Resetting system (warm) finished" in logs.get("rse", "")
+        and re.search(r"CPU RAS: ESR_EL3 = 0xbe000211.*NOTICE:  BL2: v.*"
+                      r"SDS reset syndrome = 0x8\n.*Warm reset syndrome detected.*"
+                      + WARM_ATTESTATION_REUSE, recovery, re.S)
+    )
+
+
+def expected_ap_warm_reset(logs: dict[str, str], failures: dict[str, bool]) -> bool:
+    """Recognize Linux reboot and U-Boot reset -w in a live QA session only."""
+    if {key for key, hit in failures.items() if hit} != {WARM_ATTESTATION_REUSE}:
+        return False
+    secure = clean_text(logs.get("secure_console", ""))
+    count = secure.count(WARM_ATTESTATION_REUSE)
+    primary = clean_text(logs.get("primary_console", "")).partition("apollo-qvp login:")[2]
+    rse = logs.get("rse", "")
+    if (not count or "CPU RAS: Uncontainable error detected" in secure
+            or "reboot: Restarting system" not in primary
+            or primary.count("reboot: Restarting system") + primary.count("resetting ...") < count
+            or rse.count("Resetting system (warm) finished") < count
+            or rse.count(RELEASE_BL1_MAIN) != 1):
+        return False
+    # A later reset may already be in progress. Check through the last reuse only.
+    end = secure.rindex(WARM_ATTESTATION_REUSE) + len(WARM_ATTESTATION_REUSE)
+    attempts = secure[:end].split("NOTICE:  BL2: v")[1:]
+    return (len(attempts) == count + 1 and all(release_ap_boot_marker_hits(attempts[0]).values())
+            and all(re.search(r"SDS reset syndrome = 0x8\n.*Warm reset syndrome detected.*"
+                              + WARM_ATTESTATION_REUSE, attempt, re.S) for attempt in attempts[1:]))
 
 
 def release_boot_marker_hits(logs: dict[str, str]) -> dict[str, dict[str, bool]]:
@@ -4871,10 +4910,11 @@ def run_platform(
                             continue
                     stop_process(proc)
                     break
-                if (
-                    any(bool_dict(status.get("fail_patterns")).values())
-                    and not args.ignore_fail_patterns
-                ):
+                failures = bool_dict(status.get("fail_patterns"))
+                if (any(failures.values()) and not args.ignore_fail_patterns
+                        and not (args.keep_running_after_pass
+                                 and (expected_ras_warm_reset(logs, failures)
+                                      or expected_ap_warm_reset(logs, failures)))):
                     stop_process(proc)
                     break
                 if chunk:

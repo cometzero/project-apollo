@@ -62,6 +62,54 @@ def test_release_success_requires_rse_and_tf_a_measurements_on_their_own_uarts()
                                     release_rse_fw=True)["passed"]
 
 
+def test_ras_recovery_keeps_only_the_expected_warm_boot_alive():
+    recovery = (
+        "\nERROR:   CPU RAS: Uncontainable error detected\n"
+        "ERROR:   CPU RAS: ESR_EL3 = 0xbe000211\n"
+        "NOTICE:  BL2: v2.15.0\nINFO:    SDS reset syndrome = 0x8\n"
+        "INFO:    Warm reset syndrome detected\n"
+        "INFO:    Attestation skipped due to warm reboot, previous evidence will be reused\n"
+    )
+    logs = {"rse": release_rse_log() + "\nResetting system (warm) finished",
+            "secure_console": SECURE + recovery, "primary_console": "apollo-qvp login:"}
+    result = runtime.evaluate(logs, release_rse_fw=True)
+    assert not result["passed"]
+    failures = result["fail_patterns"]
+    assert runtime.expected_ras_warm_reset(logs, failures)
+    assert not runtime.expected_ras_warm_reset(logs, {**failures, "Kernel panic": True})
+    assert not runtime.expected_ras_warm_reset({**logs, "rse": ""}, failures)
+    for secure in (recovery, SECURE + recovery.replace("0x8", "0x0"), SECURE + recovery * 2):
+        assert not runtime.expected_ras_warm_reset({**logs, "secure_console": secure}, failures)
+
+
+def test_ap_warm_resets_require_matching_requests_and_firmware_receipts():
+    warm = ("\nNOTICE:  BL2: v2.15.0\nINFO:    SDS reset syndrome = 0x8\n"
+            "INFO:    Warm reset syndrome detected\nINFO:    " + runtime.WARM_ATTESTATION_REUSE)
+    receipt = "\nResetting system (warm) finished"
+    linux = "apollo-qvp login: root\nreboot: Restarting system\n"
+    logs = {"primary_console": linux + "=> reset -w\nresetting ...\n",
+            "rse": release_rse_log() + receipt * 2, "secure_console": SECURE + warm * 2}
+    result = runtime.evaluate(logs, release_rse_fw=True)
+    assert not result["passed"]
+    failures = result["fail_patterns"]
+    assert runtime.expected_ap_warm_reset(logs, failures)
+    # While the next reset starts, the previous receipts are still valid.
+    assert runtime.expected_ap_warm_reset(
+        {**logs, "secure_console": logs["secure_console"] + "\nNOTICE:  BL2: v2.15"}, failures)
+    assert not runtime.expected_ap_warm_reset(logs, {**failures, "Kernel panic": True})
+    for bad in (
+        {"rse": release_rse_log() + receipt},
+        {"rse": logs["rse"] + runtime.RELEASE_BL1_MAIN},
+        {"primary_console": linux},
+        {"primary_console": linux.replace("apollo-qvp login:", "") * 2},
+        {"secure_console": warm * 2},
+        {"secure_console": SECURE + warm.replace("0x8", "0x0") + warm},
+        {"secure_console": SECURE + warm + runtime.WARM_ATTESTATION_REUSE},
+        {"secure_console": SECURE + warm * 2 + "\nCPU RAS: Uncontainable error detected"},
+    ):
+        assert not runtime.expected_ap_warm_reset({**logs, **bad}, failures), bad
+
+
 def test_release_private_inputs_can_use_an_already_provisioned_otp(tmp_path):
     inputs = tmp_path / "inputs"
     inputs.mkdir()
