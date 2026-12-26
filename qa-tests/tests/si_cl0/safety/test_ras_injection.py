@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Exercise nonfatal QVP RAS paths from the SCP debugger through their consumers."""
+"""Exercise nonfatal Cfg2 RAS paths from the SCP debugger through their consumers."""
 
 import re
 import time
@@ -21,7 +21,8 @@ def inject(session_manager, monkeypatch):
         command = "einj -h" if args == "-h" else f"einj -ip {args}"
         monkeypatch.setitem(session_manager.command_completion_patterns, (port, command),
                             rf"{completion}|CONSOLE ERROR:|parse_cli_params failed")
-        rc, output = session_manager.execute_command_with_prompt_capture(port, command, timeout=30)
+        timeout = 180 if "-iterations 10" in command else 120 if args.startswith("gic -scope si") else 30
+        rc, output = session_manager.execute_command_with_prompt_capture(port, command, timeout=timeout)
         assert rc == (1 if error else 0) and re.search(completion, output), output
         if error:
             assert f"CONSOLE ERROR: {error}" in output, output
@@ -71,6 +72,51 @@ def test_cmn_bad_ldid(inject, node):
 SPI_CE = "ERR1 SPI RAM CE: No GIC recovery action is required"
 PPI_CE = "ERR7 PPI RAM error reported; no SCP recovery action required"
 ITS_CE = "ERR25 requires software correction; no automatic recovery is attempted"
+PPI_UE = "PPI_ERROR PPI RAM error received; handling recovery"
+PPI_SGI = "PPI_ERROR reports SGI generation error; no recovery required"
+
+
+@pytest.mark.parametrize("component,ce,ue", [
+    ("0 -subcomp 1", SPI_CE, "SPI_ERROR record received; handling recovery"),
+    ("0 -subcomp 0", "ERR3 SGI RAM CE: No GIC recovery action is required",
+     "SGI_ERROR record received; handling recovery"),
+    ("0 -subcomp 2", PPI_CE, PPI_UE),
+    ("0 -subcomp 3", "ERR5 TGT_SPI RAM error reported; no SCP recovery action required",
+     "ERR6 TGT_SPI RAM error reported; no SCP recovery action required"),
+    ("1", PPI_CE, PPI_UE),
+], ids=["spi", "sgi", "ppi", "target-spi", "gicr"])
+@pytest.mark.parametrize("kind", [0, 1], ids=["ce", "ue"])
+def test_si_gic_ras(inject, component, ce, ue, kind, session_manager):
+    mgr = session_manager
+    spi_ue = kind and component == "0 -subcomp 1"
+    if spi_ue:
+        ap_start = len(mgr.read_log("ap"))
+        scp_start = len(mgr.read_log("si_cl0"))
+    expected = ue if kind else ce
+    if kind and component == "0 -subcomp 2":
+        expected += r"[\s\S]*?" + PPI_SGI
+    output = inject(f"gic -scope si -comp {component} -type {kind}", expected)
+    nodes = re.findall(r"\[FMU\]\s+FHI fault received:\s+Device: 0x4, Node (0xc[9a]), SM 0x10\b", output)
+    assert nodes == ["0xca" if kind else "0xc9"], output
+    if kind:
+        assert "[SSU] SSU FSM status: ERRC (0x8)" in output, output
+    severity = "Critical" if kind else "Non-Critical"
+    assert (re.search(rf"(?<!-){severity} Error received from FMU module", output)
+            or "By default, SSU FSM state is not changed for non-critical errors" in output), output
+    assert "GIC event processing base address = 0x30000000" in output, output
+    assert "handle_gict_record failed" not in output, output
+    if spi_ue:
+        # SCP announces recovery before checking ICERRR. Only success forwards a CPER.
+        deadline = time.monotonic() + 180
+        while True:
+            scp = mgr.read_log("si_cl0")[scp_start:]
+            assert "handle_gict_record failed" not in scp, scp[-1500:]
+            events = _parse_cper(mgr.read_log("ap")[ap_start:])
+            if any("event severity: recoverable" in event and "component_type: 4, GIC" in event
+                   and re.search(r"error_record_index: 2\b", event) for event in events.values()):
+                break
+            assert time.monotonic() < deadline, f"Missing fresh SI GIC ERR2 CPER: {events}"
+            time.sleep(0.5)
 
 
 @pytest.mark.parametrize("component,expected", [

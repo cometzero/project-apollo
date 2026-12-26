@@ -7,6 +7,58 @@ import pytest
 from .test_runtime_cases import Manager, load_case
 
 
+def test_si_gic_requires_fresh_fmu_ssu_and_both_ppi_stages(monkeypatch):
+    case = load_case("si_cl0/safety/test_ras_injection.py")
+    log = ("[FMU] FHI fault received: Device: 0x4, Node 0xca, SM 0x10\n"
+           "[SSU] SSU FSM status: ERRC (0x8)\n"
+           "[SSU] Critical Error received from FMU module.\n"
+           "[RAS_FFH_SERVICE]GIC event processing base address = 0x30000000\n"
+           f"{case.PPI_UE}.\n{case.PPI_SGI}.\n")
+
+    def check(reply):
+        mgr = Manager([(0, reply)], {"si_cl0": log})
+        inject = case.inject.__wrapped__(mgr, monkeypatch)
+        case.test_si_gic_ras(inject, "0 -subcomp 2", case.PPI_CE, case.PPI_UE, 1, mgr)
+        assert mgr.commands[0][1] == "einj -ip gic -scope si -comp 0 -subcomp 2 -type 1"
+
+    check(log)
+    with pytest.raises(AssertionError):
+        check(log.replace("0xca", "0xc9") + log)
+    for old, new in (("0xca", "0xc9"), ("SM 0x10", "SM 0x100"), ("Critical", "Non-Critical"),
+                     ("ERRC (0x8)", "ERRN (0x4)"), ("0x30000000", "0xD0770000"),
+                     (case.PPI_UE, ""), (case.PPI_SGI, "")):
+        with pytest.raises(AssertionError):
+            check(log.replace(old, new))
+
+
+def test_spi_ue_requires_new_linux_record_after_recovery(monkeypatch):
+    case = load_case("si_cl0/safety/test_ras_injection.py")
+    start = ("[FMU] FHI fault received: Device: 0x4, Node 0xca, SM 0x10\n"
+             "[SSU] SSU FSM status: ERRC (0x8)\n"
+             "[SSU] Critical Error received from FMU module.\n"
+             "GIC event processing base address = 0x30000000\nSPI_ERROR record received")
+    cper = ("{3}[Hardware Error]: event severity: recoverable\n"
+            "{3}[Hardware Error]: component_type: 4, GIC\n"
+            "{3}[Hardware Error]: error_record_index: 2\n")
+
+    def check(fresh, scp=""):
+        monkeypatch.setattr(case, "time", SimpleNamespace(monotonic=iter([0, 181]).__next__))
+        mgr = Manager(logs={"ap": cper})
+
+        def inject(command, expected):
+            mgr.logs["ap"] += fresh
+            mgr.logs["si_cl0"] += start + scp
+            return start
+
+        case.test_si_gic_ras(inject, "0 -subcomp 1", "", "SPI_ERROR record received", 1, mgr)
+
+    check(cper)
+    for fresh, scp in (("", ""), (cper.replace("index: 2", "index: 25"), ""),
+                       (cper.replace("{3}", "{4}", 1), ""), (cper, "handle_gict_record failed")):
+        with pytest.raises(AssertionError):
+            check(fresh, scp)
+
+
 def test_measurement_requires_both_uarts_and_cold_handoff():
     case = load_case("rse/boot/test_rse_boot.py")
     rse = "Starting TF-M BL1 main\nBL2 boot measurement submitted successfully"
