@@ -1,25 +1,49 @@
 # Apollo SoC runtime tests
 
-`qa-tests`는 QBox에서 Apollo QVP를 실제 부팅하고 UART/SSH 명령과 부팅 로그로
+`qa-tests`는 Arm FVP에서 Apollo FVP를, QBox에서 Apollo QVP를 부팅하고 UART/SSH 명령과 부팅 로그로
 기능을 검사하는 pytest suite입니다. `sw-ref-stack/documentation/test_automation`
 가이드의 `Device`, `DriverBundle`, `platform_base_obj`, `session_manager` API를
 사용합니다. [v2.3 이식 범위](PORTING-v2.3.md), [설계](DESIGN.md), [기능 대응표](COVERAGE.md), [원본 revision](upstream.json)을
 함께 관리합니다.
 
-## 실행
+## Cfg2 Baremetal
 
-workspace의 기존 Yocto `apollo-qvp` 이미지와 설치된 QBox provider가 필요합니다.
-pytest는 빌드하지 않습니다. Python 3.12 이상과 pytest, PyYAML, paramiko, jsonschema를
-사용합니다. 개발 환경에 의존성이 없으면 별도 venv에서 `pip install -e ./qa-tests`로
-설치할 수 있습니다. 이 suite는 workspace의 canonical launcher와 evaluator를 사용하므로
-workspace checkout 안에서 실행합니다.
+Arm v2.3 `demo-baremetal`의 `baremetal` 마커와 Cfg2 구성을 기준으로 한다.
+`test_virtualization_demos`에도 공통 Linux 부팅 검사가 있다. Xen 게스트,
+SystemReady, Cfg4 ISP·GPU는 대상에서 제외한다. Apollo 검사 하나가 원본의
+여러 검증 조건을 포함할 수 있다. 원본 테스트와 Apollo 테스트 수를 일대일로
+환산하지 않는다.
+
+| 플랫폼 | 필요 파일 | 콘솔 |
+| --- | --- | --- |
+| `apollo-fvp` | `build/tmp/deploy/images/apollo-fvp/*.fvpconf`, Cfg2 11.32.5, Crypto 플러그인 | Arm runfvp, telnet UART 5개, SSH |
+| `apollo-qvp` (기존 `qbox_apollo_qvp`) | `build/tmp/deploy/images/apollo-qvp/*.qboxconf`, QBox provider | QBox UART FIFO, SSH |
+
+pytest는 기존 Yocto 산출물을 사용한다. Python 3.12 이상과 pytest, PyYAML,
+paramiko, jsonschema가 필요하다. FVP에는 `telnet`을 설치한다. 빌드와 이미지
+선택 방법은 [루트 README](../README.md)를 참조한다. 같은 빌드의 펌웨어와
+디스크를 함께 사용한다. 각 실행은 별도의 쓰기 가능한 이미지 사본을 사용한다.
+
+다음 명령은 저장소 루트에서 순서대로 실행한다. 각 `--run-dir`은 새 경로여야 한다.
+모든 테스트를 실행하면 파괴적 검사 사이에 모델을 다시 부팅하므로 시간이 걸린다.
+먼저 `-m 'not destructive'`로 범위를 제한하거나 `-k 'cfg2 or sbistc'`로
+개별 기능을 선택할 수 있다.
 
 ```bash
 cd qa-tests
-python3 -m pytest --collect-only -q
-python3 -m pytest --image=bsp -v
-python3 -m pytest --image=product -v
+mkdir -p ../build/qbox-apollo-qvp
+out=$(mktemp -d ../build/qbox-apollo-qvp/qa-cfg2-XXXXXX)
+python3 -m pytest tests --platform=apollo-fvp --image=product -v --run-dir="$out/fvp"
+python3 -m pytest tests --platform=apollo-qvp --image=product -v --run-dir="$out/qvp"
+python3 -m test_automation.cfg2_report "$out/fvp" "$out/qvp" > "$out/comparison.md"
 ```
+
+각 실행에 `report.html`, `report.md`, `results.json`, `junit.xml`이 생성된다.
+비교표에는 입력한 순서대로 재시도 이력이 남는다. 전체 수집 결과를 먼저 넣으면
+선택하지 않은 케이스도 `NOT_RUN`으로 확인할 수 있다. 예를 들어 `--collect-only
+--image=product --run-dir="$out/list"`로 수집하고 첫 인수에 `"$out/list"`를
+지정한다. 서로 다른 이미지 종류는 별도로 비교한다. 기본 실행 위치는
+QVP `build/qbox-apollo-qvp/`, FVP `build/fvp-boot/`다.
 
 `--image`는 부팅할 이미지를 선택합니다. 테스트의 적용 범위는 별도 `image` marker로
 분류하며, 기본 실행에서는 선택한 이미지에 맞는 전용 테스트와 `any`를 함께 실행합니다.
@@ -30,10 +54,50 @@ python3 -m pytest --image=product -v
 | `product-only` | SKIP | 실행 | OVS/systemd 장치 profile, PSA 테스트 도구, RAS 서비스, SCMI 텔레메트리 도구 |
 | `any` | 실행 | 실행 | 공통 firmware/kernel 기능, boot, UART/SSH, power, PFDI, SI 진단 |
 
-`any`는 양쪽 이미지에 적용된다는 의미이며 PASS를 보장하지 않습니다. 미구현 crypto
-extension/HIPC/MBPP는 `any`에 속하되 이유를 적은 SKIP을 유지합니다. CPU idle도 실제
+`any`는 양쪽 이미지에 적용된다는 의미이며 PASS를 보장하지 않습니다. 4코어에서 MBPP는 SKIP입니다. AES 알려진 값 검사는 기능만 확인합니다. CPU idle도 실제
 DT/sysfs에서 QVP의 WFI-only 제약이 확인되면 기능 미지원 사유로 SKIP됩니다.
-기본 설정은 `configs/qbox.yaml`의 `qbox_apollo_qvp`, `--image=bsp`, boot timeout 600초입니다.
+기본 설정은 `configs/qbox.yaml`의 `qbox_apollo_qvp`, `--image=bsp`, 부팅 제한 시간 600초입니다.
+FVP의 기본 부팅 제한 시간은 1,500초입니다. BlueChi의 nginx 최초 시작은
+게스트에서 이미지를 내려받으므로 최대 3,600초 동안 기다립니다.
+`--collect-only`를 첫 입력으로 사용하면 수집 목록에서 사라진 과거 항목은
+해당 실행의 원본 보고서에서만 볼 수 있습니다.
+
+Product에서 `-k 'test_cfg2_memory or test_hipc_network'`로 HIPC만 실행할 수 있습니다.
+배포 DTB와 실행 중인 DT, RPMsg 경로, AP와 CL1 사이의 양방향 ping·UDP·TCP,
+UDP 크기 및 동시 스트림을 검사합니다. [판정 조건](PORTING-v2.3.md#cfg2-hipc)을 참조하세요.
+
+Product에서 `-k 'test_cfg2_services and gptp'`로 [gPTP 5건](PORTING-v2.3.md#cfg2-gptp)을
+실행합니다. 복구 시험은 `ethsi1`을 일시적으로 내리므로 같은 게스트에서 HIPC 통신 시험을
+동시에 실행하지 마세요.
+
+Product에서 `-k test_container_engine`으로 [Podman 시험](PORTING-v2.3.md#cfg2-podman)을
+실행합니다. 이미지 레지스트리와 Alpine 패키지 저장소에 게스트가 접속할 수 있어야 합니다.
+기본 이미지는 `docker.io/library/alpine:3.22`이며 `CE_TEST_IMAGE`로 Alpine 호환 이미지를
+선택할 수 있습니다.
+
+Product에서 `-k 'test_si_gic_ras or (test_einj_bad_arguments and gic)'`로
+[SI GIC-720AE 오류 주입과 GIC 명령 인자 검사](PORTING-v2.3.md#cfg2-si-gic-720ae-ras)를
+실행합니다. 모델의 SCP CLI가 사용하는 SI CL0 콘솔을 다른 세션과 공유하지 마세요.
+
+`-k test_sensor_monitoring`으로 [SMCF Box 1](PORTING-v2.3.md#cfg2-smcf-box-1)과
+반복 통합 시험을 실행합니다. Box 1만 확인하려면 `-k test_box_1_telemetry_sources`를 사용하세요.
+
+Product에서 `-k test_ap_gic_repeated_spi_ce`로
+[AP GIC 연속 주입과 Linux FFH 알림](PORTING-v2.3.md#cfg2-ap-gic-ffh)을 검사합니다.
+두 시험이 각각 SPI 정정 오류를 10회 주입합니다.
+
+Product에서 `-k test_ap_warm_reset`으로 [AP 웜 리셋](PORTING-v2.3.md#cfg2-ap-warm-reset)을
+검사합니다. 짧은 확인에는 `-k 'test_ap_warm_reset and not stability'`를 사용하세요.
+연속 시험은 한 모델 세션에서 Linux 또는 U-Boot를 세 번 재시작하므로 시간이 오래 걸립니다.
+
+`-k test_uefi_secure_boot --image=product --boot-timeout=1500`으로
+[UEFI Secure Boot](PORTING-v2.3.md#cfg2-uefi-secure-boot)를 확인합니다.
+배포 WIC 서명 검사에는 호스트의 `mcopy`와 `sbverify`가 필요합니다.
+게스트 시험은 AP를 두 번 웜 리셋하고 미서명 커널 거부와 서명 커널 재부팅을 확인합니다.
+
+`-k test_linuxshutdown --image=product`는 [Linux 정상 종료](PORTING-v2.3.md#cfg2-linux-shutdown)를
+확인합니다. QVP는 OFF_LOCK 추적을 지원하는 `qbox-apollo-qvp-native`가 필요합니다.
+두 플랫폼 모두 실행 전용 복사본에서 종료하고 다음 시험 전에 새 모델을 시작합니다.
 
 BSP WIC가 기본 deploy 경로에 없으면 YAML의 해당 플랫폼에
 `rootfs: /absolute/path/to/nexios-bsp-initramfs-apollo-qvp.wic`를 지정하고
@@ -66,7 +130,7 @@ python3 -m pytest -c qa-tests/pyproject.toml qa-tests/tests --image=bsp -v
 `--config`와 `--platform`으로 YAML/플랫폼을 선택할 수 있습니다. 실행은 직렬이며 xdist는
 지원하지 않습니다. 테스트 간 UART 및 SoC 상태를 공유하므로 병렬 testcase 실행은
 적합하지 않습니다. 파괴적 fault injection/hotplug 검사 뒤에는 다음 runtime 검사 전에
-새 QBox generation을 부팅합니다. Ctrl+C도 fixture 정리와 부분 보고서를 수행합니다.
+새 모델 인스턴스을 부팅합니다. Ctrl+C도 fixture 정리와 부분 보고서를 수행합니다.
 
 ## 구조
 
@@ -77,6 +141,7 @@ qa-tests/
     configs/                  # upstream Config
     utils/                    # upstream Device/platform/network API
     targets/registry.py       # upstream DriverBundle/factory registry
+    targets/fvp.py            # Arm Cfg2 runfvp, live UART, private media
     targets/qbox/             # QBox process lifecycle, UART, guest SSH
     checks/                   # 공통 runtime 명령과 판정
     pytest_plugin.py          # fixtures/configuration/lifecycle
@@ -132,7 +197,7 @@ fixture를 제공합니다. boot 실패/명령 timeout/cleanup 실패는 오류�
 
 | Port 역할 | 입력/확인 방법 |
 |---|---|
-| `ap` | AP UART FIFO, 새 로그 cursor + command별 nonce, guest shell exit code |
+| `ap` | QBox UART FIFO 또는 FVP Telnet, 새 로그 cursor + command별 nonce, guest shell exit code |
 | `ssh` | localhost hostfwd → guest SSH 인증·명령, guest exit code |
 | `si_cl0` | SCP CLI Ctrl-E/command/Ctrl-D, 새 응답 및 기능별 completion 검증 |
 | `si_cl1` | Zephyr shell 명령, 새 prompt/응답 및 기능별 내용 검증 |
@@ -140,7 +205,7 @@ fixture를 제공합니다. boot 실패/명령 timeout/cleanup 실패는 오류�
 | `secure` | TF-A/OP-TEE/AP secure partition 로그 확인 |
 
 로그 대기는 가이드의 `mgr.wait_for_prompt_in_log(port, prompt, timeout, regex=False)`를
-사용합니다. QBox 확장 `mgr.read_log(port)`는 현재 generation의 정규화된 console 로그를
+사용합니다. Apollo 확장 `mgr.read_log(port)`는 현재 generation의 정규화된 console 로그를
 반환합니다. AP/SSH rc는 실제 guest exit code입니다. 펌웨어의 rc 0/1은 응답 완료/오류이며
 Unix process exit code가 아닙니다. transport timeout은 124, 연결 종료는 125입니다.
 RSE/secure를 interactive shell로 취급하지 않습니다. SSH 성공은 실제 SSH case로 검증합니다.
@@ -150,7 +215,7 @@ BSP와 product 모두 SSH case를 실행합니다. BSP의 Dropbear 기동 로그
 
 ## 부팅 단계별 검사
 
-모든 도메인의 `boot` case를 일반 기능 검사보다 먼저 실행합니다. 각 case는 현재 QBox
+모든 도메인의 `boot` case를 일반 기능 검사보다 먼저 실행합니다. 각 case는 현재 모델
 generation의 UART 로그를 사용하며, 부팅 중간 배너뿐 아니라 다음 단계로의 진행도 확인합니다.
 
 | 도메인/단계 | 로그 확인 내용 |
@@ -181,7 +246,7 @@ SI CL1은 Zephyr의 primary 선출을 허용하되, secondary 1–3의 MPID가 D
 - `results.json`: testcase 및 setup/call/teardown 단계별 상태·시간, 실패 traceback/captured log.
 - `junit.xml`: CI용 결과와 `image_scope` property. `--junitxml`을 직접 지정하면 지정 경로에 저장합니다.
 - `invocation.json`, `platform.json`: 실행 인자와 적용 설정.
-- `target/run-0001/` 등: QBox 실행 인자, UART/platform 로그, 명령 기록, process cleanup receipt.
+- `target/run-0001/` 등: 모델 실행 인자, UART/platform 로그, 명령 기록, process cleanup receipt.
 
 실패 상세에 traceback 및 명령/응답을 보존합니다. SKIP/ERROR/NOT_RUN을 PASS로 세지 않고,
 수집 오류·중단·collect-only도 구별합니다. 시간은 host wall time이며 첫 의존 testcase의

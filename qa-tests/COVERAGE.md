@@ -9,7 +9,7 @@ parser, 실행 제어와 증거 계약을 host fixture로 검사합니다. Runti
 형태의 `platform_base_obj.mgr` API로 명령과 로그를 처리합니다. 기존
 `scripts.run.qbox_validation.registry.canonical_matrix_path()`가 반환하는 matrix의
 14개 profile / 99개 assertion 중 11개 profile / 79개 assertion을 이관했습니다.
-나머지 20개 assertion은 3개 명시적 SKIP case입니다.
+아래 3개 레거시 프로필의 20개 assertion은 별도로 집계합니다.
 
 프로필의 연속 명령은 하나의 pytest case에서 실행하고 기존 evaluator로 판정합니다.
 PSA suite totals, CPU별 반복 및 복원 결과는 그대로 검사합니다. 한 번 측정한 시간을
@@ -33,11 +33,11 @@ PSA suite totals, CPU별 반복 및 복원 결과는 그대로 검사합니다. 
 | `safety-diagnostics-tests` | `si_cl0/safety/test_safety_diagnostics.py` | 2 | 구현; runtime 결과 별도 |
 | `ras_cpu` | `ap/safety/test_cpu_ras.py` | 9 | 구현; runtime 결과 별도 |
 | `si-cl1` | `si_cl1/devices/test_kernel_shell.py` | 1 | 구현; runtime 결과 별도 |
-| `crypto-extension` | `ap/security/test_crypto_extensions.py` | 1 | SKIP; QBox probe 미구현 |
+| `crypto-extension` | `ap/security/test_crypto_extensions.py` | 1 | AES 기능 검사만 수행, HTTPS 성능 비교 제외 |
 | `cpuidle` | `ap/power/test_cpu_idle.py` | 8 | 구현; runtime 결과 별도 |
 | `cpufreq` | `ap/power/test_cpu_frequency.py` | 10 | 구현; runtime 결과 별도 |
-| `mbpp` | `ap/power/test_cpu_parking.py` | 9 | SKIP; QBox probe 미구현 |
-| `hipc` | `si_cl1/network/test_hipc_network.py` | 10 | SKIP; QBox probe 미구현 |
+| `mbpp` | `ap/power/test_cpu_parking.py` | 9 | 16코어 필요, 4코어 SKIP |
+| `hipc` | `si_cl1/network/{test_cfg2_memory,test_hipc_network}.py` | 10 | DT와 Linux 스택, 양방향 ICMP·UDP·TCP, 크기 경계와 다중 스트림을 독립 pytest로 검사 |
 | `smcf` | `si_cl0/safety/test_sensor_monitoring.py` | 4 | 구현; runtime 결과 별도 |
 
 ## BSP core의 도메인별 분해
@@ -61,7 +61,9 @@ PSA suite totals, CPU별 반복 및 복원 결과는 그대로 검사합니다. 
 
 별도 `ap/boot/test_tfa_boot.py`가 TF-A BL2→BL31→EL3 exit를 검사합니다.
 SI CL1의 `devices/test_kernel_shell.py`는 Zephyr version 명령과 secondary CPU 로그를
-검사하여 `si-cl1` profile의 `safety-island-cluster1`도 충족합니다. AP secure console은 AP 도메인이며
+검사하여 `si-cl1` profile의 `safety-island-cluster1`도 충족합니다.
+QVP의 `test_hipc_bidirectional_ping`은 CL1의 ping 전후에 `kernel uptime`을 읽어
+125 MHz 카운터의 2³²주기에 해당하는 약 34.36초 점프를 검사합니다. AP secure console은 AP 도메인이며
 RSE console과 구분합니다.
 
 ## 이미지 적용 범위
@@ -81,7 +83,7 @@ RSE console과 구분합니다.
 CPU idle의 BSP 전용 CPU 설정 파일 의존성은 kernel sysfs로 교체하고,
 AP PFDI는 Product의 systemd 서비스/journal과 BSP의 process/log 파일 경로를 처리합니다.
 `any`는 실행 대상 분류이며 양쪽 이미지에서의 검증 완료를 의미하지 않습니다.
-미구현 MBPP/crypto/HIPC 및 실제 모델 제약에 의한 SKIP은 유지합니다.
+4코어에서 MBPP는 SKIP입니다. [Cfg2 성능 계측](PORTING-v2.3.md#cfg2-성능-계측)의 필수 PMU가 누락되면 FAIL입니다.
 
 이미지 범위 확대 중 드러난 두 판정 오류도 수정했습니다.
 
@@ -194,6 +196,9 @@ SMCF는 `test smcf`의 integration PASS/End를 받았지만 120초 안에 센서
 
 `smcf-client-start`, `smcf-execute-test`, `smcf-run-3x`, `smcf-sensor-monitor`.
 
+별도 [Box 1 시험](PORTING-v2.3.md#cfg2-smcf-box-1)은 다섯 소스의 연속 두 주기를 검사합니다.
+기존 `smcf` 프로파일의 네 항목은 그대로 유지합니다.
+
 
 ## Transport와 상태 변경의 경계
 
@@ -235,9 +240,9 @@ watchdog 만료·reset 검사는 아닙니다. CPU idle residency는 모델/driv
 실리콘 전력·시간 보증이 아닙니다. PSA tests는 crypto 60/57/3, PS 17/11/6,
 ITS 10/10/0, IAT 1/1/0의 total/pass/skip 기대값을 유지합니다.
 
-`crypto-extension`, `hipc`, `mbpp`는 실행 구현이 없어 명시적으로 SKIP합니다.
-Crypto FVP plugin 시간 측정은 QBox 검증을 대신하지 않으며, MBPP는 별도 16-CPU
-lane이 필요합니다. HIPC driver 탐지는 양방향 TCP/UDP/ICMP 시험을 대신하지 않습니다.
+`crypto-extension`은 AES 기능만 확인하며 `mbpp`는 별도 16-CPU 구성이 필요합니다.
+`hipc`는 [Cfg2 HIPC](PORTING-v2.3.md#cfg2-hipc)의 개별 pytest 결과로 집계합니다.
+기존 standalone 실행기의 profile 지원 범위는 그대로입니다.
 
 ## 최초 BSP 실행의 발견 사항
 
