@@ -252,6 +252,42 @@ def test_explicit_product_bootargs_preserve_idle_policy(monkeypatch, tmp_path, c
     assert json.loads(capsys.readouterr().out)["bootargs"] == args
 
 
+@pytest.mark.parametrize("control,native", [("0", "0"), ("1", "0"), ("1", "1")])
+def test_linux_gpu_profile_follows_manifest(monkeypatch, tmp_path, capsys, control, native):
+    argv = make_deploy(monkeypatch, tmp_path)
+    env = runner.provider_environment(None, None)
+    env.update(QBOXCONF_GPU_CONTROL=control, QBOXCONF_GPU_NATIVE=native)
+    monkeypatch.setattr(runner, "provider_environment", lambda *_: env)
+    monkeypatch.setattr(sys, "argv", argv)
+    assert runner.main() == 0
+    launch = json.loads(capsys.readouterr().out)["environment"]
+    assert launch["QBOX_APOLLO_GPU_CONTROL"] == control
+    assert launch["QBOX_APOLLO_GPU_NATIVE"] == native
+    assert launch["TMEX_CSF_FIRMWARE"] == ""
+    assert launch["TMEX_CSF_GROUPS"] == "0"
+    monkeypatch.setattr(sys, "argv", argv + ["--csf-groups"])
+    with pytest.raises(ValueError, match="requires --csf-firmware"):
+        runner.main()
+    firmware = tmp_path / "mali_csffw.bin"
+    firmware.touch()
+    monkeypatch.setattr(sys, "argv", argv + ["--csf-firmware", str(firmware)])
+    if native == "1":
+        assert runner.main() == 0
+        fw_plan = json.loads(capsys.readouterr().out)
+        assert "panthor_fw_log_enable" not in fw_plan["bootargs"]
+        fw_env = fw_plan["environment"]
+        assert fw_env["TMEX_CSF_FIRMWARE"] == str(firmware)
+        assert fw_env["TMEX_CSF_GROUPS"] == "0"
+        monkeypatch.setattr(sys, "argv", argv + ["--csf-firmware", str(firmware), "--csf-groups"])
+        assert runner.main() == 0
+        groups = json.loads(capsys.readouterr().out)
+        assert groups["environment"]["TMEX_CSF_GROUPS"] == "1"
+        assert "panthor.panthor_fw_log_enable=1" in groups["bootargs"].split()
+    else:
+        with pytest.raises(ValueError, match="native Panthor"):
+            runner.main()
+
+
 @pytest.mark.parametrize("selection", ["canonical", "manifest", "explicit"])
 def test_dtb_selection_preserves_override_and_manifest_priority(
     monkeypatch, tmp_path, capsys, selection,

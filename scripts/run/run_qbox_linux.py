@@ -33,6 +33,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--build-dir", type=Path, default=ROOT / "build")
     p.add_argument("--deploy-dir", type=Path)
     p.add_argument("--qboxconf", type=Path)
+    p.add_argument("--csf-firmware", type=Path,
+                   help="boot the native Panthor MCU from the matching mali_csffw.bin")
+    p.add_argument("--csf-groups", action="store_true",
+                   help="delegate group scheduling to --csf-firmware")
     p.add_argument("--kernel", type=Path)
     p.add_argument("--dtb", type=Path)
     p.add_argument("--initrd", type=Path)
@@ -417,6 +421,12 @@ def main() -> int:
         default_qboxconf = provider_fallback
     qboxconf = required(args.qboxconf or default_qboxconf, "qboxconf")
     env = provider_environment(qboxconf, args.build_dir.absolute())
+    if args.csf_groups and not args.csf_firmware:
+        raise ValueError("--csf-groups requires --csf-firmware")
+    if args.csf_firmware:
+        if args.bsp or env.get("QBOXCONF_GPU_NATIVE") != "1":
+            raise ValueError("--csf-firmware requires the native Panthor product image")
+        args.csf_firmware = required(args.csf_firmware, "CSF firmware")
     kernel = required(args.kernel or deploy / "Image", "Linux Image")
     dtb = required(
         args.dtb or Path(env.get("QBOXCONF_IMAGE_AP_DTB") or deploy / DEFAULT_DTB),
@@ -451,6 +461,9 @@ def main() -> int:
         if "cpuidle.off=" not in bootargs:
             bootargs += " cpuidle.off=1"
         bootargs += " modprobe.blacklist=pfdi_misc"
+        if args.csf_groups:
+            # The Cortex-M7 firmware needs the trace ring patched into AS0.
+            bootargs += " panthor.panthor_fw_log_enable=1"
     stats_enabled = interval_from_args(args) is not None
     monitor = monitor_plan(args.monitor or args.qmp or stats_enabled, args.monitor_port, out, cpus=args.cpus)
     launch_env = {
@@ -459,6 +472,10 @@ def main() -> int:
         "QBOX_RDASPEN_HOST_MEMORY_DMI": "true",
         "LD_LIBRARY_PATH": env["QBOXCONF_LD_LIBRARY_PATH"],
         "QBOX_APOLLO_NUM_CPUS": str(args.cpus),
+        "QBOX_APOLLO_GPU_CONTROL": env.get("QBOXCONF_GPU_CONTROL", "0"),
+        "QBOX_APOLLO_GPU_NATIVE": env.get("QBOXCONF_GPU_NATIVE", "0"),
+        "TMEX_CSF_GROUPS": "1" if args.csf_groups else "0",
+        "TMEX_CSF_FIRMWARE": str(args.csf_firmware or ""),
         "QBOX_LINUX_KERNEL": str(kernel),
         "QBOX_LINUX_DTB": str(out / "linux-boot/linux.dtb"),
         "QBOX_LINUX_INITRD": str(initrd) if initrd else "",
