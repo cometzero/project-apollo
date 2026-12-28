@@ -1,0 +1,273 @@
+suite,case,status,command_rc,source
+API,(no JSON),TIMEOUT,124,../../../build/qbox-apollo-qvp/tmex-todo-20261227/api/api.log
+Profiling,read_array_int,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_uint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_long,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_ulong,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_ushort,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_array_struct,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_int,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_uint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_ushort,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_long,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_ulong,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_array_struct,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_image_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,read_image_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_image_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,write_image_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,copy_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,copy_partial_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,copy_image,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,copy_array_to_image,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,execute,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,execute_multipass,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Profiling,profiling_timebase,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/profiling-all.log
+Atomics,atomic_add,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_sub,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_xchg,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_min,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_max,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_inc,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_dec,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_cmpxchg,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_and,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_or,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_xor,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_add_index,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+Atomics,atomic_add_index_bin,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/atomics-all.log
+UNORM8,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/images-3d.log
+Image methods,(no JSON),TIMEOUT,124,../../../build/qbox-apollo-qvp/tmex-todo-20261227/stress/methods.log
+vstore,(no JSON),TIMEOUT,124,../../../build/qbox-apollo-qvp/tmex-todo-20261227/stress/store.log
+3D local before,(no JSON),TIMEOUT,124,../../../build/qbox-apollo-qvp/tmex-todo-20261227/detail/wg.log
+3D local after,work_group_suggested_local_size_3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/retest/wg.log
+API revised,negative_get_platform_ids,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,negative_get_platform_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,negative_create_command_queue,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,negative_create_command_queue_with_properties,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,negative_create_command_queue_with_properties_khr,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_svm,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_memory_model,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_device_enqueue,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_pipes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_progvar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_non_uniform_work_group,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_read_write_images,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_2d_image_from_buffer,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_depth_images,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_device_and_host_timer,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_il_programs,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_subgroups,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_prog_ctor_dtor,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_3d_image_writes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_requirements_fp64,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,consistency_requirements_fp16,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,bool_type,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,retain_queue_single,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,retain_queue_multiple,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,retain_mem_object_single,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,retain_mem_object_multiple,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,retain_mem_object_set_kernel_arg,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,release_kernel_order,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,release_during_execute,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_platform_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_sampler_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_sampler_info_compatibility,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_command_queue_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_command_queue_info_compatibility,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_context_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_context_info_mult_devices,SKIP,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_device_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_required_group_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,load_single_kernel,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,load_two_kernels,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,load_two_kernels_in_one,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,load_two_kernels_manually,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_program_info_kernel_names,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,enqueue_task,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,repeated_setup_cleanup,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_kernel_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,execute_kernel_local_sizes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,set_kernel_arg_by_index,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,set_kernel_arg_constant,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,set_kernel_arg_struct_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,create_kernels_in_program,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_global_constant,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_local_memory_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_private_memory_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_thread_dimensions,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_work_items_sizes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_work_group_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_read_image_args,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_write_image_args,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_mem_alloc_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_2d_width,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_2d_height,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_3d_width,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_3d_height,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_3d_depth,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_array_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_image_buffer_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_parameter_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_samplers,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_constant_buffer_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_constant_args,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_compute_units,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_address_bits,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_single_fp_config,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_double_fp_config,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_local_mem_size,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_kernel_preferred_work_group_size_multiple,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_execution_capabilities,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_queue_properties,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_device_version,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_max_language_version,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_arg_changes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_arg_multi_setup_random,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,kernel_attributes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,binary_get,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,binary_create,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,native_kernel,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,mem_object_destructor_callback,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,create_context_from_type,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,create_context_from_type_device_type_all,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,create_context_from_type_device_type_default,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_data_type_align_size_alignment,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,platform_extensions,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_platform_ids,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_kernel_arg_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,null_buffer_arg,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_buffer_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_image2d_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_image3d_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_image1d_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_image1d_array_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,get_image2d_array_info,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,min_image_formats,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,queue_flush_on_release,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,multi_queue_flush_on_release,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,queue_hint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,queue_properties,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,sub_group_dispatch,SKIP,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,clone_kernel,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,zero_sized_enqueue,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,context_destructor_callback,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,image_properties_queries,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,buffer_properties_queries,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,queue_properties_queries,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,set_command_queue_property,SKIP,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,pipe_properties_queries,SKIP,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,work_group_suggested_local_size_1D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,work_group_suggested_local_size_2D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,work_group_suggested_local_size_3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+API revised,set_default_device_command_queue,SKIP,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/fullretry/api.log
+Method UNORM8,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/second/methods.log
+vstore alone reduced,vstore_half,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/aged/store.log
+Dimensions before,imagedim_pow2,TIMEOUT,124,../../../build/qbox-apollo-qvp/tmex-todo-20261227/aged/pow.log
+Product before UNORM8,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/mixed/methods.log
+Product before reduced,vstore_half,ERROR,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/mixed/store.log
+Dimensions revised,imagedim_pow2,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/speed6/pow.log
+Product after UNORM8,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/methods.log
+Product after reduced,vstore_half,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/store.log
+Profiling after,read_array_int,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_uint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_long,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_ulong,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_ushort,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_array_struct,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_int,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_uint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_ushort,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_long,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_ulong,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_array_struct,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_image_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,read_image_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_image_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,write_image_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,copy_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,copy_partial_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,copy_image,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,copy_array_to_image,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,execute,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,execute_multipass,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Profiling after,profiling_timebase,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product5/profiling.log
+Product final UNORM8,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product6/methods.log
+Product final reduced,vstore_half,ERROR,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product6/store.log
+Trace UNORM8,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/methods.log
+Trace reduced,vstore_half,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/store.log
+Trace profiling,read_array_int,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_uint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_long,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_ulong,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_ushort,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_array_struct,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_int,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_uint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_ushort,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_long,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_ulong,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_array_struct,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_image_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,read_image_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_image_char,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,write_image_uchar,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,copy_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,copy_partial_array,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,copy_image,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,copy_array_to_image,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,execute,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,execute_multipass,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Trace profiling,profiling_timebase,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/lists/profiling.log
+Profiling final,(not run),NOT_RUN,,../../../build/qbox-apollo-qvp/tmex-todo-20261227/product6.probe
+vstore after images reduced,vstore_half,ERROR,,../../../build/qbox-apollo-qvp/tmex-todo-20261227/second/linux-uart.log
+QA revised,3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/verify4/summary.json
+QA revised,work_group_suggested_local_size_3D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/verify4/summary.json
+QA selection,queue_hint,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,read_image_float,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,execute_multipass,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,profiling_timebase,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,2D,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,atomic_and,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,atomic_or,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,atomic_xor,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,atomic_add_index,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,kernel_arg_changes,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,relational_any,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,relational_all,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,decorate_fp_rounding_mode_rte_half_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,decorate_fp_rounding_mode_rtz_half_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,decorate_fp_rounding_mode_rtp_half_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,decorate_fp_rounding_mode_rtn_half_short,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,vload_half,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
+QA selection,vloada_half,PASS,0,../../../build/qbox-apollo-qvp/tmex-todo-20261227/final/summary.json
