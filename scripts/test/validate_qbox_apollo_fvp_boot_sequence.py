@@ -20,7 +20,7 @@ RSE_MARKERS = {
 }
 
 REQUIRED_RUNTIME_MARKERS = {
-    "rse": "Starting TF-M BL1_1",
+    "rse": "Starting TF-M BL1 main",
     "si_cl0": "[FWK] Module initialization complete!",
     "si_cl1": "Booting Zephyr OS",
     "linux": "Booting Linux on physical CPU",
@@ -142,12 +142,13 @@ def validate_runtime(result: dict[str, Any], log_dir: Path | None) -> list[str]:
         for path, text in logs.items()
         if "rse" in Path(path).name.lower() or "platform" not in Path(path).name.lower()
     ]
-    rse_text = "\n".join(text for text in rse_logs if "Starting TF-M BL1_1" in text)
+    rse_text = "\n".join(text for text in rse_logs if "Starting TF-M BL1 main" in text)
     if not rse_text:
         rse_text = combined
 
     require_order(errors, rse_text, "si_cl1_pre_load", "si_cl1_image_loaded")
     require_order(errors, rse_text, "si_cl1_image_loaded", "si_cl1_post_load")
+    require_order(errors, rse_text, "si_cl1_post_load", "si_cl0_pre_load")
     require_order(errors, rse_text, "si_cl0_pre_load", "si_cl0_image_loaded")
     require_order(errors, rse_text, "si_cl0_image_loaded", "si_cl0_released")
     require_order(errors, rse_text, "ap_power_on", "rse_runtime_handoff")
