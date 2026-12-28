@@ -27,6 +27,8 @@ def pytest_addoption(parser):
     group.addoption("--image", choices=("bsp", "product"), default=None)
     group.addoption("--host-opencl", action="store_true",
                     help="Enable the QVP Product host GPU demo endpoint")
+    group.addoption("--opencl-cts-full", action="store_true",
+                    help="Run the entire Khronos GPU CSV in the Panthor CTS image (long-running)")
     group.addoption("--test-scope", choices=IMAGE_SCOPES,
                     help="Select exactly one test applicability group; --image selects the boot image")
     group.addoption("--boot-timeout", type=float, default=None)
