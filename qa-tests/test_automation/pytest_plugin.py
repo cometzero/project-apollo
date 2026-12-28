@@ -25,6 +25,8 @@ def pytest_addoption(parser):
     group.addoption("--config", default=str(QA_ROOT / "configs/qbox.yaml"))
     group.addoption("--build-dir", default=str(WORKSPACE / "build"))
     group.addoption("--image", choices=("bsp", "product"), default=None)
+    group.addoption("--host-opencl", action="store_true",
+                    help="Enable the QVP Product host GPU demo endpoint")
     group.addoption("--test-scope", choices=IMAGE_SCOPES,
                     help="Select exactly one test applicability group; --image selects the boot image")
     group.addoption("--boot-timeout", type=float, default=None)
@@ -138,6 +140,7 @@ def auto_platform_config_data(cfg, pytestconfig, request):
     if data.get("image") not in ("bsp", "product"):
         raise ValueError("Apollo image must be bsp or product")
     if data["image"] == "product" and data.get("type") == "qbox":
+        data["host_opencl"] = pytestconfig.getoption("--host-opencl")
         data["ppu_trace"] = any(item.get_closest_marker("ppu_trace")
                                 for item in request.session.items)
     for key in ("boot_timeout", "command_timeout", "run_timeout"):
@@ -163,7 +166,8 @@ def platform_bundle(auto_platform_config_data):
     with ExitStack() as resources:
         if data["type"] == "qbox" and data.get("image") == "product":
             network = resources.enter_context(platform_network_server(
-                Path(data["log_dir"]) / "network-server.jsonl"
+                Path(data["log_dir"]) / "network-server.jsonl",
+                opencl=data.get("host_opencl", False),
             ))
             data["validation_http_port"] = network.host_port
         bundle = factory(data)
