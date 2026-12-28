@@ -75,7 +75,7 @@ def test_qbox_pfdi_timing_policy_is_centralized() -> None:
     policy_source = QBOX_PFDI_POLICY.read_text(encoding="utf-8")
     expected = {
         "SCP_PFDI_OOR_PERIOD_US": 10_000_000,
-        "SCP_PFDI_BOOT_TIMEOUT_US": 180_000_000,
+        "SCP_PFDI_BOOT_TIMEOUT_US": 600_000_000,
         "SCP_PFDI_ONLINE_TIMEOUT_US": 60_000_000,
         "SCP_SICL1_PFDI_OOR_PERIOD_US": 1_000_000,
         "SCP_SICL1_PFDI_BOOT_TIMEOUT_US": 10_000_000,
@@ -225,7 +225,6 @@ def test_qbox_ap_pfdi_watchdogs_cover_product_crypto() -> None:
     boot_policy = qbox_pfdi_policy_value("SCP_PFDI_BOOT_TIMEOUT_US")
     online_policy = qbox_pfdi_policy_value("SCP_PFDI_ONLINE_TIMEOUT_US")
 
-    # When/Then: product login and long secure calls fit without masking a
-    # permanently missing heartbeat.
-    assert boot_policy >= 180_000_000
+    # The first heartbeat can follow a multi-payload U-Boot capsule update.
+    assert boot_policy >= 600_000_000
     assert online_policy >= 60_000_000
