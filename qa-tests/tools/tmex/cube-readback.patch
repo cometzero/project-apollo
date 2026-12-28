@@ -1,0 +1,30 @@
+--- a/opengl-cube-demo.c
++++ b/opengl-cube-demo.c
+@@ -313,6 +313,27 @@
+ 
+         glEnable(GL_DEPTH_TEST);
+         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, 0);
++        if (f == 0 || f == 180) {
++            /* Offscreen EGL swaps alone may leave the batch unsubmitted. */
++            const int expected[3][3] = {{13, 26, 41}, {38, 38, 38}, {61, 84, 115}};
++            GLubyte sample[2][4] = {0};
++            glReadPixels(1, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, sample[0]);
++            glReadPixels(400, 300, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, sample[1]);
++            if (glGetError() != GL_NO_ERROR)
++                goto cleanup;
++
++            for (int p = 0; p < 2; p++) {
++                const int *rgb = expected[p ? 1 + f / 180 : 0];
++                printf("frame=%d %s=%u,%u,%u,%u\n", f, p ? "center" : "corner",
++                       sample[p][0], sample[p][1], sample[p][2], sample[p][3]);
++                /* Allow one quantization step for an RGB565 pbuffer. */
++                if (sample[p][3] != 255)
++                    goto cleanup;
++                for (int c = 0; c < 3; c++)
++                    if (abs(sample[p][c] - rgb[c]) > (c == 1 ? 5 : 9))
++                        goto cleanup;
++            }
++        }
+ 
+         if (eglSwapBuffers(dpy, surf) != EGL_TRUE) {
+             log_egl_error("eglSwapBuffers");
