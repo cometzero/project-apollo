@@ -371,26 +371,36 @@ as AP Linux smoke evidence, separately from domain or FVP qualification.
 The BSP launcher uses the unmodified initramfs and its original `/init`, without
 an init overlay. Failed selftests remain visible and enter the original
 `nexios-bsp-failed#` shell; boot smoke and `bsp_selftest` are reported separately.
-The launcher preserves Saturn DT hardware nodes and uses its default bootargs;
-the default BSP launcher copies the deployed DTB byte-for-byte.
+The launcher preserves the deployed DT hardware nodes. Direct product boot
+mounts `PARTLABEL=rootfs` read-write and defaults to `cpuidle.off=1` because
+the PSCI stub cannot enter the DT's power-down states. Explicit `--bootargs`
+and the BSP default keep their own idle policy.
+The AP-only CMN PMU maps at `0x100000000` with SPI 17. It has no SI master
+or full-system DRAM observer. Direct Linux uses `realtimelimiter` to keep
+SystemC from running ahead of the QEMU clock while all AP CPUs are idle.
+UART polling and long TMEx compute dispatches both depend on timed events.
+The deployed `.qboxconf` selects the TMEx
+control and native GPU options for both launchers. On a Panthor image,
+check the render driver, Rusticl compute outputs and interrupts on SPI 559
+(INTID 591). These exercise the QBox functional scheduler only.
 The reset payload loads and starts at `0x000f0000` in AP shared SRAM, outside
 Linux RAM, and uses TF-A's libfdt library to set initramfs bounds in the
 in-memory DTB immediately before entering Linux. No reset-payload
 reserved-memory node is needed. Explicit CPU or
 bootargs overrides alter the command line only. Unused virtio block slots expose
 read-only identification registers with DeviceID zero, allowing the unchanged DT
-to probe them safely; these slots provide no block device. SI remoteproc/RPMsg uses the
-Saturn DT nodes for the
-`apollo_si_stub` SystemC service: resource-table attach, two virtqueues,
-RPMsg `ethsi1` enumeration, and a bounded Ethernet ARP/IPv4 ICMP peer.
+to probe them safely; these slots provide no block device. The
+`apollo_si_stub` SystemC service provides resource-table attach, two
+32-entry virtqueues with buffers up to 2048 bytes, RPMsg `ethsi1`
+enumeration and a bounded Ethernet ARP/IPv4 ICMP peer.
 This replaces the SI firmware's communication role only; no SI CPU or Zephyr
 code executes, and other SI/PFDI services remain unsupported. RSE PSA `-134`
 responses remain transport stubs. SCMI advertises BASE only; performance, power and other
 service protocols return `NOT_SUPPORTED` instead of simulating DVFS or power
 transitions.
-The standard product's `pfdi_misc` autoload fails with `Operation not permitted`
-in this profile; the resulting modules-load failure remains visible and is not
-included in the boot/login PASS claim.
+Direct Product boot adds `modprobe.blacklist=pfdi_misc` to the default
+kernel arguments because the stub lacks TF-A's PFDI service. PFDI remains
+UNSUPPORTED. Explicit `--bootargs`, BSP and full-system boot are unchanged.
 
 - Do not claim 99% equivalence from Linux boot alone.
 - Do not treat register-only stubs as final hardware models.
@@ -1568,3 +1578,193 @@ PFDI 결과를 확인했다. 실행 증거는 위 경로의 `runtime/boot/result
 선택형 FWU·보안 서비스·DWC·확장 PFDI는 미실행이다. 기존 SE proxy/SMM gateway
 오류 문자열 관측은 남아 있으며 기본 gate PASS를 보안 서비스 자격으로 해석하지 않는다.
 SoC 기본 구성만의 C++ elaboration·firmware 부팅은 별도로 검증하지 않았다.
+
+## Apollo QVP TMEx resource management
+
+The four-core Baremetal Product image can opt into the Cfg4 GPU
+management path with `APOLLO_QVP_GPU_CONTROL = "1"` in
+`build/conf/local.conf`. Use `./yocto_build.sh --machine apollo-qvp --keep-conf`
+to retain that input. Rebuild with the setting removed for Cfg2. Keep the
+matching WIC, firmware and .qboxconf together. All profiles use the same
+image link names. The common launcher reads the model flag from .qboxconf.
+
+The GPU DTB is also TF-A HW_CONFIG. The SCP sees VC_PRESENT in the SMD
+system ID. The AM device exposes four slices, four partition controls,
+four resource groups and sixteen assignable access windows. The kernel
+includes the v2.3 Panthor patch series. The two AM modules can still
+build independently of the execution driver.
+`panthor-control.service` assigns the RG0 masks to partition 0.
+
+The [control test](../qa-tests/tests/ap/devices/test_tmex_gpu_control.py)
+checks driver binding, release, reassignment, interrupt delivery and invalid
+masks. Cfg2 has a separate absence check. The [initial scope](plan/apollo-qvp-cfg4-gpu-ko.md)
+describes the original control-only milestone. The optional profiles below extend it.
+
+The same optional Product image includes a [guest OpenCL demo](../qa-tests/PORTING-v2.3.md#qvp-게스트에서-호스트-gpu로-opencl-데모-실행).
+The guest submits matrix inputs via QBox guest forwarding and verifies the
+results of the three Arm workloads. The host OpenCL GPU runs the kernels.
+The endpoint is enabled only by the demo launcher or QA with `--host-opencl`.
+Report this separately from TMEx AM and native Cfg4 FVP execution.
+
+### Internal TMEx compute
+
+The [QBox guest test](../qa-tests/PORTING-v2.3.md#qbox-내부에서-tmex-명령-실행)
+submits CSF streams through a QBox-specific AW0 interface at 0x650900000.
+The model acquires window 0 on partition 0, executes a direct dispatch and
+signals SPI 559. The command decoder uses Mesa's Panfrost v15 descriptor
+formats. A scalar Valhall interpreter fetches instructions and data via
+a 4 KiB LPAE walker and TLM DMA into a reserved DRAM2 buffer. A write
+permission fault must leave the output untouched before retry.
+The [model contract](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#optional-tmex-control-path)
+describes the restricted ISA, queue, interrupts and memory limits.
+
+### Experimental Panthor profile
+
+Use `require conf/machine/include/apollo-qvp-panthor.inc` in local.conf.
+The matching `apollo-qvp-panthor.dtb` selects the 0x480000-byte AW0,
+the Arm kernel modules, arch15.14 firmware package and Mesa Rusticl demos.
+This replaces the UIO aperture. The GPU walker uses AS0 for firmware
+interfaces and AS1 through AS15 for jobs. It does not implement a system SMMU.
+The default QBox scheduler presents AM interface 2.0.1.0 to Panthor. It handles
+JASID assignment, queue and group doorbells, nested CALLs and 32/64-bit
+system sync operations. A blocked SYNC_WAIT saves the CALL stack and
+registers until a peer signals or the next group doorbell arrives. Compute dispatches can select
+four descriptor slots independently. Scoreboards retire synchronously.
+The 32-bit shift-and-logic instructions honor source byte and halfword
+selection before computing masks used by atomic AND, OR and XOR.
+Both schedulers apply the four-dispatch limit to each user submission
+called by the kernel ring. A batch shares an 8192-command budget. Its first successful IDVS draw
+extends the total to 32768 commands for chained Mesa buffers. Branches,
+jumps and subsequent draws cannot replenish the budget.
+For Rusticl 3D kernels the shader interpreter budgets 128 instructions per
+work-item in aggregate, with a floor of 2^27 and a ceiling of 2^30 per
+dispatch. A yield preserves the remaining instruction count.
+The C++ interpreter runs the v15 compute subset generated by guest Rusticl
+for the Arm hello, fill-array and matrix workloads. See the [model limits](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#experimental-panthor-access-window)
+and [native guest test](../qa-tests/tests/ap/devices/test_tmex_gpu_control.py).
+The [isolated Cortex-M7 test](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#isolated-arm-csf-reset)
+executes the original arch15.14 firmware through its first global interrupt.
+The [direct Linux profile](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#arm-csf-bootstrap-with-direct-linux)
+can run the same bootstrap with `--csf-firmware`. Panthor releases the M7 via
+MCU_CONTROL. The M7 publishes its version and connection flag through AS0.
+After checking the fresh writes and MCU interrupt, QBox keeps AS0 connected.
+Doorbell 0 drives M7 IRQ 2. Firmware owns global configuration and PING ACKs.
+The AP job interrupt can recur after W1C. The M7 sees only delegated power
+domains as enabled for control. MCU-local GPU cache completion is independent
+of AW0. Firmware state ACKs drive MCU_STATUS. These private register mappings
+are inferred from observed transactions and the Panthor register layout.
+By default C++ owns CSGs, queues and dispatch. It also handles global
+control when the firmware option is absent. The optional
+[firmware scheduler](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#firmware-scheduling-with-four-compute-channels)
+uses `--csf-firmware FILE --csf-groups` for direct Linux. AS0 maps the
+non-protected group buffers. The M7 handles JASID requests, stream
+selection, synchronization and EXTRACT. The group profile preserves
+the M7's AM interface version. Four CSHWIFs share 16 scoreboard
+slots and a single compute worker. Each resident channel can occupy
+a group slot and a stream slot. A replacement needs a spare slot while
+the victim retires. IRQs 18–21 report channel events,
+including REQ_RESOURCE and SYNC traps. Three iterator banks signal
+command completion on IRQs 12, 14 and 16. The [Cfg4 comparison](validation/zena-css-v2.3-cfg4/gpu-csf-multichannel.md)
+covers concurrent OpenCL submissions and the firmware timeline.
+The compute iterator at 0x40031000 can be shared by sibling streams
+in the same address space. Save and reset drop the affected bindings.
+The [follow-up measurements](validation/zena-css-v2.3-cfg4/gpu-csf-iterator.md)
+separate reassignment during synchronization from duplicate execution
+and check the Linux profile's fixed host tick under repeated submissions.
+The interpreter reuses up to 256 instruction words within a dispatch
+slice. This software cache reduces redundant DMA and worker waits for
+[FP16 stores](validation/zena-css-v2.3-cfg4/gpu-csf-followup.md#fp16-저장과-명령-캐시-재검증).
+Its capacity and the DMA yield interval are functional model choices.
+The M7 group profile schedules the Cortex-M7 as a SystemC coroutine with
+an 8 ns instruction step so timer interrupts cannot run independently
+of the MCU thread. Both schedulers can resume compute, vertex and
+fragment shaders at instruction boundaries. They yield after 512
+instructions in one invocation or 131072 per slice. Compute slices
+also cover at most 4096 work-items. Each batch yields for 1 us, or for 10 ms when the AP virtual
+clock leads SystemC by at least one 10 ms quantum. Firmware still
+owns the global handshake. The [Panthor probes](../qa-tests/tools/tmex/README.md)
+check both SYNC_WAIT widths and capture a second stream completing
+compute before the first dispatch finishes. The worker executes
+one slice at a time. A single-stream doorbell can wait for EXTRACT.
+Multi-stream groups forward it to wake peers and replay it at each
+outstanding stream's EXTRACT. The worker checks for an extended tail
+when the M7 acknowledges EMPTY.
+IRQ 3 lets firmware reclaim idle scoreboard slots. The M7 raises JOB bit 0
+for group events and bit 31 for global events. SystemC relative compares
+drive M7 IRQs 6 and 7. Firmware reads the selected scoreboard's empty
+counter mask at 0x4003600c. The direct Linux group profile enables the
+Panthor firmware log. The M7 reads its patched addresses through AS0
+and writes the ring allocated by Linux in the shared region.
+The model treats MCU GPU_CMD 0x10 as disabling
+doorbells so Linux sees MCU_CONTROL bit 31 on GLB_IDLE, before the
+firmware completes SLEEP. An incoming doorbell then latches
+GPU_IRQ_DOORBELL_MIRROR for Linux to wake the MCU. Record firmware
+sleep, runtime PM and actual power separately.
+The interpreter supports all four rounding modes for packed half FMA
+and ADD. Check both lanes and the shader's flush-to-zero configuration.
+The [Cfg4 GPU cases](../qa-tests/tools/tmex/cfg4-demos.md) use an optional
+QVP product image with OpenCL, OpenGL ES and Vulkan demos. The v15 command
+stream exposes 128 registers per channel. Mesa can submit clears, triangle
+lists and fans to one color target. The model executes shaders
+and writes the offscreen surface through GPU DMA. The
+[tiler heap probe](../qa-tests/tools/tmex/heap.md) requests extra chunks
+from Linux and checks reuse, denial and incremental rendering with a
+single chunk. Both triangle lists and fans can continue after a partial
+pass. The [MSAA probe](../qa-tests/tools/tmex/msaa.md) checks coverage,
+depth, front and back stencil operations, attachment reload and resolve.
+Single-sample depth and stencil accept sparse 16×16 AFBC. For image
+arrays, each layer has its own list of mip-level descriptors. Each
+multisample plane uses a separate stride for sample selection.
+The [AFBC probe](../qa-tests/tools/tmex/afbc-readback.c) inspects DMA-BUF
+headers, compressed subblock lengths and rendered pixels for 16×16 layouts.
+These paths cover a subset of rendering. Hardware timing remains unverified.
+
+The QVP Panthor profile uses 64-bit masks for Mesa's 64 image bindings.
+Panfrost lowers 8- and 16-component Boolean reductions before Boolean
+widening. The [FVP and QVP comparison](validation/zena-css-v2.3-cfg4/gpu-csf-regression.md)
+records the original matching NIR and the separate idle timer experiment.
+The [follow-up tests](validation/zena-css-v2.3-cfg4/gpu-csf-followup.md)
+compare Cfg4 thread discovery, queue priority changes and profiling.
+The M7 can request an idle IRQ when an iterator has no remaining bindings.
+CSHWIF exposes the current nested buffer and the last GPR snapshot to
+the M7 exception dump. Hardware return slots and fault recovery remain
+incomplete. Per-core discovery reports 2048 threads at granularity 256.
+The GPU timestamp uses AP virtual time at 125 MHz, with a SystemC fallback
+for icount or unbound initiators. Mesa converts whole seconds and the
+remaining ticks separately to avoid overflowing after 147.57 s.
+The QVP Rusticl profile leaves AFBC selection to Mesa.
+The [GPU execution report](validation/zena-css-v2.3-cfg4/gpu-execution.md)
+compares Cfg4 readbacks and documents tiler heap recovery, multisample
+depth reload, instruction preemption and M7 timer behavior.
+The optional `apollo-qvp-panthor-cts.inc` profile adds Khronos OpenCL CTS,
+clinfo and TMEx diagnostics. The `apollo-qvp-panthor-khronos.inc` profile
+also includes the OpenGL ES and Vulkan CTS packages. GLES uses the nullws
+EGL display factory with Mesa's surfaceless platform. The scheduler supports command-stream
+branches, register operations, masked transfers and system sync operations.
+The shader interpreter accesses buffers, images and local storage through
+the GPU page walker. A workgroup can run up to 2048 work-items, with at
+most 256 per axis. Rusticl can choose a 64 x 32 tile for a 64 x 64 image.
+The work-items suspend
+at a common barrier and reuse a WLS allocation across sequential groups.
+Within a converged 16-lane warp, WMASK and CLPER consume input values
+before any lane writes its destination. The model serializes GPU atomics
+between work-items. It does not model
+atomicity against other bus masters. Image sampling supports selected
+R, RG, RGBA and BGRA formats with nearest or linear filtering. R and RG
+reads retain implicit alpha at a clamp border. Instruction,
+uniform and descriptor caches expire after each dispatch. GPU translations
+expire at each submission boundary and worker yield. A SystemC worker
+handles native doorbells and checks for reset during long dispatches.
+Without a live MCU it also services GLB_PING at these scheduling points.
+The 10 ms interval models scheduling fairness.
+TLM DMI grants respect permissions and invalidation. Native dispatches support up to 8192 × 8192 work-items.
+Each of the 225 Mesa v15 decoder patterns has a partial functional path.
+The interpreter uses the selected rounding mode when narrowing FADD.f32
+and FMA.f32 results for h0 and h1 destinations. It honors the shader descriptor's FP16 and FP32 flush modes
+except Abrupt. The [FP16 regression](validation/zena-css-v2.3-cfg4/gpu-csf-iterator.md#fp16)
+covers half loads and SPIR-V rounding. The [store regression](validation/zena-css-v2.3-cfg4/gpu-csf-followup.md#fp16-저장의-반올림)
+uses the CTS reduced input mode.
+Graphics operations use explicit fragment inputs in host tests. Table
+approximations, operands and modifiers have limited coverage. The [CTS procedure](../qa-tests/PORTING-v2.3.md#qvp-panthor에서-khronos-opencl-cts-실행)
+separates individual JSON results from the full Khronos CSV run.
+The CTS profile includes the GL sharing probe. OpenCL conformance is unverified.
