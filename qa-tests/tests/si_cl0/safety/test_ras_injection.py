@@ -7,6 +7,7 @@ import time
 import pytest
 
 from test_automation.checks.profiles import run_ap_command
+from test_automation.checks.ras import parse_cper
 
 pytestmark = [pytest.mark.domain("si_cl0"), pytest.mark.category("safety"),
               pytest.mark.image("product-only")]
@@ -111,7 +112,7 @@ def test_si_gic_ras(inject, component, ce, ue, kind, session_manager):
         while True:
             scp = mgr.read_log("si_cl0")[scp_start:]
             assert "handle_gict_record failed" not in scp, scp[-1500:]
-            events = _parse_cper(mgr.read_log("ap")[ap_start:])
+            events = parse_cper(mgr.read_log("ap")[ap_start:])
             if any("event severity: recoverable" in event and "component_type: 4, GIC" in event
                    and re.search(r"error_record_index: 2\b", event) for event in events.values()):
                 break
@@ -210,14 +211,7 @@ def _ras_command(platform, command):
 
 def _cper_events(platform):
     output = _ras_command(platform, "dmesg | grep -F '[Hardware Error]' || true")
-    return _parse_cper(output)
-
-
-def _parse_cper(output):
-    events = {}
-    for event, message in re.findall(r"\{(\d+)\}\[Hardware Error\](.*)", output):
-        events.setdefault(event, []).append(message)
-    return {event: "\n".join(lines) for event, lines in events.items()}
+    return parse_cper(output)
 
 
 HNS = tuple(range(8))
