@@ -137,7 +137,7 @@ assert(platform.si_cl1_cpu_3.moduletype == "cpu_arm_cortexR82")
 assert(platform.si_cl0_gic.num_cpus == 1)
 assert(platform.si_cl1_gic.num_cpus == 4)
 for _, name in ipairs({"rse_itcm", "rse_dtcm", "host_ap_shared_sram",
-                       "si_cl0_sram", "si_cl1_sram"}) do
+                       "host_si_cl0_sram", "host_si_cl1_sram"}) do
     assert(platform[name].moduletype == "gs_memory", name)
 end
 assert(platform.rse_boot_flash.moduletype == "strata_flash_j3")
@@ -286,7 +286,18 @@ assert(views.backend_socket.bind == "&si_gic_backend_router.target_socket")
 assert(gic.dist_iface.address == views.backend_dist_base)
 assert(gic.dist_iface.bind == "&si_gic_backend_router.initiator_socket")
 local cl0 = platform.host_si_cl0_core0_ppu
-assert(cl0.power_on_load.bind == "&si_cl0_loader.reset")
+assert(cl0.power_on_load == nil and platform.host_si_cl1_clus_ppu.power_on_load == nil)
+for i = 0, 1 do
+    local id = "si_cl" .. i
+    assert(platform[id .. "_loader"] == nil)
+    local view = platform[id .. "_sram"]
+    assert(view.moduletype == "addrtr" and view.mapped_base_addr == 0)
+    assert(view.initiator_socket.bind == "&host_" .. id .. "_sram.target_socket")
+    assert(view.target_socket.relative_addresses == false and view.target_socket.size == 0x800000)
+    assert(view.target_socket.address == 0x120000000 + i * 0x20000000)
+    assert(platform["host_" .. id .. "_sram"].target_socket.address ==
+           0x4000000000000 + view.target_socket.address)
+end
 assert(cl0.power_on_reset.bind == "&si_cl0_cpu_0.reset")
 local ap = platform.si_cl0_ap_cluster0_core0_ppu
 assert(ap.power_on_load.bind == "&host_reset_ctrl.ap_power_reset")

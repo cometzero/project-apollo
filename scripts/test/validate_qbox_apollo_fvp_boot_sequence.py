@@ -50,91 +50,28 @@ def require_contains(errors: list[str], path: Path, text: str, needle: str, labe
 
 def validate_static(root: Path) -> list[str]:
     errors: list[str] = []
-    apollo = root / "hsoc-stack/tools/qbox-platform/platforms/apollo/hw-block"
-    si_cl0 = apollo / "si_cl0.lua"
-    si_cl1 = apollo / "si_cl1.lua"
+    apollo = root / "hsoc-stack/tools/qbox-platform/platforms/apollo"
+    hw = apollo / "soc/hw-block"
+    for cluster in ("si_cl0", "si_cl1"):
+        cpu = hw / cluster / "cpu.lua"
+        memory = hw / cluster / "memory.lua"
+        vp = apollo / "vp" / cluster / f"{cluster}.lua"
+        cpu_text = read_text(cpu)
+        require_contains(errors, cpu, cpu_text, "start_in_reset = true;", "reset hold")
+        require_contains(errors, cpu, cpu_text, "reset_power_on = true;", "reset release")
+        require_contains(errors, memory, read_text(memory),
+                         f'"&host_{cluster}_sram.target_socket"', "shared RSE LLRAM")
+        if "define_loader" in read_text(vp):
+            errors.append(f"{vp}: full-system loader overwrites RSE firmware")
 
-    si_cl0_text = read_text(si_cl0)
-    si_cl1_text = read_text(si_cl1)
-
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        'power_on_load = {bind = "&si_cl0_loader.reset"};',
-        "RSE SI CL0 PPU-to-loader binding",
-    )
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        'power_on_reset = {bind = "&si_cl0_cpu_0.reset"};',
-        "RSE SI CL0 PPU-to-CPU reset binding",
-    )
-    require_contains(
-        errors,
-        si_cl1,
-        si_cl1_text,
-        'power_on_load = {bind = "&si_cl1_loader.reset"};',
-        "RSE SI CL1 cluster PPU-to-loader binding",
-    )
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        "platform.si_cl0_loader = {\n        moduletype = \"loader\";\n        load_at_elaboration = false;",
-        "SI CL0 lazy loader",
-    )
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        'bind = "&si_cl1_cpu_"..i..".reset";',
-        "SI CL0-managed SI CL1 core reset binding",
-    )
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        "initial_power_status = 0x0;",
-        "SI CL1 local PPU initial OFF state",
-    )
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        "start_in_reset = true;",
-        "SI CL0 CPU reset hold",
-    )
-    require_contains(
-        errors,
-        si_cl0,
-        si_cl0_text,
-        "reset_power_on = true;",
-        "SI CL0 CPU reset release powers CPU",
-    )
-    require_contains(
-        errors,
-        si_cl1,
-        si_cl1_text,
-        "platform.si_cl1_loader = {\n        moduletype = \"loader\";\n        load_at_elaboration = false;",
-        "SI CL1 lazy loader",
-    )
-    require_contains(
-        errors,
-        si_cl1,
-        si_cl1_text,
-        "start_in_reset = true;",
-        "SI CL1 CPU reset hold",
-    )
-    require_contains(
-        errors,
-        si_cl1,
-        si_cl1_text,
-        "reset_power_on = true;",
-        "SI CL1 CPU reset release powers CPU",
-    )
-
+    power = hw / "si_cl0/power.lua"
+    power_text = read_text(power)
+    require_contains(errors, power, power_text, 'bind = "&si_cl0_cpu_0.reset"',
+                     "RSE SI CL0 PPU-to-CPU reset binding")
+    require_contains(errors, power, power_text, 'bind = "&si_cl1_cpu_" .. i .. ".reset"',
+                     "SI CL0-managed SI CL1 core reset binding")
+    require_contains(errors, power, power_text, "initial_power_status = 0x0;",
+                     "SI CL1 local PPU initial OFF state")
     return errors
 
 

@@ -2515,11 +2515,9 @@ def run_child(args: argparse.Namespace, artifacts: dict[str, Path]) -> tuple[int
         # runs by default, which is useful for RSE-only diagnostics but is not
         # a valid Apollo full-system runtime shape.
         env["QBOX_RDASPEN_ENABLE_AP_CPUS"] = "true"
-    env["QBOX_APOLLO_FULL_SI_CL0_IMAGE"] = str(artifacts["si_cl0_image"])
     env["QBOX_APOLLO_FULL_SI_CL0_LOG"] = str(
         (args.out_dir / "qbox-safety-island-cl0.log").resolve()
     )
-    env["QBOX_APOLLO_FULL_SI_CL1_IMAGE"] = str(artifacts["si_cl1_image"])
     env["QBOX_APOLLO_FULL_SI_CL1_LOG"] = str(
         (args.out_dir / "qbox-safety-island-cl1.log").resolve()
     )
