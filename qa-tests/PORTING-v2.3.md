@@ -612,7 +612,11 @@ CPU 2는 113.597434초와 113.897427초, CPU 3은 113.712947초와 113.966335초
 python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
     qa-tests/tests/ap/security/test_dice_attestation.py
 python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
-    qa-tests/tests/si_cl0/safety/test_ras_injection.py
+    qa-tests/tests/si_cl0/safety/test_ras_injection.py \
+    qa-tests/tests/si_cl0/safety/test_r82ae_records.py
+python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
+    qa-tests/tests/ap/safety/test_cpu_isolation.py \
+    qa-tests/tests/si_cl0/safety/test_ras_cold_reset.py
 python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
     qa-tests/tests/si_cl1/safety/test_cam.py -x
 python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
@@ -623,7 +627,9 @@ python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
 |---|---|
 | [DICE](tests/ap/security/test_dice_attestation.py) | TF-A cold boot, DT 예약 영역, 드라이버, BCC 두 번 추출 및 바이트 비교, 서버 연결 거절을 확인한다. 읽기 전용 제품 이미지를 유지하기 위해 시험 프로세스의 mount namespace 안에서만 `/root`를 tmpfs로 덮는다. BCC 원문은 UART에 남기지 않는다. 호스트에 `cbor2`가 있으면 루프백에서 BCC 전체를 받아 Arm 데모의 형식 검사를 통과한 경우에만 예제 키를 보내 평문을 확인한다. 인증서 서명의 유효성은 검증하지 않는다. |
 | [CAM](tests/si_cl1/safety/test_cam.py) | 양방향 ICMP와 ptp4l 중지·재시작에 따른 CL1 상태를 확인한다. 스트림 4개를 보정하고 CSD를 배포한 뒤 연결과 위반을 새 CL1 로그로 판정한다. |
-| [GIC·R82AE·CMN](tests/si_cl0/safety/test_ras_injection.py) | SI CL0 CLI에서 입력 오류와 실제 오류 처리를 구분한다. CMN Root는 Linux에 전파되지 않아야 하며 NS는 새 CPER 하나에서 SCP 상태값과 심각도가 일치해야 한다. 시스템 리셋을 유발하는 오류는 제외했다. |
+| [GIC·R82AE·CMN](tests/si_cl0/safety/test_ras_injection.py) | SI CL0 CLI에서 입력 오류와 실제 오류 처리를 구분한다. CMN Root는 Linux에 전파되지 않아야 하며 NS는 새 CPER 하나에서 SCP 상태값과 심각도가 일치해야 한다. 콜드 리셋이 필요한 경우는 [별도 시험](tests/si_cl0/safety/test_ras_cold_reset.py)에서 검증한다. |
+| [R82AE](tests/si_cl0/safety/test_r82ae_records.py) | 후속 레코드의 직접 주입 거절과 지원되는 UC·UEU·UER의 ERI 및 오류 상태를 검증한다. 동시 오류의 레코드 배치는 SystemC에서 별도로 검사한다. |
+| [CPU 격리](tests/ap/safety/test_cpu_isolation.py) | 임시 rasdaemon 설정에서 CPU1에 CE를 주입한다. CPU1만 오프라인으로 바뀌는지 확인하고 CPU와 서비스를 복구한다. |
 | [전체·부분 FWU](tests/ap/security/test_fwu.py) | 전용 WIC·캡슐 디스크·플래시·OTP를 확인하고 전체 5개 또는 부분 3개 페이로드를 적용한다. RSE 뱅크, TF-A FIP, U-Boot Trial·Regular, 두 SI 빌드 ID, Linux systemd와 ESRT를 확인한다. |
 
 CAM 대기 시간은 호스트의 시험 제한과 게스트의 판정 기한으로 구분한다.

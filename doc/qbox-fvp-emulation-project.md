@@ -12,7 +12,7 @@ and decryption before publishing a reusable seed. The [runbook](apollo-qvp-yocto
 covers cache lifetime and diagnostic logs. Scope is the Cfg2 TCI flow.
 Xen retains its pre-provisioned OTP.
 
-## Cfg2 Safety Island boot
+## Cfg2 Safety Island boot and RAS
 
 The [CL0](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl0/memory.lua)
 and [CL1](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl1/memory.lua)
@@ -28,6 +28,12 @@ CPU idle wakeups keep the translation cache. The QVP
 [boot timeout](../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/include/apollo-qvp-qbox-timing.inc)
 allows 600 seconds for the first AP online PFDI report during capsule updates.
 The online watchdog remains at 60 seconds.
+
+The [R82AE model](../hsoc-stack/tools/qbox-platform/systemc-components/r82ae_ras/include/r82ae_ras.h)
+tracks ten records in five nodes. A second pending fault can occupy another
+record in the same node. The node's first record retains control and injection
+ownership. Use the component test for pending-record overlap and guest
+tests for firmware handling and unsupported injection requests.
 
 ## Zena CSS v2.3 Cfg2 guest device tree
 
