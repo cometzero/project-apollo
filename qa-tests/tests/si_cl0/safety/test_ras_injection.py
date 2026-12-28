@@ -219,6 +219,10 @@ HNI = (0, 1, 2, 3, 7)
 
 
 def test_cmn_listing(inject):
+    _check_cmn_listing(inject)
+
+
+def _check_cmn_listing(inject):
     output = inject("cmn list both", r"CMN RAS node=hni ldid=7 base=0x[0-9a-fA-F]+\s")
     rows = re.findall(r"CMN RAS node=(hns|hni) ldid=(\d+) base=0x([0-9a-fA-F]+)", output)
     expected = [("hns", i) for i in HNS] + [("hni", i) for i in HNI]
@@ -267,6 +271,10 @@ def test_cmn_nonsecure_cper(platform_base_obj, inject, node, kind, severity):
     before = _cper_events(platform_base_obj)
     status = _inject_cmn(inject, node, 0, "NS", kind)
 
+    _wait_cper(platform_base_obj, before, status, severity)
+
+
+def _wait_cper(platform_base_obj, before, status, severity):
     # Require all fields in one new Linux record, including the status read by SCP.
     expected = (f"event severity: {severity}", f"Error 0, type: {severity}",
                 "section_type: ARM RAS node error", f"ERRSTATUS: {status:#018x}",
@@ -276,6 +284,27 @@ def test_cmn_nonsecure_cper(platform_base_obj, inject, node, kind, severity):
         events = _cper_events(platform_base_obj)
         fresh = [events[key] for key in events.keys() - before.keys()]
         if any(all(field in record for field in expected) for record in fresh):
-            return
-        assert time.monotonic() < deadline, f"Missing {node} {kind} CPER: {expected}, received {fresh}"
+            assert len(fresh) == 1, fresh
+            return events
+        assert time.monotonic() < deadline, f"Missing CPER: {expected}, received {fresh}"
         time.sleep(2)
+
+
+@pytest.mark.parametrize("bank", ("NS", "Root"))
+def test_cmn_hns_nonfatal_stability(platform_base_obj, inject, bank):
+    """Port Arm TC-14 and TC-15, retaining the failed stage in the assertion."""
+    before = _cper_events(platform_base_obj)
+    events = before
+    for kind, severity in (("ce", "corrected"), ("de", "recoverable")):
+        for ldid in HNS:
+            if bank == "NS":
+                # All HN-S targets can report identical CPER bytes for ten guest seconds.
+                _ras_command(platform_base_obj, "sleep 11")
+            status = _inject_cmn(inject, "HN-S", ldid, bank, kind)
+            if bank == "NS":
+                events = _wait_cper(platform_base_obj, events, status, severity)
+    if bank == "Root":
+        time.sleep(5)
+    new_ids = _cper_events(platform_base_obj).keys() - before.keys()
+    assert len(new_ids) == (0 if bank == "Root" else 2 * len(HNS)), new_ids
+    _check_cmn_listing(inject)
