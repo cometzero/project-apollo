@@ -171,24 +171,32 @@ def supervise(out: Path, timeout: float, exit_after_pass: bool, *, echo_uart: bo
         try:
             with (out / "linux-uart.log").open("rb") as uart:
                 observed = b""
-                while child.poll() is None:
+                while True:
+                    # The simulator can exit between polls after the last UART write.
+                    exited = child.poll() is not None
                     if child.stdout is not None:
                         drain_output(child.stdout, log)
-                    for line in stats.poll():
-                        log.write(("\n" + line + "\n").encode())
-                    update_runtime(plan.get("monitor", {}), child.pid, plan.get("run_id", out.name))
                     chunk = uart.read()
                     if echo_uart and chunk:
                         sys.stdout.buffer.write(chunk)
                         sys.stdout.buffer.flush()
                     observed = (observed + chunk)[-65536:]
-                    if re.search(rb"(?:^|\n)(?:\[[^\]\r\n]+\]\s*)?reboot: Power down\r?\n", observed):
-                        # Linux completed its normal shutdown; release this
-                        # owned simulator rather than waiting for its deadline.
+                    # BusyBox and the kernel can share the last console line.
+                    if not child.returncode and re.search(
+                        rb"(?:^|\n)(?:Powering off\.)?(?:\[[^\]\r\n]+\][ \t]*)?reboot: Power down\r?\n",
+                        observed,
+                    ):
                         poweroff_observed = True
                         status, rc = "POWERED_OFF", 0
-                        report("Guest poweroff observed; stopping owned QBox process")
+                        report("Guest poweroff observed")
                         break
+                    if exited:
+                        rc = child.returncode or (0 if passed else 1)
+                        status = "PASS" if passed and rc == 0 else "FAIL"
+                        break
+                    for line in stats.poll():
+                        log.write(("\n" + line + "\n").encode())
+                    update_runtime(plan.get("monitor", {}), child.pid, plan.get("run_id", out.name))
                     if plan["bsp"]:
                         previous_selftest = bsp_selftest
                         if b"NEXIOS_BSP_INITRAMFS_FAILED" in observed:
@@ -245,9 +253,6 @@ def supervise(out: Path, timeout: float, exit_after_pass: bool, *, echo_uart: bo
                         status, rc = ("PASS", 0) if passed else ("TIMEOUT", 124)
                         break
                     time.sleep(0.1)
-                else:
-                    rc = child.returncode or (0 if passed else 1)
-                    status = "PASS" if passed and rc == 0 else "FAIL"
         except KeyboardInterrupt:
             status, rc = ("PASS", 0) if passed else ("STOPPED", 130)
         finally:

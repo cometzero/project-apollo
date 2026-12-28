@@ -327,6 +327,23 @@ time.sleep(30)
     assert result["login_observed"] is False
 
 
+@pytest.mark.parametrize("line,expected", [
+    ("Powering off.reboot: Power down", "POWERED_OFF"),
+    ("[  8.01] reboot: Power down", "POWERED_OFF"),
+    ("echo reboot: Power down", "FAIL"),
+])
+def test_final_poweroff_before_next_poll(tmp_path, line, expected):
+    make_plan(tmp_path, f"""
+import pathlib, sys
+with (pathlib.Path(sys.argv[1])/'linux-uart.log').open('a') as stream:
+    stream.write({line!r} + '\\r\\n')
+""")
+    assert runner.supervise(tmp_path, 3, False) == int(expected == "FAIL")
+    result = json.loads((tmp_path / "result.json").read_text())
+    assert result["status"] == expected
+    assert result["login_observed"] is False
+
+
 def test_bsp_keeps_its_original_initramfs_and_init(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", make_deploy(monkeypatch, tmp_path) + ["--bsp"])
     assert runner.main() == 0
