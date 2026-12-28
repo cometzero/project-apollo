@@ -624,7 +624,7 @@ python3 -m pytest -c qa-tests/pyproject.toml --image=product -v \
 | [DICE](tests/ap/security/test_dice_attestation.py) | TF-A cold boot, DT 예약 영역, 드라이버, BCC 두 번 추출 및 바이트 비교, 서버 연결 거절을 확인한다. 읽기 전용 제품 이미지를 유지하기 위해 시험 프로세스의 mount namespace 안에서만 `/root`를 tmpfs로 덮는다. BCC 원문은 UART에 남기지 않는다. 호스트에 `cbor2`가 있으면 루프백에서 BCC 전체를 받아 Arm 데모의 형식 검사를 통과한 경우에만 예제 키를 보내 평문을 확인한다. 인증서 서명의 유효성은 검증하지 않는다. |
 | [CAM](tests/si_cl1/safety/test_cam.py) | 양방향 ICMP와 ptp4l 중지·재시작에 따른 CL1 상태를 확인한다. 스트림 4개를 보정하고 CSD를 배포한 뒤 연결과 위반을 새 CL1 로그로 판정한다. |
 | [GIC·R82AE·CMN](tests/si_cl0/safety/test_ras_injection.py) | SI CL0 CLI에서 입력 오류와 실제 오류 처리를 구분한다. CMN Root는 Linux에 전파되지 않아야 하며 NS는 새 CPER 하나에서 SCP 상태값과 심각도가 일치해야 한다. 시스템 리셋을 유발하는 오류는 제외했다. |
-| [부분 FWU](tests/ap/security/test_fwu.py) | 전용 WIC·캡슐 디스크·플래시·OTP를 확인하고 같은 서명 캡슐을 두 번 적용한다. RSE 뱅크, TF-A FIP, U-Boot Trial·Regular, Linux systemd와 ESRT를 확인한다. |
+| [전체·부분 FWU](tests/ap/security/test_fwu.py) | 전용 WIC·캡슐 디스크·플래시·OTP를 확인하고 전체 5개 또는 부분 3개 페이로드를 적용한다. RSE 뱅크, TF-A FIP, U-Boot Trial·Regular, 두 SI 빌드 ID, Linux systemd와 ESRT를 확인한다. |
 
 CAM 대기 시간은 호스트의 시험 제한과 게스트의 판정 기한으로 구분한다.
 호스트는 CL1 명령과 연결 종료를 각각 300초, gPTP 포트 전환을 600초,
@@ -633,12 +633,18 @@ CAM 대기 시간은 호스트의 시험 제한과 게스트의 판정 기한으
 보정값에 60초를 더한다. 정상 단일·다중 연결은 이벤트 32개·8개와 각각 4개의
 종료 메시지를 요구한다. 논리·시간 위반은 0번 스트림에서 해당 오류가 한 번 발생해야 한다.
 
-QVP에서는 RSE가 접근하는 `host_si_cl0_sram`·`host_si_cl1_sram`과 SI의
-`si_cl0_sram`·`si_cl1_sram`이 각각 다른 메모리다.
-[CL0](../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl0/boot.lua)와
-[CL1](../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl1/boot.lua)의
-로더가 전원 인가 시 로컬 SRAM에 바이너리를 다시 쓴다. FWU가 성공해도
-갱신된 SI 코드의 실제 실행 여부는 이 시험만으로 판단할 수 없다.
+QVP의 [CL0](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl0/memory.lua)와
+[CL1](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl1/memory.lua)은
+RSE가 인증한 LLRAM을 공유한다. 독립 Zephyr 실행에서만 파일을 직접 적재한다.
+다른 QEMU 인스턴스가 리셋 중에 LLRAM을 바꿀 수 있으므로 libqemu는
+인스턴스 리셋 후 처음 해제되는 vCPU에서 TCG 번역 블록을 한 번 비운다.
+일반 CPU 유휴 상태에서 복귀할 때는 번역 캐시를 유지한다.
+[FWU 시험](tests/ap/security/test_fwu.py)은 전체 캡슐 1회와 별도 세션의 부분 캡슐
+2회를 구분한다. 이전 뱅크와 Trial 부팅의 배너를 분리하고, 최종 SCP·Zephyr 버전이
+배포 바이너리 및 Regular 부팅과 일치하는지 확인한다. 이전 이미지와 갱신 이미지의
+빌드 ID가 같으면 배너만으로 실행 버전 전환을 구분할 수 없다. 전환 검증에는
+두 버전의 CL1 ELF 진입 주소가 같은지 먼저 확인하고, 이전 RSE·AP 플래시와 새 버전의
+캡슐 디스크, SI 바이너리 및 ELF를 전용 배포 디렉터리에 조합한다.
 
 ## QVP 선택형 Cfg4 GPU 제어 시험
 

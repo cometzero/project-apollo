@@ -12,6 +12,23 @@ and decryption before publishing a reusable seed. The [runbook](apollo-qvp-yocto
 covers cache lifetime and diagnostic logs. Scope is the Cfg2 TCI flow.
 Xen retains its pre-provisioned OTP.
 
+## Cfg2 Safety Island boot
+
+The [CL0](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl0/memory.lua)
+and [CL1](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl1/memory.lua)
+local windows alias the LLRAM written by RSE BL2. The standalone Zephyr
+profile retains a file loader. The [FWU tests](../qa-tests/tests/ap/security/test_fwu.py)
+check new SCP and Zephyr banners on both Trial and Regular boots.
+Use distinct source and capsule build IDs with matching CL1 entry addresses
+to distinguish old and updated execution.
+An external write to shared memory bypasses the SI instance's TCG invalidation.
+[libqemu](../hsoc-stack/tools/qemu/libqemu/wrappers/cpu.c) queues a translation
+cache flush on the first vCPU released after an instance reset. Ordinary
+CPU idle wakeups keep the translation cache. The QVP
+[boot timeout](../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/include/apollo-qvp-qbox-timing.inc)
+allows 600 seconds for the first AP online PFDI report during capsule updates.
+The online watchdog remains at 60 seconds.
+
 ## Zena CSS v2.3 Cfg2 guest device tree
 
 The four-core baremetal QVP images use `apollo-qvp.dtb` for Linux and TF-A
