@@ -239,8 +239,17 @@ def test_product_uses_writable_root_partition(monkeypatch, tmp_path, capsys):
     plan = json.loads(capsys.readouterr().out)
     env = plan["environment"]
     assert env["QBOX_LINUX_INITRD"] == ""
-    assert plan["bootargs"].endswith("rootwait root=PARTLABEL=rootfs rw")
+    assert plan["bootargs"].endswith(
+        "rootwait root=PARTLABEL=rootfs rw cpuidle.off=1 modprobe.blacklist=pfdi_misc"
+    )
     assert plan["source_rootfs"] == str(tmp_path / "nexios-image-apollo-qvp.wic")
+
+
+def test_explicit_product_bootargs_preserve_idle_policy(monkeypatch, tmp_path, capsys):
+    args = "console=ttyAMA0 root=/dev/vda2 rw cpuidle.off=0"
+    monkeypatch.setattr(sys, "argv", make_deploy(monkeypatch, tmp_path) + ["--bootargs", args])
+    assert runner.main() == 0
+    assert json.loads(capsys.readouterr().out)["bootargs"] == args
 
 
 @pytest.mark.parametrize("selection", ["canonical", "manifest", "explicit"])

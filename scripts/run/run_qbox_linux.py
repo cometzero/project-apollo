@@ -446,6 +446,11 @@ def main() -> int:
     ).absolute()
     disk = out / "rootfs.wic" if args.copy_disk else rootfs
     bootargs = args.bootargs or direct_bootargs(dtb, args.cpus, args.bsp)
+    if not args.bsp and not args.bootargs:
+        # Direct boot has WFI only and no TF-A PFDI service for pfdi_misc.
+        if "cpuidle.off=" not in bootargs:
+            bootargs += " cpuidle.off=1"
+        bootargs += " modprobe.blacklist=pfdi_misc"
     stats_enabled = interval_from_args(args) is not None
     monitor = monitor_plan(args.monitor or args.qmp or stats_enabled, args.monitor_port, out, cpus=args.cpus)
     launch_env = {
