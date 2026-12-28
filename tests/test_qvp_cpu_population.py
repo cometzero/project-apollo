@@ -58,12 +58,13 @@ def assignment(path, name):
     return match[1]
 
 
-@pytest.mark.parametrize("count", [4, 16, 8])
-def test_metadata_selects_one_population_for_kernel_firmware_and_qbox(count):
+@pytest.mark.parametrize("count,gpu", [(4, False), (4, True), (16, False), (8, True)])
+def test_metadata_selects_one_population_for_kernel_firmware_and_qbox(count, gpu):
     """Only expand a fresh datastore; never start a cooker or parse build config."""
     image = PRODUCT / "recipes-core/images/include/nexios-apollo-qboxboot.inc"
     variables = {
         "PC_CPUS_COUNT": str(count),
+        "APOLLO_QVP_GPU_CONTROL": "1" if gpu else "0",
         "APOLLO_QVP_DTB": assignment(BSP / "conf/machine/apollo-qvp.conf", "APOLLO_QVP_DTB"),
         "kernel": assignment(BSP / "recipes-kernel/linux/linux-yocto-apollo-qvp.inc",
                              "KERNEL_DEVICETREE:apollo-qvp"),
@@ -98,8 +99,9 @@ except bb.BBHandledException as error:
         assert "requires PC_CPUS_COUNT=4" in result.stderr
         return
     assert result.returncode == 0, result.stderr
+    dtb = "apollo-qvp-gpu.dtb" if gpu else DT_NAME
     assert json.loads(result.stdout) == {
-        "kernel": "hsoc/" + DT_NAME, "firmware": "HW_CONFIG=/deploy/" + DT_NAME, "qbox": DT_NAME,
+        "kernel": "hsoc/" + dtb, "firmware": "HW_CONFIG=/deploy/" + dtb, "qbox": dtb,
     }
 
 def test_qvp_firmware_matches_linux(qvp_tree, tmp_path):
