@@ -1,0 +1,37 @@
+Arm Cfg4 case,QVP M7,QVP C++,commands,guest exit codes
+TestMaliGpuPanthorKernel::test_mali_gpu_probe,PASS,PASS,1,0
+TestMaliGpuPanthorKernel::test_panthor_partition_uses_reported_masks,PASS,PASS,5,0 0 0 0 0
+TestMaliGpuPanthorKernel::test_mali_gpu_node_presence,PASS,PASS,1,0
+TestMaliGpuPanthorKernel::test_panthor_kernel_modules_loaded,PASS,PASS,1,0
+TestMaliGpuPanthorKernel::test_debugfs_list_all_entries,PASS,PASS,1,0
+TestMaliGpuOpencl::test_opencl_helloworld,PASS,PASS,4,0 0 0 0
+TestMaliGpuOpencl::test_opencl_simple_exp,PASS,PASS,4,0 0 0 0
+TestMaliGpuOpencl::test_opencl_matrix_p1,PASS,PASS,4,0 0 0 0
+TestMaliGpuOpencl::test_opencl_matrix_without_opencl_gpu,PASS,PASS,4,0 0 255 0
+TestMaliGpuOpencl::test_opencl_matrix_signed_values_and_zero_padding,PASS,PASS,3,0 0 0
+TestMaliGpuOpencl::test_opencl_matrix_dimension_clamping,PASS,PASS,3,0 0 0
+TestMaliGpuOpencl::test_opencl_matrix_b_zero_padding,PASS,PASS,3,0 0 0
+TestMaliGpuOpencl::test_opencl_matrix_surplus_values,PASS,PASS,3,0 0 0
+TestMaliGpuOpencl::test_opencl_matrix_shuffled_arguments,PASS,PASS,3,0 0 0
+TestMaliGpuOpencl::test_opencl_validate_matrix_dimensions[row_a],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_validate_matrix_dimensions[row_b],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_validate_matrix_dimensions[col_a],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_validate_matrix_dimensions[col_b],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_incompatible_dimensions1,PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_incompatible_dimensions2,PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_incompatible_dimensions_reverse_order,PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_invalid_tokens[mat_a],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_invalid_tokens[mat_b],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_floating_tokens[mat_a],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_floating_tokens[mat_b],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_non_numeric_dimension,PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_zero_dimension,PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_required_dimensions[row_a],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_required_dimensions[row_b],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_required_dimensions[col_a],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_required_dimensions[col_b],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_matrices[mat_a_without_value],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_matrices[mat_b_without_value],PASS,PASS,3,0 0 1
+TestMaliGpuOpencl::test_opencl_matrix_missing_matrices[both_without_values],PASS,PASS,3,0 0 1
+TestMaliGpuOpengl::test_opengl_demos,PASS,PASS,7,0 0 0 0 0 0 0
+TestMaliGpuVulkan::test_vulkan_demos,PASS,PASS,5,0 0 0 0 0

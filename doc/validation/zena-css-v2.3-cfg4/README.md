@@ -44,6 +44,11 @@ Yocto의 `do_check_fvp`가 설치본의 모델과 릴리스를 확인했다. 빌
 | [Panthor](panthor.md) | **공식 5/5 PASS.** GPU ID `0xf0e0c`, CSF v2.2.0.0 로드, 파티션 0의 마스크 `0xF/0xFFFF`, DRM minor 0과 render node 확인 |
 | [AP 16코어](ap16.md) | **빌드·부팅 PASS.** 4클러스터 × 4코어에서 CPU별 프로세스 실행, 실패 유닛 0개, Linux·RSE 정상 종료. 종료 요청 후 PFDI timeout 16건 |
 
+2026-12-27에 별도 실행한 [Iris·lite-cornea GPU 디버깅](gpu-debug.md), [QVP CSF 비교와 FVP turbo 시험](gpu-csf-compare.md), [CSF 4채널 및 iterator 검증](gpu-csf-multichannel.md), [iterator 재획득과 시간 동기화 검증](gpu-csf-iterator.md), [CSF 유휴 전환·선점과 CTS 회귀 검증](gpu-csf-regression.md), [큐·프로파일링·덤프 재검증](gpu-csf-followup.md), [명령별 결과 CSV](gpu-cts-regression.csv), [후속 TODO](gpu-debug-todo.md)는 위 공식 시험 집계에서 제외했다.
+
+[Apollo QVP GPU 실행 모델과 Khronos 시험](gpu-execution.md)은 두 스트림의 명령 경계 선점,
+타일러 청크 할당과 회수, AFBC, 멀티샘플 및 대형 이미지 실행을 별도로 다룬다.
+
 ## 4코어 이미지 빌드 결과
 
 **PASS.** 2026년 12월 2일 23:51:24부터 12월 3일 03:20:14까지(KST) `aas-image`를 빌드했다. BitBake가 작업 10,578개를 성공 처리했으며 이 중 8,136개는 재실행할 필요가 없었다. 실제 TF-A 빌드에 `PLATFORM_CORE_COUNT=4`, SCP 구성에 `SCP_PC_CONFIGURED_CORES_COUNT=4`가 들어갔다. [빌드 로그](../../../build/fvp-boot/zena-css-v2.3-cfg4-20261202-QNFX5G2A/build.log) · [펌웨어에 전달된 코어 수](../../../build/fvp-boot/zena-css-v2.3-cfg4-20261202-QNFX5G2A/firmware-cpu-counts.json)
