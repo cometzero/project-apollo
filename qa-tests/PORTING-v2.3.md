@@ -639,3 +639,319 @@ QVP에서는 RSE가 접근하는 `host_si_cl0_sram`·`host_si_cl1_sram`과 SI의
 [CL1](../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/si_cl1/boot.lua)의
 로더가 전원 인가 시 로컬 SRAM에 바이너리를 다시 쓴다. FWU가 성공해도
 갱신된 SI 코드의 실제 실행 여부는 이 시험만으로 판단할 수 없다.
+
+## QVP 선택형 Cfg4 GPU 제어 시험
+
+4코어 Product에서 [TMEx AM 시험](tests/ap/devices/test_tmex_gpu_control.py)은 배포된
+`.qboxconf`의 `QBOX_APOLLO_GPU_CONTROL`을 읽는다. 기본 Cfg2에서는 GPU 노드와
+서비스가 없는지 검사한다. `APOLLO_QVP_GPU_CONTROL = "1"`로 빌드한 QVP에서는
+두 모듈과 바인딩을 확인하고, partition 0의 AW와 slice를 해제한 뒤 역순으로 복구한다.
+재할당 시 partition IRQ가 증가하고 잘못된 요청 뒤에도 마스크가 유지돼야 한다.
+이 시험은 Arm의 CSF·DRM·OpenCL 시험 집계에서 제외한다.
+
+### QVP 게스트에서 호스트 GPU로 OpenCL 데모 실행
+
+`APOLLO_QVP_GPU_CONTROL = "1"`을 적용한 4코어 Product 이미지에는
+`qvp-opencl`이 들어 있다. 기존 Cfg2 이미지에는 설치하지 않는다.
+[호스트 서비스](../scripts/validation/apollo_validation/qbox_opencl.py)는
+[Arm v2.3 데모 소스](../sw-ref-stack/components/primary_compute/linux/user_space/mali-gpu/opencl)를
+임시 디렉터리에 네이티브로 빌드한다. GPU 표기를 호스트에 맞추고 배열 읽기 결과를
+추가로 출력한다. 커널은 원본 그대로 사용한다. 호스트에 `cc`, OpenCL 헤더와
+링커용 라이브러리, 동작하는 GPU ICD가 필요하다. Mesa Rusticl의 Radeon 예시는
+`export RUSTICL_ENABLE=radeonsi`이다. 별도 런타임으로 실행할 때만
+`QVP_OPENCL_RUNNER`에 실행 파일 하나의 경로를 지정한다.
+
+저장소 루트에서 다음과 같이 실행한다. 기본 배포본을 사용할 때는
+`--build-dir build`를 그대로 둔다. 별도 보관본을 사용하면 그 아래에
+`tmp/deploy/images/apollo-qvp`가 있는 디렉터리를 지정한다.
+
+```sh
+./scripts/run/run_qvp_opencl.py --build-dir build
+```
+
+런처가 살아 있는 동안 AP 콘솔에서 다음 두 명령을 실행한다.
+입력은 행 우선 순서이고 원소는 -99부터 99까지의 정수다.
+
+```sh
+qvp-opencl
+qvp-opencl -1,2,3,4,5,6,7,8 1,2,3,4,5,6,7,8
+```
+
+게스트는 QBox의 `10.0.2.100:18080` 포워딩으로 두 행렬을 보낸다.
+호스트는 루프백에서 고정된 세 프로그램만 실행한다. 게스트는 장치 종류 GPU,
+hello 결과 1234, 배열 0부터 255까지 전 원소와 2×4 및 4×2 행렬의 곱을 검증한다.
+기본 결과는 `[50, 60, 114, 140]`, 두 번째 결과는 `[48, 56, 114, 140]`이다.
+별도 QA 실행은 다음과 같다. 이 명령은 자체 서버와 게스트를 시작한다.
+
+```sh
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+  --build-dir build --host-opencl --boot-timeout=1500 \
+  qa-tests/tests/ap/devices/test_qvp_host_opencl.py
+```
+
+`--host-opencl`을 생략하면 연산 서버는 비활성이고 두 케이스는 SKIP이다.
+리포트에서 호스트 GPU 모델과 행렬 결과를 확인한다. TMEx AM 할당과 IRQ는
+별도 시험이다. 이 결과는 Mali-TMEx의 CSF, GPU DMA, DRM 또는 렌더링 검증에서 제외한다.
+
+### QBox 내부에서 TMEx 명령 실행
+
+4코어 Product에 `APOLLO_QVP_GPU_CONTROL = "1"`을 적용하고 프로젝트 루트에서
+`./yocto_build.sh --machine apollo-qvp --keep-conf`로 빌드한다.
+`./run_qbox_yocto.sh --machine apollo-qvp`로 부팅해 AP 콘솔에서 다음을 실행한다.
+
+```sh
+tmex-compute
+tmex-compute -1,2,3,4,5,6,7,8 1,2,3,4,5,6,7,8
+```
+
+이 경로에는 호스트 OpenCL 서버나 GPU가 필요 없다. 게스트가 UIO map1의
+DRAM2 예약 영역에 4단계 페이지 테이블과 v15 명령, 셰이더, 데이터를 배치한다.
+QBox가 AW0에서 제출을 받아 GPU 가상 주소를 변환하고 TLM으로 읽고 쓴다.
+각 실행에서 잘못된 명령(2), 읽기 전용 출력 페이지 쓰기 오류(16),
+정상 완료(1) 세 번과 연속된 IRQ 번호를 확인한다. 쓰기 오류는 VA `0x1000`,
+상태 `0x3cb`, 기존 출력값 보존을 확인한 뒤 권한을 복구하고 다시 제출한다. hello는 1234,
+배열은 0부터 255까지 전 원소, 2×4와 4×2 행렬의 곱은 기본 입력에서
+`[50, 60, 114, 140]`, 음수 입력에서 `[48, 56, 114, 140]`이다.
+
+```sh
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+  --build-dir build --boot-timeout=1500 \
+  qa-tests/tests/ap/devices/test_tmex_gpu_control.py
+```
+
+배포된 설정에 따라 Cfg2 장치 부재 시험 또는 GPU 시험이 선택된다.
+`tmex-compute`는 [게스트 명령 제출 코드](../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-demos/qvp-opencl/files/tmex-compute.c)와
+[Valhall v15 어셈블리](../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-demos/qvp-opencl/files/gen_tmex_kernels.py)를 사용한다.
+셰이더를 변경할 때만 스크립트에 Cfg4 Mesa의 `src/panfrost/compiler/bifrost/valhall` 디렉터리를
+인자로 주고 출력을 같은 디렉터리의 `tmex_kernels.h`에 저장한다.
+기존 `qvp-opencl`은 호스트 GPU 시험 전용이다. 두 결과 모두 Arm Cfg4의 전체
+Panthor 펌웨어와 OpenCL 드라이버 검증 집계에서 제외한다.
+
+### QVP Panthor DRM과 게스트 Rusticl
+
+`build/conf/local.conf`에 아래 한 줄을 넣고 같은 Product 빌드와 pytest 명령을 사용한다.
+기본 Cfg2로 돌아갈 때는 이 줄과 별도로 설정한 GPU 제어 옵션을 제거하고 다시 빌드한다.
+
+```bitbake
+require conf/machine/include/apollo-qvp-panthor.inc
+```
+
+`apollo-qvp-panthor.dtb`를 선택한 경우 `test_tmex_native_panthor`가 Arm
+`panthor-init.service`와 커널 로그를 수집한다. 이 시험은 게스트의
+`RUSTICL_ENABLE=panthor`로 원본 `opencl-helloworld`,
+`opencl-simple-example`, `opencl-matrix-multiply`를 실행한다. Panthor에
+바인딩된 renderD128, TMEx 장치 이름과 GPU 유형, 1234, 배열 256개 검증을
+확인한다. 행렬 곱은 기본 입력과 음수 입력을 각각 실행해 위의 두 결과와
+대조한다. 실행 전후 GIC ID 591의 `panthor-aw-irq` 합계가 증가해야 하며
+리포트에 `tmex_panthor_irq`로 기록한다. QCS1과 호스트 GPU 시험은 이
+결과에 합산하지 않는다.
+
+직접 실행할 때는 QVP의 AP 콘솔에서 다음 명령을 사용한다.
+
+```sh
+export RUSTICL_ENABLE=panthor
+. /etc/profile.d/opencl_rusticl_config.sh
+opencl-helloworld
+opencl-simple-example
+opencl-matrix-multiply -row_a 2 -row_b 4 -col_a 4 -col_b 2 -mat_a 1,2,3,4,5,6,7,8 -mat_b 1,2,3,4,5,6,7,8
+opencl-matrix-multiply -row_a 2 -row_b 4 -col_a 4 -col_b 2 -mat_a -1,2,3,4,5,6,7,8 -mat_b 1,2,3,4,5,6,7,8
+```
+
+
+커널의 펌웨어 로드 로그만으로는 MCU 실행 여부를 알 수 없다.
+[Linux 단독 부팅](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#arm-csf-bootstrap-with-direct-linux)에
+`--csf-firmware`로 WIC와 일치하는 `mali_csffw.bin`을 지정하면 Cortex-M7이
+초기화 코드를 실행한다. `qbox.log`에서 `MCU_CONTROL`, `MCU JOB_INT_GLOBAL_IF`,
+`AS0 AM 0x2:0x82000000 connected=1 writes=0x7 handoff` 순서를 확인한다.
+이 옵션에서는 전역 도어벨이 M7 IRQ 2로 전달된다. 초기 설정 후
+`M7 GLB_ACK`에서 PING 비트(bit 8)가 바뀌는지, IRQ 마스크가 허용할 때
+`M7 JOB_INT_GLOBAL_IF`가 반복되는지 확인한다. CSG와 연산은 QBox 기능
+모델이 담당한다. 기본 QA 부팅은 이 옵션을 사용하지 않는다. MCU 기동,
+PING 응답, DRM 바인딩과 OpenCL 연산 결과를 각각 기록한다.
+
+Linux 단독 Product의 기본 인자는 `modprobe.blacklist=pfdi_misc`를 포함한다.
+TF-A가 없는 이 경로에서 PFDI는 UNSUPPORTED로 기록한다. 모듈 적재와
+Panthor 서비스 상태는 `systemctl is-active systemd-modules-load panthor-init`로
+별도 확인한다.
+
+### Cfg4 GPU 데모와 커널 시험
+
+[원본 36건의 QVP 실행법](tools/tmex/cfg4-demos.md)은 Panthor 5건, OpenCL 29건,
+OpenGL ES 1건, Vulkan 1건을 다룬다. Cfg2 기본 이미지에서는 건너뛴다.
+원본 데모와 별도로 동일 장면의 전경·배경을 읽는 검사를 제공한다.
+이 집계와 아래 Khronos OpenCL CTS 결과는 별개다.
+
+### QVP Panthor에서 Khronos OpenCL CTS 실행
+
+4코어 Product 전용이다. 기본 Cfg2와 UIO 진단 이미지에서는 건너뛴다.
+[CTS 프로필](../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/include/apollo-qvp-panthor-cts.inc)이
+Panthor 설정을 포함하므로 `build/conf/local.conf`에서 GPU 프로필은 다음
+한 줄만 선택한다.
+
+```bitbake
+require conf/machine/include/apollo-qvp-panthor-cts.inc
+```
+
+QA 가상환경을 활성화한 뒤 저장소 루트에서 실행한다.
+
+```sh
+./yocto_build.sh --machine apollo-qvp --keep-conf
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+  --build-dir=build --boot-timeout=1500 \
+  qa-tests/tests/ap/devices/test_tmex_gpu_control.py::test_tmex_native_panthor \
+  qa-tests/tests/ap/devices/test_tmex_gpu_control.py::test_tmex_opencl_cts
+```
+
+Wrynose의 OpenCL 헤더는 3.0을 대상으로 한다. Rusticl은 플랫폼 버전
+3.1과 장치 버전 3.0을 따로 보고한다. 이 조합에서 [QVP용 bbappend](../hsoc-stack/yocto/meta-hsoc-bsp/recipes-graphics/opencl/opencl-cts_2025.04.14.bbappend)는
+[Khronos 666379e](https://github.com/KhronosGroup/OpenCL-CTS/commit/666379ea2f53955c1a914b0d8db9a79b153a34ad)의
+`computeinfo` 버전 파서 변경만 가져온다. 기본 CTS의 전체 CSV와
+`run_conformance.py`를 그대로 사용한다.
+
+게스트의 `/dev/dri/renderD128`이 Panthor에 연결됐는지 확인한 다음
+`RUSTICL_ENABLE=panthor`와 `CL_DEVICE_TYPE_GPU`를 지정한다.
+`opencl-cts` 2025.04.14의 개별 시험은 다음과 같이 나눠 실행한다.
+
+| pytest 매개변수 | 시험 내용 | 건수 |
+| --- | --- | ---: |
+| `api` | 플랫폼, 문맥, 큐와 메모리, 장치 속성 | 18 |
+| `api-write-images` | `min_max_write_image_args`가 장치에서 보고한 최대 개수까지 이미지 쓰기 | 1 |
+| `api-kernel-args` | `kernel_arg_changes`에서 커널 인자를 바꿔 100개 작업을 제출하고 모든 결과를 읽어 비교 | 1 |
+| `api-priority` | `queue_hint`에서 높은 우선순위부터 낮은 우선순위까지 큐를 교체하고 복사 결과를 대조 | 1 |
+| `api-workgroup-3d` | `work_group_suggested_local_size_3D`에서 홀수·짝수·소수 크기 및 전역 오프셋에 따른 지역 작업 크기 확인 | 1 |
+| `profiling` | `profiling_timebase`, `execute_multipass`, `read_image_float`의 이벤트 시각, 3D 읽기와 자동 워크그룹 | 3 |
+| `device_timer` | 장치·호스트 타이머의 단조 증가, 경과 시간 차이와 해상도 | 2 |
+| `multiple_device_context` | 같은 GPU에 문맥 2·3·4개 생성 후 반복 실행 | 3 |
+| `images-info` | `CL_UNORM_INT8`의 2D 이미지 속성 조회와 세부 시험 21건 | 1 |
+| `images-methods-3d` | `CL_UNORM_INT8`의 3D 이미지 읽기·쓰기 커널에서 이미지 속성 조회와 세부 시험 21건 | 1 |
+| `images-clamp-r`, `images-clamp-rg` | 1D R8I·RG32I 이미지의 비정규화 좌표와 `CL_ADDRESS_CLAMP` 경계색 | 각 1 |
+| `buffers` | 크기와 전체·부분 복사 | 3 |
+| `basic` | `fpmath`, 32·64비트 정수, `if`, `loop`, `pointer_cast` | 10 |
+| `basic-workgroup` | `barrier`, `local_arg_def`, `local_kernel_def` | 3 |
+| `basic-images` | 2D 이미지 읽기와 쓰기 | 2 |
+| `basic-multi-read` | 동일 형식과 혼합 형식의 여러 이미지 읽기, R8 이미지 읽기 | 3 |
+| `basic-constant` | 상수 버퍼 접근 | 1 |
+| `basic-multipass` | 정수·실수 좌표로 여러 단계의 이미지 처리 | 2 |
+| `basic-scope` | 지역 커널 변수와 전역 오프셋 | 2 |
+| `basic-images-ext` | 16비트·FP32 이미지 읽기와 쓰기, 3D 이미지 읽기 | 7 |
+| `atomics` | `atomic_add_index`, `atomic_and`, `atomic_or`, `atomic_xor` | 4 |
+| `basic-vectors` | `hiloeo` 벡터 원소 선택 | 1 |
+| `basic-dimensions` | `imagedim_pow2` 장치 최대 폭·높이까지 2의 거듭제곱 조합 | 1 |
+| `relationals-reductions` | `relational_any`와 `relational_all`의 부호 있는 정수 벡터 비교 축약 | 2 |
+| `half-loads` | `vload_half`, `vloada_half`와 `roundTrip` | 3 |
+| `half-stores-reduced` | `vstore_half` 기본 모드와 RTE, RTZ, RTP, RTN | 5 |
+| `half-aligned-stores-reduced` | `vstorea_half` 기본 모드와 RTE, RTZ, RTP, RTN | 5 |
+| `spirv_new-half-short` | SPIR-V `half` → `short` 변환 시 RTE, RTZ, RTP, RTN 반올림 | 4 |
+
+위 29개 묶음은 개별 시험 92건을 선택한다. 아래의 전체 CSV에서 집계하는
+62개 실행 명령과는 범위가 다르다. `images-clamp-r`과 `images-clamp-rg`는
+각각 `1D` JSON 결과와 두 세부 시험의 성공 메시지를 함께 확인한다.
+`images-info`와 `images-methods-3d`는 각각 `2D`와 `3D` 결과 및 세부 시험 21건을 검사한다.
+QVP의 Rusticl 프로필은 Mesa의 기본 AFBC 선택을 유지한다.
+[AFBC 판독 시험](tools/tmex/README.md#afbc-헤더와-픽셀-비교)은 각 modifier를 명시한다.
+
+`hiloeo`는 수백 개 커널을 컴파일하므로 이 회귀 시험에서만 입력을 256개로
+지정한다. 두 FP16 저장 묶음은 CTS의 `-w '-[4096]'` 옵션으로 블록 사이의
+간격을 4,096배로 늘린다. 출력에 같은 축소 계수가 있는지 확인하고 JUnit에
+`cts_wimpy_reduction_factor`로 기록한다. 43번 전체 입력 검증은 별도다.
+나머지는 CTS 기본 입력을 쓴다. JUnit의 `cts_elements`에 원소 수 설정을,
+`cts_<케이스 이름>`에 개별 결과를 기록한다. 종료 코드가 0이고 Khronos JSON에
+요청한 모든 이름이 정확히 한 세트로 존재하며 전부 `pass`여야 통과한다.
+시험 출력에 Panthor의 FW ping·작업 시간 초과, 펌웨어 치명 오류 또는 Mesa의
+`panfrost_batch_submit failed`가 있으면 JSON이 성공이어도 실패로 판정한다.
+
+M7에서 스트림 사이의 대기와 연산 도중 작업 전환은 [Panthor DRM 시험](tools/tmex/README.md)으로
+별도 검증한다. 이 시험은 같은 그룹의 CS0과 CS1에 직접 명령을 제출한다.
+
+`[csv]`는 기본으로 원본 `opencl_conformance_tests_full.csv`의
+`Compute Info`만 선택해 Khronos 실행기까지 검증한다. 다음 명령으로
+CSV 전체를 선택할 수 있다. 시간 제한은 24시간이다.
+
+```sh
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+  --build-dir=build --boot-timeout=1500 --opencl-cts-full \
+  'qa-tests/tests/ap/devices/test_tmex_gpu_control.py::test_tmex_opencl_cts[csv]'
+```
+
+원본 65개 명령 중 CPU 전용 3개는 Khronos 실행기가 제외한다.
+전체 CSV, `basic-dimensions`, 두 FP16 저장 묶음 실행 중에 Panthor의 `job_timeout_ms`가 쓰기 가능하고 300000보다
+작으면 300000 ms로 올린다. 실행 셸이 종료될 때 원래 값을 복원한다.
+펌웨어 ping 제한과 원본 CSV의 입력 크기는 그대로 유지한다.
+전체 선택 시 62개 명령의 순번과 개별 종료 결과, GPU 성공 요약을 모두 검사한다.
+JUnit의 `cts_csv_<순번>`에 공식 실행기의 그룹명과 결과를 기록한다.
+게스트에서 전체 로그는 `/tmp/opencl_conformance_results_*.log`에 남는다.
+임시 게스트 종료 후에는 QA의 콘솔 로그와 보고서를 확인한다.
+CTS 이미지는 `gl/test_gl`을 포함한다. 해당 프로그램은 상호 운용 기능이
+없으면 시험을 생략하고 0을 반환할 수 있다. 별도 `[gl]` 시험은 이를 `SKIP`으로 기록한다.
+이미지 배열, 여러 밉 레벨, 다른 버스 장치와의 원자성과 모든 명령 변형의 수치
+정밀도는 보장하지 않는다. [별도 MCU 기동 시험](../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md#isolated-arm-csf-reset)은
+이 게스트의 C++ 스케줄러와 분리해서 실행한다.
+전체 CSV 실행에서 중단한 경우 실행하지 못한 항목은 `NOT_RUN`으로 남긴다.
+선택 시험 통과만으로 OpenCL 적합성을 판정할 수 없다.
+
+### QVP GPU의 명령 선점과 렌더링 회귀 시험
+
+위 CTS 이미지의 `tmex-qa` 패키지에는 [Panthor 실행 시험](tools/tmex/README.md)이
+포함된다. 명령 단위 선점, 타일러 힙, 멀티샘플링, AFBC를 한 번에 검사하려면
+다음처럼 실행한다.
+
+```sh
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+  --build-dir=build --boot-timeout=1500 --junitxml=build/qbox-apollo-qvp/execution.xml \
+  qa-tests/tests/ap/devices/test_tmex_gpu_control.py::test_tmex_execution
+```
+
+각 시험은 프로그램의 검증 결과와 Panthor 인터럽트 증가량을 기록한다.
+선점 시험은 같은 레인에서 완료 전과 완료 후에 읽은 값을 비교한다.
+힙의 증분 렌더링과 그리기 요청 분할은 청크를 하나로 제한하고 두 번 제출해
+예외 횟수와 복원한 SR33을 대조한다. [멀티샘플 시험](tools/tmex/msaa.md)에는
+앞면과 뒷면 스텐실 검사를 포함한다. [AFBC 계조 시험](tools/tmex/README.md#afbc-헤더와-픽셀-비교)은
+실제 헤더의 첫 서브블록 길이가 반복이나 원본 저장을 나타내면 실패한다.
+할당을 의도적으로 거부해 오류 큐를 만드는 [힙 음성 시험](tools/tmex/heap.md)은
+정상 경로 회귀와 별도 부팅에서 실행한다.
+
+게스트에서 [명령별 실행기](tools/tmex/opencl_matrix.py)를 사용하면 한 명령이
+실패해도 다음 명령의 로그를 확보할 수 있다. 출력 경로는 새 디렉터리여야 한다.
+
+```sh
+tmex-opencl-matrix /root/cts-selected 1 10 11 51 --timeout 1800
+tmex-opencl-matrix /root/cts-all
+```
+
+번호는 설치된 CSV에서 GPU 장치에 적용되는 명령의 순서다. 기본값은
+명령당 제한 시간 없이 62개 전부다. 각 디렉터리에 표준 출력, 커널 로그,
+CTS가 생성한 JSON을 보존하고 매 명령이 끝날 때 `summary.csv`를 교체한다.
+실행 중이거나 선택하지 않은 행은 `NOT_RUN`이다. 반환값 1은 실패·오류·시간 초과,
+77은 실패 없이 생략되거나 지원되지 않는 그룹이 남았음을 뜻한다.
+
+### OpenGL ES와 Vulkan CTS
+
+빌드에서 GPU 프로필을 [`apollo-qvp-panthor-khronos.inc`](../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/include/apollo-qvp-panthor-khronos.inc)
+한 가지로 선택하면 앞의 OpenCL CTS 및 진단 도구와 함께 두 그래픽 제품군을 설치한다.
+`test_tmex_graphics_cts`는 GLES 2, 3, 3.1 및 Vulkan의 개별 사례를 실행하고
+GPU 이름과 QPA의 케이스 이름, 결과, 완료 레코드를 대조한다.
+
+```sh
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+  --build-dir=build --boot-timeout=1500 --junitxml=build/qbox-apollo-qvp/graphics-cts.xml \
+  qa-tests/tests/ap/devices/test_tmex_gpu_control.py::test_tmex_graphics_cts
+```
+
+게스트에서 전체 실행을 시작할 때는 별도의 쓰기 가능한 로그 공간을 확보한다.
+두 실행은 순차로 진행한다. GLES 버전은 현재 Panfrost가 보고한 3.1을 사용한다.
+
+```sh
+cd /usr/lib/opengl-es-cts
+mkdir /root/gles31
+EGL_PLATFORM=surfaceless ./cts-runner --type=es31 --logdir=/root/gles31
+
+cd /usr/lib/vulkan-cts
+export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/panfrost_icd.json
+./deqp-vk --deqp-caselist-file=mustpass/main/vk-default.txt \
+  --deqp-log-filename=/root/vk.qpa --deqp-log-images=disable \
+  --deqp-log-shader-sources=disable
+```
+
+공식 실행기의 전체 결과와 선택한 pytest 결과는 별도로 보고한다.
+[Khronos 적합성 절차](https://www.khronos.org/conformance/adopters)에 따른
+공식 승인은 독립적인 단계다.
