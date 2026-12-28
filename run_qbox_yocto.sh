@@ -1333,6 +1333,8 @@ if [[ "${MACHINE}" == "apollo-qvp" ]]; then
     qboxconf_assignments="$(read_qboxconf_shell_assignments "${QBOX_CONF_FILE}")" ||
         die "failed to read qboxconf: ${QBOX_CONF_FILE}"
     eval "${qboxconf_assignments}"
+    export QBOX_APOLLO_GPU_CONTROL="${QBOXCONF_GPU_CONTROL}"
+    export QBOX_APOLLO_GPU_NATIVE="${QBOXCONF_GPU_NATIVE}"
     if [[ "${QBOX_TOOL_DIR_EXPLICIT}" == "0" ]]; then
         QBOX_TOOL_DIR="${QBOXCONF_PROVIDER_BINDIR}"
     fi

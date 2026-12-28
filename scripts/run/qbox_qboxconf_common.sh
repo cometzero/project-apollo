@@ -307,6 +307,9 @@ try:
     exe = require_safe_relative(require_string(loaded, "exe"), "exe")
     config = require_safe_relative(require_string(loaded, "config"), "config")
     qbox_apollo_num_cpus = ap_cpu_count(loaded)
+    gpu_control = (loaded.get("env") or {}).get("QBOX_APOLLO_GPU_CONTROL", "0")
+    if gpu_control not in ("0", "1"):
+        raise QBoxConfError("env.QBOX_APOLLO_GPU_CONTROL must be 0 or 1")
 except QBoxConfError as error:
     fail(f"invalid qboxconf schema: {qboxconf}: {error}")
 
@@ -331,6 +334,9 @@ assignments = {
     "QBOXCONF_EXE": str(Path(bindir) / exe),
     "QBOXCONF_CONFIG": str(Path(data_dir) / config),
     "QBOXCONF_APOLLO_NUM_CPUS": qbox_apollo_num_cpus,
+    "QBOXCONF_GPU_CONTROL": gpu_control,
+    "QBOXCONF_GPU_NATIVE": "1" if gpu_control == "1" and
+        Path(image_path(images, qboxconf_dir, "ap_dtb", "dtb")).name == "apollo-qvp-panthor.dtb" else "0",
     "QBOXCONF_DEBUG_SYMBOLS": debug_symbols,
     "QBOXCONF_LD_LIBRARY_PATH": ":".join(ld_entries),
     "QBOXCONF_IMAGE_ROOTFS_WIC": image_path(images, qboxconf_dir, "rootfs_wic", "wic"),

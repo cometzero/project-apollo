@@ -327,3 +327,30 @@ def test_xen_uses_its_own_provider_and_disk(tmp_path: Path) -> None:
     assert "--xen-domains" in argv
     disk = build / "tmp_xen/deploy/images/apollo-qvp" / (name + ".wic")
     assert argv[argv.index("--rootfs") + 1] == str(disk)
+
+
+def test_qboxconf_rejects_invalid_gpu_control(tmp_path: Path) -> None:
+    build, deploy, _, _ = create_tree(tmp_path)
+    conf = deploy / "nexios-image-apollo-qvp.qboxconf"
+    write_qboxconf(conf, build, {})
+    payload = json.loads(conf.read_text())
+    payload["env"] = {"QBOX_APOLLO_GPU_CONTROL": "yes"}
+    conf.write_text(json.dumps(payload))
+    result = run_script(build)
+    assert result.returncode != 0
+    assert "QBOX_APOLLO_GPU_CONTROL" in result.stderr
+
+
+def test_qboxconf_selects_native_window_only_for_panthor(tmp_path: Path) -> None:
+    build, deploy, _, _ = create_tree(tmp_path)
+    conf = deploy / "nexios-image-apollo-qvp.qboxconf"
+    for suffix, control, native in [("gpu", "1", "0"), ("panthor", "1", "1"), ("panthor", "0", "0")]:
+        write_qboxconf(conf, build, {"dtb": f"apollo-qvp-{suffix}.dtb"})
+        payload = json.loads(conf.read_text())
+        payload["env"] = {"QBOX_APOLLO_GPU_CONTROL": control}
+        conf.write_text(json.dumps(payload))
+        output = subprocess.check_output(
+            ["bash", "-c", 'source scripts/run/qbox_qboxconf_common.sh; read_qboxconf_shell_assignments "$1"', "test", str(conf)],
+            cwd=ROOT, env={**os.environ, "YOCTO_BUILD_DIR": str(build)}, text=True,
+        )
+        assert f"QBOXCONF_GPU_NATIVE={native}" in output.splitlines()
