@@ -748,3 +748,59 @@ def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi, at
         check_view(smd_view, peripheral_view, apuid, smd)
         check_view(peripheral_view, "system_router", apuid, peripheral)
     check_view("ni_ap_direct", "ap_router", 0, peripheral)
+
+
+@pytest.mark.parametrize("direct", [False, True], ids=["full", "linux"])
+@pytest.mark.parametrize("enabled,native", [(False, False), (True, False), (True, True)])
+def test_tmex_control_topology(sources, enabled, native, direct):
+    env = {"QBOX_APOLLO_NUM_CPUS": "4"}
+    if direct:
+        env.update(LINUX_ENV)
+    if enabled:
+        env["QBOX_APOLLO_GPU_CONTROL"] = "1"
+    if native:
+        env["QBOX_APOLLO_GPU_NATIVE"] = "1"
+    entry = "apollo-qvp-linux.lua" if direct else "apollo-qvp-saturn-v.lua"
+    board = DESCRIPTOR.evaluate_modules(sources, entrypoint=entry, environment=env)
+    platform = DESCRIPTOR.plain_descriptor(board["descriptor"])
+    if direct:
+        assert platform["ap_time_limit"]["moduletype"] == "realtimelimiter"
+        assert platform["ap_time_limit"]["RTquantum_ms"] * 1_000_000 == platform["quantum_ns"]
+        assert "si_cl0_cmn_cyprus" not in platform
+        cmn = platform["ap_cmn_cyprus"]
+        assert cmn["moduletype"] == "host_cmn_cyprus"
+        assert cmn["ap_socket"] == {
+            "address": 0x100000000, "size": 0x10000000,
+            "priority": 0, "bind": "&ap_router.initiator_socket",
+        }
+        assert cmn["pmu_irq"]["bind"] == "&ap_gic.spi_in_17"
+        assert "target_socket" not in cmn
+    else:
+        assert "ap_time_limit" not in platform
+        assert "ap_cmn_cyprus" not in platform
+        assert platform["si_cl0_system_id"]["vc_present"] is enabled
+        assert "vc_present" not in platform["si_cl0_scr"]
+        for reset in ("ap_cold_reset_fanout", "apollo_system_reset_fanout"):
+            targets = platform[reset]["reset_out"]["bind"].split(";")
+            assert targets.count("&tmex_am.reset") == int(enabled)
+            if enabled:
+                assert targets.index("&tmex_am.reset") < targets.index("&ap_reset_gpio.reset_in")
+    if not enabled:
+        assert "tmex_am" not in platform
+        return
+    gpu = platform["tmex_am"]
+    assert gpu["panthor"] is native
+    assert gpu["dma"]["bind"] == "&ap_router.target_socket"
+    for bank in ("host_ap_dram1", "host_ap_dram2"):
+        assert platform[bank]["target_socket"]["bind"] == "&ap_router.initiator_socket"
+    for port, base, size in (("system", 0x650800000, 0x20000),
+                             ("pc", 0x650840000, 0x40000),
+                             ("rg", 0x6508C0000, 0x40000),
+                             ("aw", 0x650900000, 0x480000 if native else 0x20000)):
+        assert gpu[port + "_socket"] == {
+            "bind": "&ap_router.initiator_socket", "address": base, "size": size}
+    assert gpu["aw_irq"]["bind"] == "&ap_gic.spi_in_559"
+    assert gpu["system_irq"]["bind"] == "&ap_gic.spi_in_546"
+    for i in range(4):
+        assert gpu[f"pc_irq_{i}"]["bind"] == f"&ap_gic.spi_in_{558-i}"
+        assert gpu[f"rg_irq_{i}"]["bind"] == f"&ap_gic.spi_in_{550-i}"
