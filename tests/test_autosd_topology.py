@@ -52,8 +52,12 @@ def test_full_system_evaluates_bindings_and_cpu_ownership():
     assert nodes["platform.ap_router"]["group"] == "ap_compute"
     assert nodes["platform.ap_qemu_inst"]["group"] == "ap_compute"
     assert nodes["platform.ap_virtioblk_0"]["group"] == "vp"
-    assert any(edge["source"] == "platform.ap_cpu_0" and edge["target"] == "platform.ap_router"
-               and edge["kind"] == "tlm" for edge in graph["edges"])
+    # The AP reaches the RoS disk aperture through NI-710AE.
+    tlm = {(edge["source"], edge["target"]) for edge in graph["edges"] if edge["kind"] == "tlm"}
+    assert ("platform.ap_cpu_0", "platform.ni_ap_direct") in tlm
+    assert ("platform.ni_ap_direct", "platform.ni_ap_direct_peripherals") in tlm
+    assert ("platform.ni_ap_direct_peripherals", "platform.ap_router") in tlm
+    assert ("platform.ap_router", "platform.ap_virtioblk_0") in tlm
     assert any(edge["source"] == "platform.system_router" and edge["target"] == "platform.system_to_smd_nci"
                for edge in graph["edges"])
     for edge in graph["edges"]:
