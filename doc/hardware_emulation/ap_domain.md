@@ -514,12 +514,13 @@ legacy component를 이 경로에서 생성하는 것은 아니다. 따라서 �
 | MMIO | base `0x1C0000000`, size `0x08000000` | 128 MiB socket decode window; 전체 I/O Block 구현 면적을 뜻하지 않음 |
 | `pamax`, `sidsize` | 52, 32 | QVP model parameter |
 | `iidr`, `ato` | `0x720AE000`, false | QVP 설정값; silicon ID/모든 optional feature의 동일성 보증 아님 |
-| Event IRQ | `irq_eventq → ap_gic.spi_in_65` | SPI index 65 = architectural INTID 97 |
+| Event IRQ | `irq_eventq → ap_gic.spi_in_68` | SPI index 68 = architectural INTID 100 |
 | StreamID 선택 | valid RequestContext requester ID 우선, 없으면 `0x40` | 실제 RID propagation 여부가 isolation에 중요 |
 | Page-table/queue memory | `ap_router` | memory-backed STE/CD/table/queue 접근 |
 
-Reference DT의 `arm,smmu-v3`, 같은 base/size, `combined` interrupt SPI 65와
-`msi-parent`는 [Arm TF-A SMMU DT patch][smmu-dt-patch]에서 확인할 수 있다.
+[QVP DTSI][qvp-soc]는 FVP와 동일한 `combined` SPI 68을 사용한다.
+[QVP 보드 DTS][qvp-board]의 `iommu-map`과 `msi-map`은 16비트 PCI RID를
+각각 StreamID와 ITS DeviceID로 그대로 전달한다.
 다만 현재 SystemC Lua는 `irq_eventq`만 해당 SPI에 연결한다. 이 연결을
 Hardware의 PMU/RAS/GERROR/Secure interrupt 전체를 합친 배선이라고
 표현해서는 안 된다.
@@ -536,7 +537,7 @@ downstream으로 전달한다. CMDQ/EVTQ 처리와 fault record 경로도 존재
 
 | Traffic | 현재 배선 | 주의점 |
 | --- | --- | --- |
-| PCIe Root Complex bus master | `ap_gpex_0.bus_master → ap_smmu_lti00.upstream_socket → ap_router` | 기본 DMA translation 경로 |
+| PCIe Root Complex bus master | `ap_gpex_0.bus_master → ap_smmu_pmcg.upstream_2 → ap_smmu_lti00.upstream_socket → ni_ap_direct` | 기본 DMA translation 경로 |
 | AP CPU memory | CPU `mem → ap_router` | CPU MMU 사용; 이 SMMU를 통과하지 않음 |
 | PCIe EPC local master | `local_master → ap_router` | 별도 direct 경로; 모든 DMA가 SMMU 보호를 받는 것은 아님 |
 | Legacy PCIe IRQ test profile | RID propagation을 끄고 고정 SID 사용 | production path와 test profile을 구분 |
@@ -683,7 +684,8 @@ controller/PHY의 Saturn-specific TRM·실장 configuration도 확인되지 않�
 [cmn-model]: ../../hsoc-stack/tools/qbox-platform/systemc-components/host_cmn_cyprus/include/host_cmn_cyprus.h
 [router]: ../../hsoc-stack/tools/qbox/systemc-components/router/include/router.h
 [mmu-trm]: https://support.arm.com/documentation/109745/r0p1/Signal-descriptions/TCU-signals/TCU-Message-Signaled-Interrupt-interface-signals
-[smmu-dt-patch]: ../../arm-zena-css/yocto/meta-zena-css-bsp/recipes-bsp/trusted-firmware-a/files/fvp-rd-aspen/0040-feat-rdaspen-add-SMMU-node-to-device-tree.patch
+[qvp-soc]: ../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi
+[qvp-board]: ../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts
 [smmuv3]: ../../hsoc-stack/tools/qbox/systemc-components/smmuv3/include/smmuv3.h
 [vp-pcie]: ../../hsoc-stack/tools/qbox-platform/platforms/apollo/vp/ap_compute/pcie.lua
 [smmu-qemu-wrapper]: ../../hsoc-stack/tools/qbox-platform/qemu-components/arm_smmuv3/include/arm-smmuv3.h

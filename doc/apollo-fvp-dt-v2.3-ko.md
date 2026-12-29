@@ -105,12 +105,13 @@ SMMGW 로깅 서비스 탐색 실패 및 SEPROXY -140 메시지가 있었다.
 [apollo-qvp.dts](../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts)에서
 4코어 전용 `apollo-qvp.dtb`를 생성한다.
 [apollo-qvp.dtsi](../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi)는
-공통 Cfg2 구성을 `arm/apollo-fvp.dtsi`에서 가져와 QBox의 MHU, SMMU, SCMI 설정을 적용한다.
+QVP용 SoC 정의를 독립적으로 유지한다. MHU 주소와 SCMI 타임아웃은 QBox에 맞춘다.
 Yocto는 같은 DTB를 TF-A HW_CONFIG와 QBox 실행 설정에 사용한다.
 `PC_CPUS_COUNT`가 4가 아니면 DTB 선택을 중단한다.
 
-기본 4코어의 노드 수는 기존 Saturn-V 156개에서 FVP와 같은 89개로 바뀌었다.
-PCIe RC·EPC, GPIO, I²C, SPI, I²S·오디오, DMA, DesignWare UART는
+QVP의 기본 4코어 DTB는 FVP의 89개 노드에 PCIe RC와 EPC를 더한 91개 노드다.
+PCIe 호스트는 기본 활성화되며 EPC는 `QBOX_APOLLO_PCIE_EP_LOOPBACK=true`일 때 연결된다.
+GPIO, I²C, SPI, I²S·오디오, DMA, DesignWare UART는
 기본 Linux 장치 트리에서 제외했다. Saturn-V와 16코어 Linux DTS는 제거했고 QBox 모델은 유지했다.
 SCMI 공유 SRAM은 FVP와 같이 루트의 `/sram@180000`에 위치한다.
 
@@ -119,13 +120,15 @@ SCMI 공유 SRAM은 FVP와 같이 루트의 `/sram@180000`에 위치한다.
 | 모델 / 첫 compatible | Zena CSS Fixed Virtual Platform / arm,zena-css-fvp | Apollo QVP / arm,apollo-qvp | 소프트웨어에서 플랫폼 구분 |
 | SCMI MHU TX / RX | 0x40030000 / 0x40060000 | 0x40020000 / 0x40050000 | QBox가 SSC 페이지 없이 프레임을 직접 노출 |
 | CL1 MHU TX / RX | 0x400C0000 / 0x400F0000 | 0x400B0000 / 0x400E0000 | 동일한 64 KiB 차이 |
-| SMMUv3 combined SPI | 68 | 65 | QBox의 실제 IRQ 연결 |
+| SMMUv3 combined SPI | 68 | 68 | 상승 에지, GIC INTID 100 |
+| PCIe | Cfg2 기본 DT에 없음 | GPEX RC, 테스트용 EPC | QVP 전용 장치 |
 | SCMI 응답 대기 | 드라이버 기본값 | 1000 ms | 에뮬레이션 지연 허용 |
 
 QBox의 [메모리 모델](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/memory.lua),
 TF-A 및 OP-TEE에서 두 번째 DRAM 뱅크를 기존 0x20000000000의 2 GiB에서
 0x880000000의 22 GiB로 변경했다. Linux의 기본 `mem=4064M`은 유지한다.
-4코어 일반·캡슐 FIP의 HW_CONFIG와 배포된 `apollo-qvp.dtb`의
+
+PCIe 추가 전 4코어 일반·캡슐 FIP의 HW_CONFIG와 배포된 `apollo-qvp.dtb`의
 SHA-256은 `de2ebab9ceeea1baddedc9286698f7da8f4fd87768a1745f525931e3d9f102b2`이다.
 이전 4코어 DTB와 노드와 속성을 비교한 결과 차이는 0건이다.
 

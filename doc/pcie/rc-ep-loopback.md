@@ -18,10 +18,10 @@ root slot 1 아래에 EP PCI function을 연결한다. 기존 NIC/IRQ/bifurcatio
 - QEMU: `hsoc-stack/tools/qemu/hw/pci/qbox-pcie-ep.c` 및 PCI Meson 등록.
 - QBox: `hsoc-stack/tools/qbox/qemu-components/pci/qemu_pcie_epc/`,
   `qemu_pcie_test_ep/`의 libqemu-backed wrapper.
-- Platform: `hsoc-stack/tools/qbox-platform/platforms/apollo/hw-block/ap_compute.lua`,
-  `config.lua`, aggregate CMake 및 README.
+- Platform: `hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/pcie.lua`,
+  `vp/ap_compute/pcie.lua`, aggregate CMake 및 README.
 - Linux: `drivers/pci/controller/pcie-qbox-ep.c`, Kconfig/Makefile, DT binding,
-  `arch/arm64/boot/dts/arm/apollo-qvp.dts`, `arch/arm64/configs/apollo_qvp_defconfig`.
+  `arch/arm64/boot/dts/hsoc/apollo-qvp.dts`, `arch/arm64/configs/apollo_qvp_defconfig`.
 - Yocto: `meta-hsoc-bsp/recipes-test/pci-endpoint-selftest/` 및
   `meta-hsoc-auto-solutions`의 BSP package list.
 - Root tooling: `scripts/test/test_apollo_pcie_endpoint.sh`,
@@ -103,7 +103,32 @@ ID·parent를 확인한 뒤 제거하고 EPC 정지·configfs 정리를 수행�
 정리까지 성공해야 최종 PASS를 출력한다. RC ioctl의 무한 대기를 막기 위해
 host `timeout`을 사용하며, timeout은 PASS나 skip으로 처리하지 않는다.
 
-## 검증 결과
+## 2026-12-29 Cfg2 기본 DTB 재검증
+
+4코어 `apollo-qvp.dtb`를 사용했다. FIP의 HW_CONFIG와 배포 DTB가 바이트 단위로
+일치했다. QBox의 `systemc-mmu720ae` 설정에서 실제 이벤트를 생성하는 모듈은
+`smmuv3`다. PCIe의 16비트 RID가 SMMU StreamID 및 ITS DeviceID에 동일하게 매핑된다.
+
+| 시험 | 결과 | 관측 |
+| --- | --- | --- |
+| BSP 전체 부팅 | PASS | PCIe 루트 포트 4개, SMMUv3 초기화, `pfdi_misc` 포함 BSP 23개 통과, `NEXIOS_BSP_INITRAMFS_READY` |
+| Linux 단독 부팅, EP 루프백 | PASS | `0000:01:00.0`의 BAR 2개 시험, MSI 및 READ/WRITE/COPY 총 6개 통과. MSI 32벡터, IRQ 합계 0 → 47 |
+| EP 미매핑 주소 읽기 | PASS | RID `0x0100`, IOVA `0x12345000`과 `0x12346000`에서 각각 `F_TRANSLATION` 수신. SPI 68(INTID 100) 카운터 0 → 2 |
+| Linux 단독 부팅, 별도 NVMe 이미지 | PASS | `0000:04:00.0`의 IOMMU 그룹 유형 `DMA`. 128 KiB 직접 쓰기와 읽기 SHA-256 일치. TCU와 TBU2의 PMCG 트랜잭션 증가. ITS MSI-X 5벡터 합계 60 → 168 |
+
+오류 주입은 일반 kselftest가 끝난 뒤 별도로 수행했다. 격리한 QVP에서
+테스트용 사용자 프로세스가 EPC outbound 창을 읽었다. 접근이 차단되며 발생하는
+`SIGBUS`는 해당 프로세스에서만 처리했다. Linux 로그에서 SID, IOVA,
+`data read`, `Input address caused fault`를 확인했다. 이벤트 큐 주소에서
+RWA 힌트를 제외하고, 두 번째 레지스터 페이지의 소비자 포인터 갱신 시 IRQ를
+재평가해야 다음 이벤트도 전달된다.
+
+Linux 단독 BSP는 TF-A 서비스를 제공하지 않아 `pfdi_misc` 자가진단이 실패했다.
+루프백 결과와 전체 부팅 결과를 분리했다. 로그는
+`build/qbox-apollo-qvp/pcie-smmu-20261229/`의 `full/`, `verified/`,
+`verified.events`, `nvchecked/`에 있다.
+
+## 이전 검증 결과
 
 검증일: 2026-09-12. QVP cfg2, AP 4 CPU, `systemc-mmu720ae` backend.
 기존 `build/conf/`의 FVP 기본 설정을 유지하기 위해 빌드/실행에서 QVP를 명시했다.
