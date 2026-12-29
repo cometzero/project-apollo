@@ -721,7 +721,7 @@ def test_si_irq_contract_rejects_duplicate_binding(sources):
 @pytest.mark.parametrize("host_dmi", [False, True])
 @pytest.mark.parametrize("atu_dmi", [False, True])
 def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi, atu_dmi):
-    """Check against the TF-M css-aspen NCI ownership and address map."""
+    """Check against the v2.3 RSE NCI ownership and address map."""
     platform = DESCRIPTOR.plain_descriptor(
         DESCRIPTOR.evaluate_modules(
             sources, entrypoint="apollo-qvp-saturn-v.lua",
@@ -730,6 +730,8 @@ def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi, at
         )["descriptor"]
     )
     hipc_dmi = host_dmi and atu_dmi
+    assert platform["si_cl0_cpu_0"]["request_domain_id"] == 4
+    assert {platform[f"si_cl1_cpu_{i}"]["request_domain_id"] for i in range(4)} == {5}
     assert platform["host_si_atu"]["enable_dmi"] == hipc_dmi
     if hipc_dmi:
         assert platform["host_si_atu"]["secure_dmi_window"] == {1: 0x100000, 2: 0x17FFFF}
@@ -764,6 +766,8 @@ def test_host_ni710ae_atu_gates_keep_address_and_requester(sources, host_dmi, at
             assert device.get("output_secure", -1) == -1
             assert device["initiator_socket"]["bind"] == f"&{destination}.target_socket"
             assert device["apuid"] == apuid
+            alternate = (device.get("alt_domain"), device.get("alt_apuid"))
+            assert alternate == ((5, 34) if router.startswith("ni_si_") else (None, None))
             key = (device["nci"], device["apu_offset"])
             assert device.get("dual_pas_dmi", False) == (
                 host_dmi and router == "ni_ap_direct" and device["nci"] == "host_ni710ae_peripheral"
