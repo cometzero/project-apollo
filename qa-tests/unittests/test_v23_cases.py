@@ -47,6 +47,19 @@ def test_rasdaemon_requires_new_rows_and_matching_ffh_irq(monkeypatch):
             check(bad)
 
 
+def test_cpu_rasdaemon_matches_cper_fields_with_multiplicity():
+    record = ("Hardware error from ffa00000.ras-ffh", "(MPIDR): 0x81000100",
+              "error affinity level: 1", "error_info: 0x440007f")
+    output = "".join(f"{{{n}}}[Hardware Error]: {field}\n" for n in range(14) for field in record)
+    rows = [[0x81000100, 1, 0x440007f, 416]] * 14
+    ras.check_cpu_events(output, rows)
+    for index in range(4):
+        wrong = rows[0].copy()
+        wrong[index] = 0
+        with pytest.raises(AssertionError):
+            ras.check_cpu_events(output, [wrong, *rows[1:]])
+
+
 def test_cl1_expiry_requires_two_cleared_irqs_and_exclusive_routing(monkeypatch):
     case = load_case("si_cl1/devices/test_timer_irqs.py")
     output = "".join(f"SI_IRQ intid=36 hits={n} cause=3 clear=0 pending=0\n" for n in (1, 2))

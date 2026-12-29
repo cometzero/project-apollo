@@ -12,6 +12,7 @@ from scripts.run.qbox_validation.registry import canonical_matrix_path, resolve_
 from scripts.run.qbox_validation.result import normalize_profile_result
 from scripts.run.qbox_validation.types import Console, ConsoleSnapshot, EvaluationError
 from test_automation.checks.ap_reset import _check_firmware
+from test_automation.checks.ras import check_cpu_events, fresh_ras_rows, ras_snapshot
 
 
 PORT_NAMES = {Console.PRIMARY: "ap", Console.SI0: "si_cl0", Console.SI1: "si_cl1"}
@@ -102,6 +103,8 @@ def execute_profile(platform, profile_id: str, record_property: Callable | None 
     outputs = []
     initial = console_snapshot(manager)
     try:
+        if profile_id == "ras_cpu" and platform.target == "qbox":
+            before = ras_snapshot(manager, cpu=True)
         for index, step in enumerate(spec.steps):
             port = manager.get_port(PORT_NAMES[step.console])
             # The manager owns framing and its fresh log cursor. SI0 sampling
@@ -112,11 +115,18 @@ def execute_profile(platform, profile_id: str, record_property: Callable | None 
                 previous_completion = manager.command_completion_patterns.get(completion_key)
                 manager.command_completion_patterns[completion_key] = step.prompt_pattern
             timeout = step.timeout_s
-            # Host deadlines must allow guest sleep intervals under FVP emulation.
-            if profile_id in ("cpuidle", "ras_cpu", "pfdi-si-cl1") and platform.target == "fvp":
-                timeout = max(timeout, 900 if "__QBOX_RAS_REPEAT_START__" in step.command else 300)
+            # Ten guest sleeps and the CPER UART dump took 210 s on a busy QVP host.
+            if profile_id == "ras_cpu" and "__QBOX_RAS_REPEAT_START__" in step.command:
+                timeout = max(timeout, 900)
+            elif profile_id in ("cpuidle", "ras_cpu", "pfdi-si-cl1") and platform.target == "fvp":
+                timeout = max(timeout, 300)
             if (profile_id == "ras_cpu"
                     and "ts-ras-inject UncorrectableFatalCpuError" in step.command):
+                if platform.target == "qbox":
+                    rows = fresh_ras_rows(manager, before, 14, cpu=True)
+                    check_cpu_events("\n".join(outputs), rows)
+                    if record_property is not None:
+                        record_property("arm_events", len(rows))
                 outputs.append(_fatal_ras(manager, step.command))
                 continue
             try:

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Match fresh FFH interrupts and rasdaemon rows to Arm CPER records."""
 
+from collections import Counter
 import re
 import struct
 import time
@@ -60,3 +61,19 @@ def node_event(row):
     assert (revision, entries) == (1, 1) and 80 <= offset <= len(data) - 56, row
     index, status = struct.unpack_from("<I20xQ", data, offset)
     return component, index, severity.lower(), status
+
+
+def check_cpu_events(output, rows):
+    events = parse_cper(output)
+    assert len(events) == len(rows) == 14, (events.keys(), len(rows))
+    expected = []
+    for record in events.values():
+        assert "Hardware error from ffa00000.ras-ffh" in record, record
+        fields = []
+        for label in ("(MPIDR)", "error affinity level", "error_info"):
+            values = set(re.findall(re.escape(label) + r": (0x[\da-fA-F]+|\d+)\b", record))
+            assert len(values) == 1, record
+            fields.append(int(values.pop(), 0))
+        expected.append(tuple(fields))
+    assert all(int(row[3]) > 0 for row in rows), rows
+    assert Counter(tuple(map(int, row[:3])) for row in rows) == Counter(expected), (rows, expected)
