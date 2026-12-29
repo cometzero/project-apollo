@@ -27,8 +27,13 @@ AP 명령 경계, SCP CLI, Zephyr 프롬프트, SSH 및 리포트 판정은 공�
 | Linux 종료 | [Linux와 RSE 종료 메시지, 호스트 실행기 종료 및 QVP AP 전원 상태](#cfg2-linux-shutdown) |
 | BlueChi | localrootfs와 nginx 수명 주기 및 HTTP. 최초 nginx 실행에는 외부 이미지 레지스트리 연결 필요 |
 | PSA | Crypto, PS, ITS, IAT 각각의 반환 코드와 합계. 선택 패키지 IAT 미포함 시 해당 항목만 SKIP |
-| SCP | UART에서 SBISTC 1회 및 3회 실행, 잘못된 CLI 인자 응답 |
+| SCP | [SBISTC](tests/si_cl0/safety/test_sbistc.py) 1회 및 3회 실행마다 FMU 노드 32개의 매핑과 중복·누락, 잘못된 CLI 인자 응답 |
+| AP PFDI | [오류 전파](tests/ap/safety/test_primary_pfdi.py) 시작 후 새로 기록된 CPU0~3 EQ_FAIL과 DEADLCK 부재 확인 |
 | DICE | 두 머신의 BCC와 클라이언트 오류 처리. QBox 호스트 별칭을 쓰는 추가 복호화 데모는 QVP 전용 |
+
+SCP의 `test sbistc`는 설정된 16개 코어 번호 각각에 대해 FMU에 두 종류의 오류를 직접 주입한다.
+AP 4코어의 PFDI에서는 TF-A가 SBISTC에 FAIL을 쓴다. watchdog 만료는
+[별도 모델 시험](../doc/plan/apollo-qvp-v2.3-design-audit-ko.md#sbistc-results)으로 확인한다.
 
 ## Cfg2 SMCF Box 1
 
@@ -39,6 +44,17 @@ AP 명령 경계, SCP CLI, Zephyr 프롬프트, SSH 및 리포트 판정은 공�
 인덱스 0~11의 8비트 값 12개를 한 번씩 출력해야 한다.
 두 주기 사이에 각 소스에서 최소 한 값이 변해야 한다. 시험 리포트의 MGI별 속성은
 달라진 값의 개수다. 시험 종료 시 들어올 때의 출력 상태로 복원한다.
+
+QVP Product에서 `test_smcf_survives_cpu0_idle`은 부팅부터 수집한 SCP 로그를 읽는다.
+AP ATU 확인 표식 뒤에 MGI 0~4가 각각 한 번 시작하고, CPU0의 OFF→ON이 실제로
+관찰되며, MGI 정지나 재시작이 없어야 한다. 이 검사는 SYSTOP 전환을 유도하지 않는다.
+검사 시점까지의 캐시 갱신 오류 수를 `smcf_refresh_errors`로 따로 기록한다.
+전원 전환 중 수집 유지 여부와 개별 DMA 프레임의 유효성은 별도로 판정한다.
+
+[System Telemetry](tests/ap/devices/test_system_telemetry.py)의
+`test_04_independent_de_publication`은 `sensor_max`와 `sensor_avg`를 번갈아 중지한다.
+중지한 DE는 읽기가 거부되고 다른 DE의 타임스탬프는 두 번 갱신돼야 한다.
+재개 후에는 두 DE의 갱신을 확인하고 종료 시 인스턴스와 DE를 비활성화한다.
 
 QVP의 [SCP 서비스](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/module/smcf_service/src/mod_smcf_service.c)는
 소스별 캐시를 계속 갱신한다. 디버그 출력은 1초에 최대 한 번, 다섯 소스가 모두
@@ -69,8 +85,15 @@ SCP CLI 실행 중에는 이벤트 큐가 정지하므로 수동 시험에서도
 대기 중인 기록은 SCP 타이머 기준 10 ms마다 한 건씩 전달을 재시도한다.
 큐가 가득 차면 새 기록의 저장 실패를 보고한다. 연속 1,000회 동안 버퍼가 사용 중이면
 남은 기록 수를 오류로 보고하고 대기열을 비운다. 비정정 오류와 SI GIC는 이 큐를 사용하지 않는다.
-Linux는 같은 CPER 출력을 생략할 수 있다. IRQ 횟수는 알림 전달의 증거이며
-CPER 10건의 내용이나 rasdaemon의 데이터베이스 저장 건수를 보장하지 않는다.
+Linux는 같은 CPER 출력을 생략할 수 있다. QVP Product에서는 IRQ 외에
+[rasdaemon 기록](test_automation/checks/ras.py)도 비교한다. 각 주입 직전의
+`non_standard_event` 최대 ID보다 큰 행만 읽는다. 한 번에 CE 10건을 요청하면
+INTID 90 증가량과 새 행이 모두 10이어야 한다. 각 행의 Arm RAS node GUID와
+syndrome 오프셋을 확인하고 GIC 레코드 1, corrected, ERRSTATUS를 검사한다.
+DB 조회는 읽기 전용이다. SQLite 조회는 쓰기 트랜잭션 종료를 최대 30초 기다리고,
+비동기 저장 확인에는 120초를 허용한다. [QVP 제품의 rasdaemon](../hsoc-stack/yocto/meta-hsoc-auto-solutions/recipes-support/rasdaemon/rasdaemon_%.bbappend)은
+조회 중에도 오류를 저장할 수 있도록 쓰기 연결에 5초의 잠금 대기 시간을 설정한다.
+행이 누락되면 `journalctl -u rasdaemon`에서 `sqlite: error = 5`를 확인한다.
 
 ## Cfg2 SI GIC-720AE RAS
 
@@ -90,8 +113,49 @@ SPI UE에서는 SCP가 ICERRR 검사 전에 복구 시작 메시지를 남긴다
 `handle_gict_record failed`를 검사하고 AP UART에서 같은 이벤트 번호의 새 Linux
 CPER에 `recoverable`, GIC, 레코드 번호 2가 모두 있어야 통과한다.
 Linux가 같은 심각도의 CPER 출력을 5초에 두 번으로 제한하므로 SPI UE를
-다른 UE보다 먼저 실행한다. 다른 오류의 Linux 전달은 이 시험의 필수 조건에 포함되지 않는다.
+다른 UE보다 먼저 실행한다. QVP에서는 그 밖의 GIC 오류도 INTID 90과 DB의
+component, 레코드 번호, 심각도, ERRSTATUS를 검사한다. SI SGI UE 직후에는
+`pfdi get-status 0`부터 `3`까지 요청해 각 CL1 코어의 작업 스레드가 응답하는지 확인한다.
 이 시험은 펌웨어의 진단·복구 경로를 검사한다. 실제 RAM 손상이나 오류 복구 시간은 측정하지 않는다.
+
+### QVP Product의 오류 전달 경계
+
+| 자극 | 확인하는 경로 |
+|---|---|
+| [AP CPU](tests/ap/safety/test_cpu_ras.py) CE·DE | 치명 오류를 주입하기 전에 INTID 89의 증가량과 `arm_event` 새 행 14건을 확인한다. Linux CPER마다 MPIDR, affinity, error_info와 DB의 각 조합별 건수가 일치해야 하고, context가 비어 있으면 실패한다. |
+| [AP GIC FMU, R82AE](tests/si_cl0/safety/test_ras_injection.py) | FMU 직접 주입은 ERI, R82AE CE·DE는 FHI와 SCP 레코드를 확인한다. 각 주입 직후 INTID 90과 `non_standard_event`가 증가하지 않아야 한다. R82AE의 SCP SRAM CPER는 이 DB에 전달되지 않는다. |
+| CMN HN-S·HN-I | NS는 SCP 상태, 새 Linux CPER와 DB의 vendor-defined 레코드 0을 비교한다. Root는 Linux에 전달되지 않아야 한다. 직전 SSU가 ERRC이면 FHI 후에도 ERRC 유지 통지가 필요하다. 나머지는 ERRN과 비치명 통지를 요구한다. |
+| [콜드 리셋](tests/si_cl0/safety/test_ras_cold_reset.py) | 재부팅·로그인과 리셋 전 CPER 완성도를 구분한다. CMN NS는 `fatal_cper`, AP GIC는 `pre_reset_cper`를 JUnit XML과 `results.json`에 남긴다. AP GIC의 복구 가능한 UE도 SCP 정책상 콜드 리셋을 요청한다. |
+
+## Cfg2 SI CL1 타이머와 워치독
+
+QVP Product의 [CL1 셸 진단](../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/si_irq.c)을
+[두 시험](tests/si_cl1/devices/test_timer_irqs.py)으로 실행한다. `qa-tests/`에서 다음과 같이 실행하면
+NI 설정, AP와 CL1 간 통신 및 SI GIC의 출력 View도 같은 부팅에서 확인할 수 있다.
+
+```sh
+QBOX_APOLLO_FULL_SI_NI_TRACE=true \
+QBOX_APOLLO_FULL_SI_GIC_MULTIVIEW_TRACE=true \
+QBOX_APOLLO_FULL_SI_GIC_MULTIVIEW_TRACE_LIMIT=1048576 \
+python3 -m pytest --platform=apollo-qvp --image=product --boot-timeout=2700 \
+    tests/rse/boot/test_ni710_nci_discovery.py tests/si_cl1/devices/test_timer_irqs.py \
+    tests/si_cl1/network/test_hipc_network.py::test_hipc_qvp_startup \
+    tests/si_cl1/network/test_hipc_network.py::test_hipc_si_requesters \
+    tests/si_cl1/network/test_hipc_network.py::test_hipc_linux_stack \
+    tests/si_cl1/network/test_hipc_network.py::test_hipc_bidirectional_ping \
+    tests/si_cl1/devices/test_kernel_shell.py
+```
+
+- `si_irq timer`는 SYSCLK 비교 레지스터를, `si_irq ws0`는 워치독 오프셋을 설정한다.
+  각각 두 번 만료되며 ISR이 읽은 제어 레지스터는 INTID 33에서 5, INTID 36에서 3이어야 한다.
+  매번 비활성화 후 원인과 pending이 모두 0인지 검사한다. WS1 리셋은 범위에서 제외한다.
+- GIC 추적을 켜면 각 명령 직전의 로그 위치부터 View2의 상승·하강 두 쌍만 허용한다.
+  UART와 플랫폼 표준 출력이 따로 갱신되므로 셸 응답을 받은 뒤 최대 15초간 네 전이를 기다린다.
+  추적 한도에는 부팅 중에 발생하는 다른 SPI도 포함된다. 기록이 끊기면 시험이 실패한다.
+  추적이 꺼져 있으면 ISR은 검사하고 View는 `NOT_RUN`으로 기록한다. FVP는 전용 명령이 없어 SKIP한다.
+- NI 추적을 켜면 SMD와 Peripheral 두 게이트에서 요청자 32, HIPC 범위의 34,
+  두 ID의 공유 DMI 허가를 모두 검사한다. 이 시험에는 기본 DMI 설정이 필요하다.
+  정책 변경과 거부 경계, FMU 전달은 QBox의 `host_ni710ae_cfg2-tests`에서 따로 검사한다.
 
 ## Cfg2 UEFI Secure Boot
 
@@ -180,6 +244,33 @@ FVP에서는 Linux 종료 시 Platform Fault Detection Application이 중지된 
 AP 전원이 내려가기 전에 온라인 감시 타임아웃이 기록될 수 있다. 이 구간은
 전원 재인가 이후의 OoR 결과 거부와 분리해 보고한다.
 
+## Cfg2 TFP
+
+QVP Product의 [CPU RAS 시험](tests/ap/safety/test_cpu_ras.py)은 마지막에
+치명적 오류를 주입해 AP를 재부팅한다. 같은 이미지로 두 번 실행해 일반 UC와
+TFP를 구분한다. 두 실행은 서로 다른 결과 디렉터리를 사용한다.
+
+```bash
+cd qa-tests
+python3 -m pytest --platform=apollo-qvp --image=product tests/ap/safety/test_cpu_ras.py
+python3 -m pytest --platform=apollo-qvp --image=product --qvp-tfp-ierr=16 tests/ap/safety/test_cpu_ras.py
+```
+
+`--qvp-tfp-ierr`는 주입 태스크의 코어 이동을 고려해 네 AP 코어에 같은
+5비트 원시값을 설정한다. 이 세션의 레코드 1 UC에만 적용되며 CE·DE는
+그대로 실행한다. `16`이면 주입 이후 TF-A와 SCP에서 각각 한 번씩
+`0x6000101a`와 `AXIS_BRIDGE`가 나와야 한다. SCP의 오류 해제 후 값은
+0이어야 한다. 옵션을 생략하면 SCP의 일반 UC 상태는 `0x60000000`에서
+0으로 바뀌며 TFP 진단이 나오지 않아야 한다.
+두 실행 모두 SError, SSU ERRC, RSE 응답, U-Boot, Linux 부팅과 재로그인을 확인한다.
+재기동 후 TF-A의 네 코어 OoR 성공 기록, SCP의 PFDI 보고 거부 및 감시 만료
+여부도 검사한다. 반복 주입 10회에 한해 호스트 대기 한도는 900초다.
+게스트에서 주입 간격과 반복 횟수는 유지한다.
+
+v2.3 펌웨어는 4~16을 해석하고 0~3 및 17~31을 미정의로 처리한다.
+[Arm 설계 표](../arm-zena-css/documentation/topics/design/tfp.md#L79)의
+0~12와 차이가 있다. 이 시험은 QVP의 합성 오류 전달과 펌웨어 해석을 검증한다.
+
 ## Cfg2 Podman
 
 Arm v2.3의 [컨테이너 시험](../sw-ref-stack/test_automation/tests/test_baremetal_demos/test_container_engine.py)을
@@ -231,10 +322,19 @@ Arm v2.3의 `test_baremetal_demos/test_hipc_baremetal.py` 10개 항목을 Produc
 - [통신 시험](tests/si_cl1/network/test_hipc_network.py)에서 SI remoteproc과 RPMsg 모듈,
   `ethsi1`, `brsi1`, 경로를 확인한다. AP(`192.168.1.2`)와 CL1(`192.168.1.1`)에서
   양방향 ping과 `iperf2`·`zperf` 송수신 결과를 대조한다.
+- QVP Product의 추가 시험 `test_hipc_qvp_startup`은 CL1의 PFDI와 네트워크 준비,
+  RPMsg 연결, AP의 `ptp4l@ethsi1` 활성 상태, OVS `brsi1`의 VLAN 200과
+  `ethsi1` 포트의 `native-tagged` 모드를 확인한다. 실행 중인 `ptp4l`이
+  `-S`와 `-i ethsi1`을 사용하며 `systemd-timesyncd`가 비활성인지 검사한다. 시계 동기와 링크 복구는
+  [gPTP 시험](#cfg2-gptp)에서 따로 확인한다.
 - UDP는 100 Kbit/s 설정으로 3초간 1024·1200·1438·1472바이트를 보내고 1438바이트는
   2·4개 동시 스트림도 실행한다. 손실과 순서 오류는 허용하지 않는다. 2500바이트는
   IPv4 재조립이 꺼진 CL1의 수신 성공을 요구하지 않으며 AP 송신 후 커널 오류와 ping 응답을 확인한다.
 - TCP는 AP에서 8 MiB를 보내고 역방향은 CL1에서 1초간 보낸다. 양쪽에서 완료를 확인한다.
+  QVP의 AP 송신 기한은 게스트 기준 600초다. 전송 중 메일박스 송신 큐가
+  가득 차거나 virtqueue 알림 전송에 실패하면 시험도 실패한다.
+  QBox AP UART에서 명령별 종료 코드 뒤에 구분자를 둔다. 커널 로그가
+  같은 줄에 이어지더라도 명령의 실제 종료 코드를 판독할 수 있다.
   에뮬레이터의 전송률은 실물 성능 기준으로 쓰지 않는다.
 - `test_hipc_bidirectional_ping`은 양쪽 모델에서 방향별로 응답 10개를 확인한다.
   QVP는 CL1의 `kernel uptime`으로 1초 간격 9회와 UART 왕복에 걸린 시간이 9초 이상
@@ -302,6 +402,8 @@ CPU의 DMI 접근과 버퍼 안의 후속 전송은 관찰할 수 없다. 이 �
   warm reset 비트가 모두 확인된 경우에만 TF-A의 기존 증거 재사용 메시지로
   세션을 중단하지 않는다. 이 재부팅은 새 콜드 부팅 측정으로 집계하지 않는다.
 - PFDI는 v2.3의 FMU `CRI`와 CL1의 `result failed (cpuN, err=1)` 형식을 인식한다.
+  QVP의 CL1 셸은 인터럽트로 입력을 받고 동기식으로 출력한다. 통계가 출력돼도
+  새 셸 프롬프트가 없으면 명령 완료로 판정하지 않는다.
   강제 오류가 발생한 CPU 번호와 오류 값이 일치해야 한다.
 
 아래는 최초 QVP 이식 시점의 기록이다. 최신 실행 결과는 각 실행 디렉터리의
@@ -651,6 +753,60 @@ RSE가 인증한 LLRAM을 공유한다. 독립 Zephyr 실행에서만 파일을 
 빌드 ID가 같으면 배너만으로 실행 버전 전환을 구분할 수 없다. 전환 검증에는
 두 버전의 CL1 ELF 진입 주소가 같은지 먼저 확인하고, 이전 RSE·AP 플래시와 새 버전의
 캡슐 디스크, SI 바이너리 및 ELF를 전용 배포 디렉터리에 조합한다.
+
+### FWU 복귀와 거절
+
+`test_deployed_capsule_certificate`는 모델을 시작하지 않고 현재 공개 인증서가
+U-Boot와 두 캡슐에 모두 포함되는지 검사한다. 서명 인증 결과는 실제 캡슐 시험의
+U-Boot 로그로 확인한다.
+
+`test_trial_reset_fwu`는 전체 갱신 직후 Trial B의 U-Boot 자동 부팅을 중단한다.
+`ExitBootServices` 전에 `reset`을 실행한 뒤 RSE와 TF-A가 A → B → A 순으로
+부팅했는지 확인한다. Linux에서 원래 버전과 최저 버전을 대조하고 갱신을 시도한
+다섯 항목의 실패 상태 1을 검사한다. AP만 재시작하는 `reset -w`는 별도 시험이다.
+
+`test_reject_old_bl2_fwu`는 전용 빌드 디렉터리의 `reject.cap`이 있어야 실행한다.
+기본 배포물에서는 모델을 띄우기 전에 SKIP한다. 전용 EFI 디스크에도 같은 파일이
+있어야 한다. 먼저 전체 갱신을 수락해 B에서 Regular 부팅을 확인한다. 다음 캡슐의
+BL2만 최저 버전보다 낮아야 한다. B가 유지되고 다섯 버전과 최저 버전이 그대로이며
+BL2의 마지막 시도 상태가 3인지 확인한다.
+
+QVP에서는 각 Regular 부팅 뒤 RSE와 AP 플래시 각각의 메타데이터 사본 두 개가
+CRC와 내용 검사를 통과해야 한다. 런처가 쓰기 가능한 플래시에 적용하는
+`QBOX_RDASPEN_FLASH_DEFER_FLUSH_INTERVAL=1`을 유지한다. 상태 확인 전에 프로세스를
+강제로 종료하거나 쓰기 지연을 늘리면 모델이 읽는 값과 파일이 다를 수 있다.
+
+Cfg2 QVP 제품 빌드가 끝나면 프로젝트 루트에서 다음과 같이 별도 디스크를 만든다.
+기존 배포 디렉터리 안의 서명된 BL2와 Yocto가 설치한 EDK2 생성 도구를 사용한다.
+
+```sh
+set -eu
+d="$PWD/build/tmp/deploy/images/apollo-qvp"
+work="$PWD/build/tmp/work/apollo_qvp-poky-linux"
+staging=$(mktemp -d "$PWD/build/qbox-apollo-qvp/fwu-XXXXXX")
+alt="$staging/tmp/deploy/images/apollo-qvp"
+mkdir -p "$alt"
+ln -s "$work" "$staging/tmp/work"
+ln -s "$PWD/build/tmp/sysroots-components" "$staging/tmp/sysroots-components"
+disk=efi-capsule-update-disk-image-apollo-qvp.img
+for path in "$d"/*; do
+    case "${path##*/}" in
+        "$disk"|*.key|reject.cap|nexios-image-apollo-qvp.qboxconf) continue ;;
+    esac
+    ln -s "$path" "$alt/"
+done
+cp -L "$d/nexios-image-apollo-qvp.qboxconf" "$d/$disk" "$alt/"
+jq --arg old "$d/rse-fw/bl2_signed.bin" \
+    '(.Payloads[] | select(.Component == "BL2").Payload) = $old' \
+    "$d/efi-capsule-image.img.json" > "$staging/reject.json"
+tool="$work/full-uefi-capsule-fvp-rd-aspen/1.0/recipe-sysroot-native/usr/bin/edk2-BaseTools/BinWrappers/PosixLike/GenerateCapsule"
+PYTHON_COMMAND=/usr/bin/python3 "$tool" -e -j "$staging/reject.json" \
+    --capflag PersistAcrossReset -o "$alt/reject.cap"
+mcopy -i "$alt/$disk@@512" "$alt/reject.cap" ::/
+python3 -m pytest -c qa-tests/pyproject.toml --platform=apollo-qvp --image=product \
+    --build-dir="$staging" --boot-timeout=2400 --run-dir="$staging/results" \
+    qa-tests/tests/ap/security/test_fwu.py::test_reject_old_bl2_fwu
+```
 
 ## QVP 선택형 Cfg4 GPU 제어 시험
 
