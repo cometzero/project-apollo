@@ -333,7 +333,20 @@ def test_si_cl1_gic_hipc_and_ordered_reset(sources):
     evaluate_contract(sources, '''
 dofile("./apollo-qvp-saturn-v.lua")
 local gic = platform.si_cl1_gic
-assert(gic.num_cpus == 4 and gic.num_spi == 128)
+assert(gic.num_cpus == 4)
+for _, backend in ipairs({platform.si_cl0_gic, gic}) do
+    assert(backend.gic720ae and backend.has_multi_view)
+    assert(backend.num_spi == 960 and backend.num_espi == 1024 and backend.num_eppi == 64)
+end
+assert(platform.si_cl0_timer_cntctl.timer_frames == 2)
+assert(platform.si_cl1_timer_cntbase.target_socket.address == 0x2a7a0000)
+assert(platform.si_cl1_watchdog.control.address == 0x2a780000)
+assert(platform.si_cl1_watchdog.refresh.address == 0x2a790000)
+assert(platform.si_cl1_watchdog.ws1.bind == "&host_reset_ctrl.si_cl1_watchdog_reset")
+assert(platform.si_cl1_timer_bridge.target_socket.address == 0x2a6f0000)
+assert(platform.si_cl1_timer_bridge.target_socket.size == 0xc0000)
+assert(platform.si_cl1_timer_bridge.initiator_socket.bind == "&si_cl0_router.target_socket")
+assert(platform.si_gic_multiview.espi_count == gic.num_espi)
 local views = platform.si_gic_multiview
 assert(views.view2_redists.address == 0x30260000 and views.view2_redists.size == 4 * 0x20000)
 assert(views.view2_redists.bind == "&si_cl1_router.initiator_socket")
@@ -414,8 +427,8 @@ local count = tonumber(os.getenv("QBOX_APOLLO_NUM_CPUS"))
 local gic = platform.ap_gic
 local views = platform.ap_gic_multiview
 assert(gic.num_cpus == count)
-assert(views.ras_fault.bind == "&si_cl0_gic.spi_in_316")
-assert(views.ras_error.bind == "&si_cl0_gic.spi_in_317")
+assert(views.ras_fault.bind == "&si_gic_multiview.spi_in_316")
+assert(views.ras_error.bind == "&si_gic_multiview.spi_in_317")
 assert(views.fmu_error_socket.bind == "&ap_gic_fmu.error_socket")
 local fmu = platform.ap_gic_fmu
 assert(fmu.target_socket.address == 0x20000D2500000 and fmu.target_socket.size == 0x10000)
@@ -593,6 +606,8 @@ def test_full_composition_runs_board_address_validation(sources):
 SI_IRQ_CONTRACT = '''
 dofile("./apollo-qvp-saturn-v.lua")
 local expected = {
+    {"si_cl1_timer_cntbase", "irq", 1, 33},
+    {"si_cl1_watchdog", "ws0", 1, 36},
     {"si_cl0_timer_cntbase", "irq", 0, 34},
     {"si_cl0_watchdog", "ws0", 0, 37},
     {"si_cl0_uart", "irq", 0, 40},
@@ -631,15 +646,15 @@ for _, route in ipairs(expected) do
     local controller = "si_cl" .. route[3] .. "_gic"
     local index = route[4] - 32
     assert(index >= 0 and index < platform[controller].num_spi)
-    local target = "&" .. controller .. ".spi_in_" .. index
+    local target = "&si_gic_multiview.spi_in_" .. index
     assert(not owners[target], "duplicate SI SPI: " .. target)
     owners[target] = true
     assert(platform[route[1]][route[2]].bind == target, "SI IRQ mismatch: " .. route[1])
 end
 local watchdog = platform.ap_ns_watchdog_ws1_fanout.signal_out.bind
-assert(watchdog == "&ap_gic.spi_in_51;&si_cl0_gic.spi_in_289")
-assert(not owners["&si_cl0_gic.spi_in_289"])
-owners["&si_cl0_gic.spi_in_289"] = true
+assert(watchdog == "&ap_gic.spi_in_51;&si_gic_multiview.spi_in_289")
+assert(not owners["&si_gic_multiview.spi_in_289"])
+owners["&si_gic_multiview.spi_in_289"] = true
 -- Check every actual SI SPI binding, including fanout entries.
 local seen = {}
 local function scan(value)
@@ -647,7 +662,8 @@ local function scan(value)
     for key, child in pairs(value) do
         if key == "bind" and type(child) == "string" then
             for target in child:gmatch("[^;]+") do
-                if target:match("^&si_cl[01]_gic%.spi_in_%d+$") then
+                assert(not target:match("^&si_cl[01]_gic%.spi_in_%d+$"), "direct backend SPI: " .. target)
+                if target:match("^&si_gic_multiview%.spi_in_%d+$") then
                     assert(owners[target], "unexpected SI SPI: " .. target)
                     assert(not seen[target], "duplicate SI binding: " .. target)
                     seen[target] = true
@@ -683,9 +699,9 @@ def test_si_irq_connections(sources, external_vmcu):
 
 
 @pytest.mark.parametrize(("device", "target"), [
-    ("si_cl1_uart", "&si_cl1_gic.spi_in_8"),
+    ("si_cl1_uart", "&si_gic_multiview.spi_in_8"),
     ("si_cl1_uart", "&si_cl0_gic.spi_in_7"),
-    ("si_cl0_vmcu_spi", "&si_cl0_gic.spi_in_12"),
+    ("si_cl0_vmcu_spi", "&si_gic_multiview.spi_in_12"),
     ("si_cl0_vmcu_spi", "&si_cl1_gic.spi_in_11"),
 ])
 def test_si_irq_contract_rejects_wrong_index_or_owner(sources, device, target):
@@ -696,7 +712,7 @@ def test_si_irq_contract_rejects_wrong_index_or_owner(sources, device, target):
 
 
 def test_si_irq_contract_rejects_duplicate_binding(sources):
-    mutation = 'platform.unexpected_irq = {bind = "&si_cl1_gic.spi_in_7"}\n'
+    mutation = 'platform.unexpected_irq = {bind = "&si_gic_multiview.spi_in_7"}\n'
     body = SI_IRQ_CONTRACT.replace('local expected = {', mutation + 'local expected = {', 1)
     with pytest.raises(DESCRIPTOR.DescriptorError, match="duplicate SI binding"):
         evaluate_contract(sources, body)
