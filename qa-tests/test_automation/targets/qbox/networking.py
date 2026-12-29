@@ -168,10 +168,11 @@ class QBoxNetworkManager(BaseNetworkManager):
         # while eval preserves the login shell's syntax (including Bash <<<).
         wire = (f"printf '\\n%s%s\\n' '__QBOX_BEGIN_' '{nonce}'; "
                 f"( eval {shlex.quote(command)} ); __qbox_rc=$?; "
-                f"printf '\\n%s%s:%d\\n' '__QBOX_END_' '{nonce}' \"$__qbox_rc\"\n")
+                f"printf '\\n%s%s:%d:\\n' '__QBOX_END_' '{nonce}' \"$__qbox_rc\"\n")
         cursor = len(self.read_log("ap"))
         self._write("ap", wire.encode(), deadline)
-        pattern = re.compile(rf"(?ms)^{begin}\n(.*?)^{end}:(\d+)\s*$")
+        # printk may write between the exit status and the UART newline.
+        pattern = re.compile(rf"(?ms)^{begin}\n(.*?)^{end}:(\d+):")
 
         def completed(text):
             match = pattern.search(text)

@@ -85,6 +85,18 @@ def test_ap_command_uses_live_shell_output_and_real_nonzero_exit(manager):
     assert record["output"] == "LIVE RESPONSE"
 
 
+@pytest.mark.parametrize("status", [0, 124])
+def test_ap_exit_code_before_interleaved_kernel_log(manager, status):
+    def shell(payload):
+        output = subprocess.check_output(["bash", "-c", payload.decode()], timeout=2)
+        append(manager, "ap", output.decode().rstrip("\n") + "virtio_rpmsg_bus virtio6: message\n")
+
+    with uart_peer(manager, "ap", shell):
+        result = manager.execute_command_with_prompt_capture(
+            manager.get_port("ap"), f"echo result; exit {status}", timeout=2)
+    assert result == (status, "result")
+
+
 def test_ap_echo_and_stale_pass_cannot_complete_command(manager):
     append(manager, "ap", "__QBOX_BEGIN_old\nPASS\n__QBOX_END_old:0\n")
     with uart_peer(manager, "ap", lambda payload: append(manager, "ap", payload.decode())):
