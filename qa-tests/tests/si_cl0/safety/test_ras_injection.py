@@ -7,27 +7,35 @@ import time
 import pytest
 
 from test_automation.checks.profiles import run_ap_command
-from test_automation.checks.ras import parse_cper
+from test_automation.checks.ras import fresh_ras_rows, node_event, parse_cper, ras_snapshot
 
 pytestmark = [pytest.mark.domain("si_cl0"), pytest.mark.category("safety"),
               pytest.mark.image("product-only")]
 
 
 @pytest.fixture
-def inject(session_manager, monkeypatch):
+def inject(session_manager, monkeypatch, platform_base_obj, record_property):
     port = session_manager.get_port("si_cl0")
 
-    def run(args, completion, *, error=None):
+    def run(args, completion, *, error=None, records=None):
         # The handler can run after Ctrl-D. Match only new output from this CLI session.
         command = "einj -h" if args == "-h" else f"einj -ip {args}"
         monkeypatch.setitem(session_manager.command_completion_patterns, (port, command),
                             rf"{completion}|CONSOLE ERROR:|parse_cli_params failed")
         timeout = 180 if "-iterations 10" in command else 120 if args.startswith("gic -scope si") else 30
+        monitor = platform_base_obj.target == "qbox" and records is not None
+        if monitor:
+            before = ras_snapshot(session_manager)
         rc, output = session_manager.execute_command_with_prompt_capture(port, command, timeout=timeout)
         assert rc == (1 if error else 0) and re.search(completion, output), output
         if error:
             assert f"CONSOLE ERROR: {error}" in output, output
             assert "fault received:" not in output and "GIC event processing" not in output, output
+        if monitor:
+            rows = fresh_ras_rows(session_manager, before, len(records))
+            events = [node_event(row) for row in rows]
+            assert events == list(records), (events, records)
+            record_property("si_ffh_events", len(events))
         return output
 
     return run
@@ -77,6 +85,14 @@ PPI_UE = "PPI_ERROR PPI RAM error received; handling recovery"
 PPI_SGI = "PPI_ERROR reports SGI generation error; no recovery required"
 
 
+def _gic_event(component, kind):
+    ce = {"0 -subcomp 1": 1, "0 -subcomp 0": 3, "0 -subcomp 3": 5,
+          "0 -subcomp 2": 7, "1": 7, "2": 25, "3": 25, "4": 25}[component]
+    # ITS and distributor/redistributor records differ in SERR and UET.
+    status = (0x46000106, 0x64200106) if ce == 25 else (0x46000107, 0x64300107)
+    return 4, ce + kind, ("corrected", "recoverable")[kind], status[kind]
+
+
 @pytest.mark.parametrize("component,ce,ue", [
     ("0 -subcomp 1", SPI_CE, "SPI_ERROR record received; handling recovery"),
     ("0 -subcomp 0", "ERR3 SGI RAM CE: No GIC recovery action is required",
@@ -96,7 +112,8 @@ def test_si_gic_ras(inject, component, ce, ue, kind, session_manager):
     expected = ue if kind else ce
     if kind and component == "0 -subcomp 2":
         expected += r"[\s\S]*?" + PPI_SGI
-    output = inject(f"gic -scope si -comp {component} -type {kind}", expected)
+    output = inject(f"gic -scope si -comp {component} -type {kind}", expected,
+                    records=[_gic_event(component, kind)])
     nodes = re.findall(r"\[FMU\]\s+FHI fault received:\s+Device: 0x4, Node (0xc[9a]), SM 0x10\b", output)
     assert nodes == ["0xca" if kind else "0xc9"], output
     if kind:
@@ -134,7 +151,8 @@ def test_si_gic_ras(inject, component, ce, ue, kind, session_manager):
     ("2", ITS_CE), ("3", ITS_CE), ("4", ITS_CE),
 ], ids=["spi", "sgi", "ppi", "target-spi", "gicr", "its-collection", "its-device", "its-event"])
 def test_ap_gic_ce(inject, component, expected):
-    output = inject(f"gic -scope ap -comp {component} -type 0", expected)
+    output = inject(f"gic -scope ap -comp {component} -type 0", expected,
+                    records=[_gic_event(component, 0)])
     assert "GIC event processing base address = 0xD0770000" in output, output
 
 
@@ -144,13 +162,14 @@ def test_ap_gic_nonfatal_ue(inject, component):
     expected = ("ERR6 TGT_SPI RAM error reported; no SCP recovery action required"
                 if component == "0 -subcomp 3" else
                 "ERR26 requires software correction; no automatic recovery is attempted")
-    output = inject(f"gic -scope ap -comp {component} -type 1", expected)
+    output = inject(f"gic -scope ap -comp {component} -type 1", expected,
+                    records=[_gic_event(component, 1)])
     assert "GIC event processing base address = 0xD0770000" in output, output
 
 
 def _repeat_spi_ce(inject):
     output = inject("gic -scope ap -comp 0 -subcomp 1 -type 0 -iterations 10",
-                    rf"(?:{SPI_CE}[\s\S]*?){{10}}")
+                    rf"(?:{SPI_CE}[\s\S]*?){{10}}", records=[_gic_event("0 -subcomp 1", 0)] * 10)
     assert output.count(SPI_CE) == 10, output
     assert re.search(r"\[EINJ_TOOL\]\s+Iteration 10\b", output), output
     return output
@@ -185,8 +204,9 @@ def test_ap_gic_repeated_spi_ce(inject):
 
 def test_ap_gic_fmu_noncritical(inject):
     output = inject("fmu -device AP_GIC_FMU -node 0 -sm 24 -critical 0",
-                    r"\[FMU\] ERI fault received: Device: 0x16, Node 0x0, SM 0x18\b")
+                    r"\[FMU\] ERI fault received: Device: 0x16, Node 0x0, SM 0x18\b", records=[])
     assert "Injected AP_GIC_FMU, node 0, SM 24, iteration 1" in output, output
+    assert "GIC event processing" not in output, output
 
 
 @pytest.mark.parametrize("cluster,core,device,node", [
@@ -197,7 +217,8 @@ def test_ap_gic_fmu_noncritical(inject):
 def test_r82ae_core(inject, cluster, core, device, node, kind):
     record = r"R82AE fault: node_id=1 record_id=1 status=(0x[0-9a-fA-F]+)\s"
     output = inject(f"r82ae -cluster {cluster} -core {core} -node 1 -record 1 -type {kind}",
-                    record)
+                    record, records=[])
+    assert "did not clear" not in output and "CPER generation failed" not in output, output
     assert f"R82AE fault: cluster_id={cluster} core_id={core} " in output, output
     route = f"[FMU] FHI fault received: Device: {device:#x}, Node {node:#x}, SM 0x10"
     assert route in output, output
@@ -249,8 +270,9 @@ def _inject_cmn(platform, inject, node, ldid, bank, kind):
     sra = 3 if node == "HN-S" else 6
     fhi = 0x3f if bank == "NS" else 0x3d
     state, message = _cmn_ssu(platform.mgr.read_log("si_cl0"))
+    expected = ("corrected", 0x51000000) if kind == "ce" else ("recoverable", 0x50800000)
     output = inject(f"cmn -node {target} -type {kind} -ldid {ldid} -record {bank.lower()}",
-                    re.escape(f"[SSU] {message}"))
+                    re.escape(f"[SSU] {message}"), records=[(3, 0, *expected)] if bank == "NS" else [])
     assert f"[FMU] FHI fault received: Device: 0x1, Node {fhi:#x}, SM 0x10" in output, output
     assert f"SRA{sra} LDID={ldid} node={node} V=1 ERI=0 FHI=1" in output, output
     assert f"[SSU] SSU FSM status: {state}" in output, output
@@ -259,6 +281,8 @@ def _inject_cmn(platform, inject, node, ldid, bank, kind):
     assert f"{prefix} {fields}" in output, output
     status = re.search(rf"{re.escape(prefix)} ERRSTATUS=(0x[0-9a-fA-F]+)", output)
     assert status, output
+    if platform.target == "qbox":
+        assert int(status[1], 16) == expected[1], output
     return int(status[1], 16)
 
 

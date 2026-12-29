@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: MIT
 """Negative and recovery checks for the v2.3 QVP runtime cases."""
 from io import BytesIO
+import struct
 from types import SimpleNamespace
 
 import pytest
+
+from test_automation.checks import ras
 
 from .test_runtime_cases import Manager, load_case
 
@@ -14,6 +17,34 @@ def test_cmn_does_not_downgrade_a_latched_critical_state():
     assert case._cmn_ssu(previous)[0] == "ERRC (0x8)"
     for later in ("[SI0_PLATFORM] SCP started", "[SSU] SSU FSM status: ERRN (0x4)"):
         assert case._cmn_ssu(previous + later)[0] == "ERRN (0x4)"
+
+
+def test_rasdaemon_requires_new_rows_and_matching_ffh_irq(monkeypatch):
+    irq = "34: 0 0 0 5 GICv3 90 Edge 181000.ras-ffh\n"
+    payload = bytearray(136)
+    struct.pack_into("<IB3xIH", payload, 0, 1, 4, 1, 80)
+    struct.pack_into("<I20xQ", payload, 80, 2, 0x64300107)
+    row = "D5D432BF27B4254084958A9E5D4030E4|Recoverable|" + payload.hex()
+    manager = SimpleNamespace(run_cmd=lambda *args: irq + "41")
+    before = ras.ras_snapshot(manager)
+    assert before == (5, 41)
+    fresh = irq.replace("0 5 ", "0 6 ")
+
+    def check(output):
+        def run(port, command, timeout):
+            assert "-readonly" in command and ".timeout 30000" in command and "WHERE id>41 " in command
+            return output
+        manager.run_cmd = run
+        monkeypatch.setattr(ras, "time", SimpleNamespace(monotonic=iter([0, 121]).__next__))
+        rows = ras.fresh_ras_rows(manager, before, 1)
+        assert ras.node_event(rows[0]) == (4, 2, "recoverable", 0x64300107)
+
+    check(fresh + row)
+    for bad in (irq + row, fresh, fresh + row + "\n" + row,
+                fresh + row.replace("D5D4", "1234"), fresh + row[:-2],
+                fresh + row.replace("Recoverable", "Corrected")):
+        with pytest.raises(AssertionError):
+            check(bad)
 
 
 def test_cl1_expiry_requires_two_cleared_irqs_and_exclusive_routing(monkeypatch):
@@ -200,7 +231,7 @@ def test_gic_repeat_checks_linux_irq_delta_and_storage(monkeypatch):
         replies = [(0, before)] if warning else [(0, before), (0, after)]
         platform = SimpleNamespace(target="qbox", mgr=Manager(replies))
         monkeypatch.setattr(case, "time", SimpleNamespace(monotonic=iter([0, 121]).__next__))
-        case.test_ap_gic_repeated_spi_ce_ffh(platform, lambda *args: cli + warning)
+        case.test_ap_gic_repeated_spi_ce_ffh(platform, lambda *args, **kw: cli + warning)
 
     check(10)
     for args in ((9,), (11,), (10, "GIC ERR1 status block storage failed: -12"), (10, "", 91)):
@@ -218,7 +249,7 @@ def test_si_gic_requires_fresh_fmu_ssu_and_both_ppi_stages(monkeypatch):
 
     def check(reply):
         mgr = Manager([(0, reply)], {"si_cl0": log})
-        inject = case.inject.__wrapped__(mgr, monkeypatch)
+        inject = case.inject.__wrapped__(mgr, monkeypatch, SimpleNamespace(target="fvp"), None)
         case.test_si_gic_ras(inject, "0 -subcomp 2", case.PPI_CE, case.PPI_UE, 1, mgr)
         assert mgr.commands[0][1] == "einj -ip gic -scope si -comp 0 -subcomp 2 -type 1"
 
@@ -246,7 +277,7 @@ def test_spi_ue_requires_new_linux_record_after_recovery(monkeypatch):
         monkeypatch.setattr(case, "time", SimpleNamespace(monotonic=iter([0, 181]).__next__))
         mgr = Manager(logs={"ap": cper})
 
-        def inject(command, expected):
+        def inject(command, expected, *, records):
             mgr.logs["ap"] += fresh
             mgr.logs["si_cl0"] += start + scp
             return start
