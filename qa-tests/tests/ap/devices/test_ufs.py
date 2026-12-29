@@ -33,19 +33,43 @@ def test_ufs_boot(platform_base_obj):
         set -e
         lsblk -o NAME,MAJ:MIN,LOG-SEC,PARTLABEL,FSTYPE,MOUNTPOINT
         findmnt -n -o SOURCE,FSTYPE /
-        test ! -b /dev/vda
         test "$(findmnt -nro MAJ:MIN /)" = "$(cat /sys/class/block/sda2/dev)"
         test "$(findmnt -nro FSTYPE /)" = ext4
         for disk in sda sdb sdc sdd; do :
             test "$(cat /sys/block/$disk/queue/logical_block_size)" = 4096
-            readlink -f /sys/block/$disk/device | grep '/30020000.ufs/'
+            readlink -f /sys/block/$disk/device | grep '/30070000.ufs/'
         done
         test "$(lsblk -nro PARTLABEL /dev/sda1)" = ESP
         test "$(lsblk -nro PARTLABEL /dev/sda2)" = rootfs
         test "$(lsblk -nro FSTYPE /dev/sdd1)" = vfat
-        grep -E 'GICv3 +289 +Level +ufshcd' /proc/interrupts
     """.strip().replace("\n", "; "))
     print(result)
+
+
+@pytest.mark.parametrize("disk,base,intid", [
+    ("sda", "30070000.ufs", 294),
+    ("vda", "30020000.virtio", 289),
+    ("vdb", "30030000.virtio", 290),
+    ("vdc", "30040000.virtio", 291),
+    ("vdd", "30050000.virtio", 292),
+])
+def test_ufs_and_virtio_irqs(platform_base_obj, disk, base, intid):
+    # Match the hardware INTID, independent of the Linux IRQ number.
+    result = run_ap_command(platform_base_obj, f"""
+        set -e
+        dev=$(readlink -f /sys/block/{disk}/device)
+        echo "$dev"
+        irq() {{ awk '$6 == "GICv3" && $7 == {intid} && $8 == "Level" {{print $2+$3+$4+$5,$9}}' /proc/interrupts; }}
+        irq
+        dd if=/dev/{disk} of=/dev/null bs=4096 count=16 iflag=direct status=none
+        irq
+    """.strip().replace("\n", "; "), 180)
+    print(result)
+    path, before, after = result.strip().splitlines()
+    assert f"/{base}/" in path, result
+    name = "ufshcd" if disk == "sda" else Path(path).name
+    assert before.split()[1] == after.split()[1] == name, result
+    assert int(after.split()[0]) > int(before.split()[0]), result
 
 
 def test_ufs_rpmb(platform_base_obj):
