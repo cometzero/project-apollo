@@ -63,16 +63,20 @@ def _counts(output, irq, name):
 
 
 def test_cfg2_gic_irq_delivery(platform_base_obj):
-    # Linux IRQ numbers and virtio enumeration can vary. Match the INTID and
-    # the virtio device that actually backs the boot disk.
-    disk = run_ap_command(platform_base_obj, "readlink -f /sys/block/vda/device")
-    device = re.search(r"/(virtio\d+)$", disk)
-    assert device, disk
+    # Both QVP UFS and the FVP virtio disk use INTID 289.
+    disk = run_ap_command(platform_base_obj,
+                          "readlink -f /sys/block/vda/device || readlink -f /sys/block/sda/device")
+    if "/30020000.ufs/" in disk:
+        drive, irq_name = "sda", "ufshcd"
+    else:
+        device = re.search(r"/(virtio\d+)$", disk)
+        assert device, disk
+        drive, irq_name = "vda", device[1]
     snapshot = "cat /proc/interrupts"
     before = run_ap_command(platform_base_obj, snapshot)
-    run_ap_command(platform_base_obj, "dd if=/dev/vda of=/dev/null bs=4096 count=16 iflag=direct", 180)
+    run_ap_command(platform_base_obj, f"dd if=/dev/{drive} of=/dev/null bs=4096 count=16 iflag=direct", 180)
     after = run_ap_command(platform_base_obj, snapshot)
     assert all(_counts(after, r"\d+", r"GICv3\s+26\s+Level\s+arch_timer")), after
     assert sum(_counts(after, "IPI1", r"Function call interrupts")) > 0, after
-    spi = rf"GICv3\s+289\s+Level\s+{device[1]}"
+    spi = rf"GICv3\s+289\s+Level\s+{irq_name}"
     assert sum(_counts(after, r"\d+", spi)) > sum(_counts(before, r"\d+", spi)), (before, after)

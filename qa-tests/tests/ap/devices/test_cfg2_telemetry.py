@@ -63,11 +63,12 @@ def test_cfg2_spe(platform_base_obj, devices):
 
 
 def test_cmn_dma_traffic(platform_base_obj):
-    # DMI may bypass the mesh for CPU copies. Direct virtio reads exercise DMA.
+    # DMI may bypass the mesh for CPU copies. Direct block reads exercise DMA.
     events = ("dtc_cycles", "hns_cache_fill_all", "hns_cache_miss_all")
     flags = " ".join(f"-e arm_cmn_0/{event}/" for event in events)
     output = run_ap_command(platform_base_obj,
-        f"perf stat -a -x, {flags} -- dd if=/dev/vda of=/dev/null bs=4096 count=256 iflag=direct", 300)
+        "disk=/dev/vda; test -b $disk || disk=/dev/sda; "
+        f"perf stat -a -x, {flags} -- dd if=$disk of=/dev/null bs=4096 count=256 iflag=direct", 300)
     for event in events:
         assert re.search(rf"(?m)^[1-9]\d*,,arm_cmn_0/{event}/,", output), output
 
