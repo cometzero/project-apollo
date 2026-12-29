@@ -64,6 +64,38 @@ default DTB with their respective launch options. GPIO, I2C, SPI, audio,
 DMA controller and extra UART tests still require a custom device tree.
 MPAM remains outside the PMU implementation.
 
+## QVP UFS boot
+
+The Baremetal QVP Linux DT and TF-A HW_CONFIG expose `qemu,ufs-hci` at
+`0x30020000` (64 KiB, level-high SPI 257, INTID 289). QBox connects one
+sysbus host to the AP, replacing all four virtio block transports. Network
+and RNG remain virtio devices. The UFS model uses the AP memory path and
+the GIC SPI input. This is a functional virtual device with no PHY timing.
+
+The RSE, SCP, Safety Island and TF-A chain still uses the boot flash.
+U-Boot scans SCSI before EFI initialization, reads `bBootLunEn` and loads
+64 KiB from Boot W-LUN `0xb0`. It checks the uImage CRCs and expected
+slot command. The script runs `boot_ufs_esp` to load `boot.scr` from
+`scsi 0:1`, enroll EFI variables and start the EFI boot manager.
+Systemd-boot loads `/Image` and selects the root by PARTUUID. Both slots
+share that ESP and rootfs. They do not provide independent OS or firmware banks.
+
+| UFS unit | File suffix | Purpose |
+|---|---|---|
+| LU0 | `.wic` | 4 KiB GPT, FAT32 ESP and ext4 rootfs |
+| LU1, BootLU0 | `.ufs-boot0.img` | 4 MiB raw script area, boot ID 1 |
+| LU2, BootLU1 | `.ufs-boot1.img` | 4 MiB raw script area, boot ID 2 |
+| LU3 | `.ufs-capsule.img` | Capsule staging on a FAT16 partition |
+| RPMB W-LUN `0xc4` | `.ufs-rpmb.img` | Blank seed for 512 KiB of authenticated region 0 data |
+
+The launch option `--ufs-boot-lu 0|1` selects the boot ID on startup.
+The model exposes normal RPMB commands through SCSI SECURITY PROTOCOL
+IN/OUT. Linux exposes the well-known LUN via the SG interface. The two
+backing banks preserve the key, write counter and data across launches.
+The host can read or replace this file. It provides no hardware protection
+against host rollback. Keep the factory seed blank and test key enrollment
+only on a disposable copy. See [UFS guest tests](../qa-tests/tests/ap/devices/test_ufs.py).
+
 ## Cfg2 performance monitoring
 
 The QVP defconfig enables the SPE, CMN and SMMUv3 PMCG
@@ -531,9 +563,8 @@ The reset payload loads and starts at `0x000f0000` in AP shared SRAM, outside
 Linux RAM, and uses TF-A's libfdt library to set initramfs bounds in the
 in-memory DTB immediately before entering Linux. No reset-payload
 reserved-memory node is needed. Explicit CPU or
-bootargs overrides alter the command line only. Unused virtio block slots expose
-read-only identification registers with DeviceID zero, allowing the unchanged DT
-to probe them safely; these slots provide no block device. The
+bootargs overrides alter the command line only. The UFS profile attaches the same four LUs as the firmware launcher.
+The legacy virtio profile exposes DeviceID zero for unused slots. The
 `apollo_si_stub` SystemC service provides resource-table attach, two
 32-entry virtqueues with buffers up to 2048 bytes, RPMsg `ethsi1`
 enumeration and a bounded Ethernet ARP/IPv4 ICMP peer.
@@ -998,7 +1029,7 @@ provider and runtime helpers:
 - `./run_qbox_yocto.sh --headless --exit-after-pass`
 - `scripts/run/run_qbox_apollo_fvp_full.py --runtime-child`
 
-The latest local coverage evidence reports 19 tracked primary-compute blocks
+The earlier virtio profile coverage report lists 19 primary-compute blocks
 passing static or runtime checks, including CPU/PSCI, DRAM, timers, GICv3,
 ITS, PL011, SBSA watchdog, PL031 RTC, virtio-mmio block/net/rng, SRAM/SCMI
 shared memory, SI remoteproc reserved memory, armv7 memory-mapped timer, DSU
@@ -1312,7 +1343,7 @@ vPE 테이블 주소는 36비트이며 개별 이벤트의 doorbell 변경은 �
 | PL011 UART | Reusable QBox UART configured as revision 3 on Apollo | Console compatibility, interrupt behavior, backend behavior, stop semantics | FVP config, QBox backend docs, Linux console logs |
 | SBSA watchdog | QEMU model | Linux watchdog probe and reset behavior where practical | FVP DTS, Linux probe logs, Arm SBSA watchdog docs |
 | PL031 RTC | QEMU model | Linux RTC behavior and IRQ compatibility | FVP DTS, Linux probe logs, Arm PL031 docs |
-| Virtio block/net/rng | QEMU virtio-mmio models; unused block placeholders enumerate with zero capacity | Preserve FVP device count, address/IRQ, and Linux driver behavior | FVP config, generated image artifacts, Linux probe logs |
+| UFS and virtio | UFS sysbus host, LU0 GPT, BootLU0/1, capsule LU and RPMB on QVP Baremetal. Virtio net/rng remain enabled. | Preserve virtio block for legacy configurations | [QVP UFS boot](#qvp-ufs-boot) |
 | DesignWare APB I2C/SSI/UART | Functional SystemC/TLM models in the QVP AP RoS expansion window: six `dw_apb_i2c` controllers with AT24-style EEPROM targets, four `dw_apb_ssi` loopback-capable SPI controllers, and four paired `dw_apb_uart` controllers | Support Linux `i2c-designware-platform`, AT24 EEPROM sysfs access, `dw_spi_mmio` with `spi-loopback-test`, and `8250_dw` paired UART traffic; DMA, target-mode I2C, advanced SSI protocols, modem pins, and complete RTL timing remain unmodeled | `doc/dwc/`, Linux bindings/drivers, QBox component tests, AP map audit, opt-in `--dwc-peripheral-probe` runtime result |
 | MHUv3 / MHU-320AE | Paired doorbells/FCE, group/read-clear IRQs, latent RAM fault containment and receiver-to-FMU events, functional scrub/Q-channel, optional local RAS | FIFO/security banking, physical ECC/lockstep/CRC, power-controller Q-channel wiring and local RAS guest IRQ routing remain unsupported | [AE follow-up](qbox-ae-followup-validation-ko.md), MHU-320AE r0p1 TRM, Linux/Zephyr/RSE evidence |
 | Safety Island CL0/CL1 | Live SI0 SCP and SI1 Zephyr CPUs with PFDI and guest-owned HIPC/RPMsg endpoint | Preserve boot, shared memory, MHU, OpenAMP, reset, and peer-failure behavior | Zena Safety Island docs, Zephyr DTS, remoteproc logs |

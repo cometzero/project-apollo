@@ -172,15 +172,14 @@ Build only the fast BSP validation image with:
 ./yocto_build.sh --bsp
 ```
 
-This selects only `nexios-bsp-initramfs`. Both Baremetal images use the
-Arm Zena CSS v2.3 GPT layout. The first partition is a 256 MiB ESP
-(label `boot`) at 1 MiB. The second is a writable ext4 `rootfs` (label
-`root`) at 257 MiB. Its size depends on the installed packages.
+This selects only `nexios-bsp-initramfs`. Both Baremetal images use GPT
+with an EFI System Partition (label `boot`) and a writable ext4 partition
+(label `root`). The partition templates are machine-specific.
 
-The partition templates are independent copies of Arm's
-`arm-bsp-extras-efi-disk.wks.in`. Edit the [FVP template](hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-fvp-efi-disk.wks.in)
-or [QVP template](hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-efi-disk.wks.in)
-to change the product and BSP disk layout for that machine.
+| Machine | Disk | ESP offset and size | Rootfs offset |
+|---|---|---|---|
+| [apollo-fvp](hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-fvp-efi-disk.wks.in) | virtio | 1 MiB, 256 MiB | 257 MiB |
+| [apollo-qvp](hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-efi-disk.wks.in) | UFS LU0, 4096-byte sectors | 1 MiB, 512 MiB | 513 MiB |
 
 U-Boot executes `boot.scr` and starts `EFI/BOOT/bootaa64.efi`.
 The systemd-boot entry in `loader/entries/boot.conf` loads `/Image`
@@ -292,6 +291,19 @@ also publishes machine-specific `.qboxconf` or `.fvpconf` launch metadata.
 The Yocto launcher resolves the selected WIC,
 firmware, QBox provider, native sysroot, and `.qboxconf` from the matching
 machine deploy/work directories.
+
+For QVP Baremetal, keep the WIC, `.ufs-boot0.img`, `.ufs-boot1.img`,
+`.ufs-rpmb.img`, `.ufs-capsule.img` and `.qboxconf` from the same build.
+The `.ufs.json` manifest lists LU sizes and partition offsets in 4 KiB
+sectors. Use `sfdisk --sector-size 4096 --json <image>.wic` to inspect it.
+The default selector is BootLU0. To exercise BootLU1 on a private disk copy,
+run `./run_qbox_yocto.sh --ufs-boot-lu 1 --copy-disks`.
+
+The launcher keeps private RPMB state under the selected RSE state directory.
+Use a new `--rse-state-dir` for an independent device. Resetting the RSE does
+not erase RPMB. Keep this directory private because the model stores the
+programmed key on the host. See [QVP UFS boot](doc/qbox-fvp-emulation-project.md#qvp-ufs-boot)
+for the firmware handoff and test scope.
 
 For `apollo-qvp`, interactive `--bsp` starts the standalone TC397 Zephyr
 application and opens its interactive `vmcu-cli` shell in the `tc397` pane.
