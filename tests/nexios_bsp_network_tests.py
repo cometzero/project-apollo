@@ -56,9 +56,12 @@ def test_bsp_selftest_covers_boot_and_partition_contracts() -> None:
         "PARTNAME=rootfs",
         "ttyAMA",
         "arch_timer",
-        "/sys/class/block/vda1",
-        "/sys/class/block/vda2",
-        "/sys/class/block/vda3",
+        "disk=vda",
+        "30020000.ufs/host*/target*/*:0:0:0/block/sd*",
+        "ufs_sector_size '^4096$'",
+        "/sys/class/block/${disk}1",
+        "/sys/class/block/${disk}2",
+        "/sys/class/block/${disk}3",
     ):
         assert contract in selftest
-    assert "/sys/class/block/vda4" not in selftest
+    assert "/sys/class/block/${disk}4" not in selftest
