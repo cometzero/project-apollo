@@ -63,7 +63,9 @@ def _si_builds(logs, boots):
 
 
 def _stage(mgr, capsule):
-    mgr.run_cmd("ap", "set -e; mount /dev/vda1 /boot; mount -o ro /dev/vdb1 /mnt; "
+    mgr.run_cmd("ap", "set -e; if [ -b /dev/vda1 ]; then esp=vda1; cap=vdb1; "
+                "else esp=sda1; cap=sdd1; fi; "
+                "mount /dev/$esp /boot; mount -o ro /dev/$cap /mnt; "
                 f"mkdir -p /boot/EFI/UpdateCapsule; cp /mnt/{capsule} /boot/EFI/UpdateCapsule/; "
                 f"sync; cmp /mnt/{capsule} /boot/EFI/UpdateCapsule/{capsule}", 120)
 
