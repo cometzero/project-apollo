@@ -20,15 +20,15 @@ SUPPORTED_TESTS=(
 )
 declare -A EXPECTED_TAP_PLANS=(
     [arm-gicv3-baseline]=3
-    [arm-gicv3-ext-range-cpuif]=22
+    [arm-gicv3-ext-range-cpuif]=23
     [arm-gicv3-ext-range-gpio-delivery]=7
     [arm-gicv3-eppi]=17
     [arm-gicv3-espi]=13
     [arm-gicv3-ext-range-gpio-abi]=5
     [arm-gicv3-ext-range-vmstate]=10
     [arm-gicv4-1-vpendbaser]=7
-    [arm-gicv4-1-its-vpe]=5
-    [arm-gicv4-1-direct-lpi]=6
+    [arm-gicv4-1-its-vpe]=7
+    [arm-gicv4-1-direct-lpi]=8
 )
 CONFIGURE_ARGS=(
     --target-list=aarch64-softmmu
