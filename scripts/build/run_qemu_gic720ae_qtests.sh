@@ -101,7 +101,7 @@ QEMU_SOURCE="$(realpath -e "${QEMU_SOURCE}")"
 QEMU_TOP="$(realpath -e "$(git -C "${QEMU_SOURCE}" rev-parse --show-toplevel)")"
 [[ "${QEMU_SOURCE}" == "${QEMU_TOP}" ]] ||
     die_usage "local QEMU source identity mismatch: ${QEMU_SOURCE}"
-MESON_WHEEL="${QEMU_SOURCE}/python/wheels/meson-1.10.0-py3-none-any.whl"
+MESON_WHEEL="${QEMU_SOURCE}/python/wheels/meson-1.11.1-py3-none-any.whl"
 MESON_WRAP_LOCK="${QEMU_SOURCE}/subprojects/.wraplock"
 MESON_WRAP_LOCK_PREEXISTED=0
 PYTHON_BINARY="$(command -v python3)"
