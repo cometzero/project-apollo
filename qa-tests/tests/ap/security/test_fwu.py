@@ -3,12 +3,15 @@
 """Apollo Cfg2 adaptation of Arm v2.3 test_fwu and its partial ESRT checks."""
 
 import json
+from mmap import ACCESS_READ, mmap
 from pathlib import Path
 import re
 import ssl
 import time
 
 import pytest
+
+from scripts.inspect.inspect_qbox_fvp_rd_aspen_fwu import analyze_metadata
 
 pytestmark = [pytest.mark.domain("ap"), pytest.mark.category("security"),
               pytest.mark.image("product-only"), pytest.mark.destructive]
@@ -52,16 +55,23 @@ def _validate_esrt(before, after, selected, repeated):
 
 def _si_builds(logs, boots):
     # Capsule processing boots the old bank once before switching to Trial.
+    assert "PFDI monitor timeout" not in logs["si_cl0"], logs["si_cl0"][-3200:]
     scp = re.findall(r"\[\s*0\.0+\] (v\d+\.\d+\.\d+[^\s]*)", logs["si_cl0"])
     zephyr = re.findall(r"Booting Zephyr OS build (\S+) \*\*\*", logs["si_cl1"])
     assert len(scp) == len(zephyr) == boots, (scp, zephyr, boots)
     return scp[-1], zephyr[-1]
 
 
-def _reboot(manager, bank, trial, capsule, count):
+def _stage(mgr, capsule):
+    mgr.run_cmd("ap", "set -e; mount /dev/vda1 /boot; mount -o ro /dev/vdb1 /mnt; "
+                f"mkdir -p /boot/EFI/UpdateCapsule; cp /mnt/{capsule} /boot/EFI/UpdateCapsule/; "
+                f"sync; cmp /mnt/{capsule} /boot/EFI/UpdateCapsule/{capsule}", 120)
+
+
+def _reboot(manager, banks, capsule=None, count=0):
     offsets = {name: len(manager.read_log(name)) for name in ("ap", "secure", "rse", "si_cl0", "si_cl1")}
-    manager.run_cmd("ap", "reboot", 30)
     deadline = time.monotonic() + max(900, manager.platform_config["boot_timeout"])
+    manager._write("ap", b"reboot\n", deadline)
     while True:
         logs = {name: manager.read_log(name)[start:] for name, start in offsets.items()}
         ap = logs["ap"]
@@ -72,17 +82,19 @@ def _reboot(manager, bank, trial, capsule, count):
         assert manager.is_running() and time.monotonic() < deadline, {
             name: text[-500:] for name, text in logs.items()}
         time.sleep(1)
-    if trial:
+    states = ["Regular"]
+    if capsule:
         assert re.search(rf"FWU: Updating {count} payload\(s\).*Applying capsule {re.escape(capsule)} succeeded\."
-                         r".*Reboot after firmware update\..*FWU: System booting in Trial State", ap, re.S), ap[-3000:]
+                         r".*Reboot after firmware update\.", ap, re.S), ap[-3000:]
+        states.append("Trial")
     else:
         assert "FWU: Updating" not in ap
-        assert "FWU: System booting in Regular State" in ap
-    assert re.findall(r"Attempting to boot image (\d+)", logs["rse"])[-1:] == [str(bank)]
-    assert re.findall(r"Booting with partition FIP_([AB])", logs["secure"])[-1:] == ["AB"[bank]]
+    assert re.findall(r"FWU: System booting in (\w+) State", ap) == states, ap[-3000:]
+    assert re.findall(r"Attempting to boot image (\d+)", logs["rse"]) == list(map(str, banks))
+    assert re.findall(r"Booting with partition FIP_([AB])", logs["secure"]) == ["AB"[b] for b in banks]
     manager.login_primary(start=offsets["ap"] + login.start())
     assert manager.run_cmd("ap", "systemctl is-system-running --wait", 240) == "running"
-    return _si_builds(logs, 2 if trial else 1)
+    return _si_builds(logs, len(banks))
 
 
 def test_consecutive_partial_fwu(platform_driver, session_manager, record_property):
@@ -93,20 +105,37 @@ def test_full_fwu(platform_driver, session_manager, record_property):
     _update(platform_driver, session_manager, record_property, partial=False)
 
 
-def _update(platform_driver, session_manager, record_property, partial):
-    mgr = session_manager
+def _qbox_media(run):
+    env = json.loads((run / "board-launch.json").read_text())["environment"]
+    return {name: Path(env["QBOX_RDASPEN_" + name]) for name in
+            ("ROOTFS", "EXTRA_BLK1", "RSE_FLASH", "RSE_OTP", "AP_FLASH")}
+
+
+def _check_regular_bank(driver, bank):
+    if driver.config["type"] != "qbox":
+        return
+    media = _qbox_media(driver.run_dir)
+    with (media["RSE_FLASH"].open("rb") as rse, media["AP_FLASH"].open("rb") as ap,
+          mmap(rse.fileno(), 0, access=ACCESS_READ) as rse_map,
+          mmap(ap.fileno(), 0, access=ACCESS_READ) as ap_map):
+        metadata = analyze_metadata(rse_map, ap_map)
+    for first, backup in metadata.values():
+        assert first["crc_valid"] and backup["crc_valid"] and first["sha256"] == backup["sha256"], metadata
+    assert metadata["rse_private_metadata"][0]["boot_index"] == bank, metadata
+    active = metadata["ap_fwu_metadata"][0]
+    assert active["active_index"] == bank and active["bank_state"][bank] == "0xfc", metadata
+
+
+def _payloads(platform_driver, partial):
     run = platform_driver.run_dir.resolve()
     if platform_driver.config["type"] == "fvp":
         media = list(platform_driver.media.values())
     else:
-        env = json.loads((run / "board-launch.json").read_text())["environment"]
-        media = [Path(env["QBOX_RDASPEN_" + name]) for name in
-                 ("ROOTFS", "EXTRA_BLK1", "RSE_FLASH", "RSE_OTP", "AP_FLASH")]
+        media = _qbox_media(run).values()
     assert len(set(media)) == 5
     for image in media:
         path = image.resolve(strict=True)
         assert path.is_relative_to(run) and path.stat().st_nlink == 1, path
-    capsule = "partial-fw.cap" if partial else "fw.cap"
     prefix = "partial-update-" if partial else ""
     manifest = platform_driver.deploy_dir / f"{prefix}efi-capsule-image.img.json"
     payloads = {p["Component"]: p["Guid"].lower() for p in json.loads(manifest.read_text())["Payloads"]
@@ -115,20 +144,27 @@ def _update(platform_driver, session_manager, record_property, partial):
     if not partial:
         expected.update(("BL2", "TFM_S"))
     assert payloads.keys() == expected and len(set(payloads.values())) == len(expected)
+    return payloads
+
+
+def _update(platform_driver, mgr, record_property, partial):
+    payloads = _payloads(platform_driver, partial)
+    capsule = "partial-fw.cap" if partial else "fw.cap"
     initial = _si_builds({port: mgr.read_log(port) for port in ("si_cl0", "si_cl1")}, 1)
     record_property("si_initial", " ".join(initial))
     assert mgr.run_cmd("ap", "systemctl is-system-running --wait", 240) == "running"
     before = _esrt(mgr)
+    record_property("esrt_initial", json.dumps(before))
     for bank in ((1, 0) if partial else (1,)):
-        mgr.run_cmd("ap", "set -e; mount /dev/vda1 /boot; mount -o ro /dev/vdb1 /mnt; "
-                    f"mkdir -p /boot/EFI/UpdateCapsule; cp /mnt/{capsule} /boot/EFI/UpdateCapsule/; "
-                    f"sync; cmp /mnt/{capsule} /boot/EFI/UpdateCapsule/{capsule}", 120)
-        trial = _reboot(mgr, bank, True, capsule, len(payloads))
+        _stage(mgr, capsule)
+        trial = _reboot(mgr, [bank ^ 1, bank], capsule, len(payloads))
         for banner, image in zip(trial, ("si0_ramfw.bin", "zephyr-demos-cl1.bin")):
             assert banner.encode() in (platform_driver.deploy_dir / image).read_bytes(), (image, banner)
-        regular = _reboot(mgr, bank, False, capsule, len(payloads))
+        regular = _reboot(mgr, [bank])
         assert regular == trial, (regular, trial)
         record_property(f"si_bank_{bank}", " ".join(regular))
         after = _esrt(mgr)
         _validate_esrt(before, after, set(payloads.values()), repeated=bank == 0)
+        _check_regular_bank(platform_driver, bank)
+        record_property(f"esrt_bank_{bank}", json.dumps(after))
         before = after
