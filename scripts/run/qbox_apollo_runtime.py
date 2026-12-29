@@ -69,6 +69,8 @@ REQUIRED_TARGETS = [
     "arm_gicv3",
     "arm_gicv3_its",
     "qemu_gpex",
+    "ufs",
+    "ufs_lu",
     "virtio_mmio_blk",
     "virtio_mmio_net",
     "virtio_mmio_rng",
