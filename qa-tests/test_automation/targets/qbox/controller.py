@@ -132,6 +132,11 @@ class LocalQBox(Device):
             # The canonical launcher adds the HTTP guestfwd to this session's
             # SSH netdev. Keep a single owner for guest-forwarding composition.
             command.extend(["--validation-http-port", str(http_port)])
+        if "tfp_ierr" in self.config:
+            # The injection task can migrate between the four AP CPUs.
+            command.append("--")
+            for cpu in range(4):
+                command.extend(["--platform-param", f"platform.ap_cpu_{cpu}.tfp_ierr={self.config['tfp_ierr']}"])
         launch_spec = {"command": command, "cwd": str(self.workspace_root), "vmcu": False,
                        "env": {"SSH_PORT": str(self.ssh_port),
                                "IMAGE_BASENAME": "nexios-bsp-initramfs" if self.image == "bsp" else "nexios-image",

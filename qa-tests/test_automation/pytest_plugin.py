@@ -32,6 +32,8 @@ def pytest_addoption(parser):
     group.addoption("--test-scope", choices=IMAGE_SCOPES,
                     help="Select exactly one test applicability group; --image selects the boot image")
     group.addoption("--boot-timeout", type=float, default=None)
+    group.addoption("--qvp-tfp-ierr", type=int, choices=range(32),
+                    help="Use a raw TFP IERR for the QVP CPU fatal RAS stimulus")
     group.addoption("--run-dir", help="New directory for reports and DUT logs")
 
 
@@ -141,6 +143,11 @@ def auto_platform_config_data(cfg, pytestconfig, request):
             data[key] = value
     if data.get("image") not in ("bsp", "product"):
         raise ValueError("Apollo image must be bsp or product")
+    ierr = pytestconfig.getoption("--qvp-tfp-ierr")
+    if ierr is not None:
+        if data.get("type") != "qbox" or data["image"] != "product":
+            raise pytest.UsageError("--qvp-tfp-ierr requires the QVP product image")
+        data["tfp_ierr"] = ierr
     if data["image"] == "product" and data.get("type") == "qbox":
         data["host_opencl"] = pytestconfig.getoption("--host-opencl")
         data["ppu_trace"] = any(item.get_closest_marker("ppu_trace")

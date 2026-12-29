@@ -11,6 +11,7 @@ import pytest
 from scripts.run.qbox_validation.registry import canonical_matrix_path, resolve_profile
 from scripts.run.qbox_validation.result import normalize_profile_result
 from scripts.run.qbox_validation.types import Console, ConsoleSnapshot, EvaluationError
+from test_automation.checks.ap_reset import _check_firmware
 
 
 PORT_NAMES = {Console.PRIMARY: "ap", Console.SI0: "si_cl0", Console.SI1: "si_cl1"}
@@ -22,6 +23,32 @@ def console_snapshot(manager) -> ConsoleSnapshot:
         for field, port in (("primary", "ap"), ("secure", "secure"),
                             ("rse", "rse"), ("si0", "si_cl0"), ("si1", "si_cl1"))
     })
+
+
+def _check_qvp_cpu_record(secure, scp, ierr):
+    expected = 0x60000000 if ierr is None else 0x6000001A | (ierr << 8)
+    before, cleared, after = scp.partition("SI Clears Error record")
+    assert cleared, scp[-2000:]
+    for text, status in ((before, expected), (after, 0)):
+        values = re.findall(r"ERXSTATUS\s*=\s*0x([0-9a-fA-F]+)", text)
+        assert [int(v, 16) for v in values] == [status], (values, hex(status))
+    if ierr is None:
+        assert "TFP ERXSTATUS" not in secure
+        assert "TFP Error Detected" not in secure and "AP detected TFP Error" not in scp
+        return
+
+    ap = re.findall(r"TFP ERXSTATUS\s*=\s*0x([0-9a-fA-F]+)", secure)
+    assert [int(v, 16) for v in ap] == [expected], (ap, hex(expected))
+    # Both v2.3 firmware ports index the unit names from raw IERR 4.
+    units = ("DSIDE", "VECTOR_UNIT", "MMU", "LEVEL_2", "GIC_CPU_INTERFACE",
+             "DBG_TRACE", "ISIDE", "DECODE", "RENAME", "COMMIT", "ISSUE",
+             "IEXECUTE", "AXIS_BRIDGE")
+    unit = units[ierr - 4] if 4 <= ierr < 4 + len(units) else None
+    for text, diagnostic, name in (
+        (secure, "TFP Error Detected", unit or "Unknown Error"),
+        (before, "AP detected TFP Error", unit or "Unknown"),
+    ):
+        assert re.findall(diagnostic + r"\s*:\s*([^\r\n]+)", text) == [name], text[-2000:]
 
 
 def _fatal_ras(manager, command):
@@ -51,11 +78,17 @@ def _fatal_ras(manager, command):
         "rse": ("Warm reset notify: signalling doorbell to SCP",
                 "Resetting system (warm) finished"),
     }
+    logs = {}
     for name, expected in markers.items():
         fresh = manager.read_log(name)[offsets[name]:]
+        logs[name] = fresh
         assert "Unhandled exception:" not in fresh, fresh[-1500:]
         for marker in expected:
             assert marker in fresh, f"{name}: {marker}"
+    if qvp:
+        _check_qvp_cpu_record(logs["secure"], logs["si_cl0"], manager.platform_config.get("tfp_ierr"))
+        _check_firmware(**logs)
+        assert "PFDI monitor timeout for AP" not in logs["si_cl0"], logs["si_cl0"][-2000:]
     manager.login_primary(start=start + boot.rindex(login))
     return boot
 

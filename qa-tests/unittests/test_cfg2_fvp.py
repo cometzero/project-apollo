@@ -139,23 +139,52 @@ def test_fvp_kernel_shell_absence_is_not_a_boot_failure():
         execute_profile(SimpleNamespace(target="fvp", mgr=mgr), "si-cl1")
 
 
+@pytest.mark.parametrize("raw,unit", [(0, None), (3, None), (4, "DSIDE"), (12, "RENAME"),
+                                     (16, "AXIS_BRIDGE"), (17, None), (31, None)])
+def test_qvp_tfp_requires_matching_firmware_records_and_scp_clear(raw, unit):
+    from test_automation.checks.profiles import _check_qvp_cpu_record
+    status = f"0x{0x6000001a | (raw << 8):x}"
+    secure = f"TFP ERXSTATUS = {status}\nTFP Error Detected : {unit or 'Unknown Error'}\r\n"
+    scp = (f"ERXSTATUS = {status}\nAP detected TFP Error : {unit or 'Unknown'}\n"
+           "SI Clears Error record\nERXSTATUS = 0x0\n")
+    _check_qvp_cpu_record(secure, scp, raw)
+    for ap, si, expected in (
+        (secure, scp, None),
+        (secure * 2, scp, raw),
+        (secure.replace(status, "0x60000000"), scp, raw),
+        (secure, scp.replace(status, "0x6000101b"), raw),
+        (secure, scp.replace(unit or "Unknown", "MMU"), raw),
+        (secure, scp.replace("= 0x0", "= 0x1"), raw),
+    ):
+        with pytest.raises(AssertionError):
+            _check_qvp_cpu_record(ap, si, expected)
+
+
 @pytest.mark.parametrize("target,hostname", [("fvp", "apollo-fvp"), ("qbox", "apollo-qvp")])
 def test_fatal_ras_requires_fresh_scp_and_ap_recovery(target, hostname):
     from test_automation.checks.profiles import _fatal_ras
     mgr = Mock()
     mgr.platform_config = {"boot_timeout": 30, "type": target}
     boot = f"ras_uncorrectable_rc:0\nroot@{hostname}:~# \nU-Boot 2026\nBooting Linux on physical CPU\n{hostname} login:"
-    scp = ("Faulty CPU Identified\nFault Type = Uncontainable Error\nSetting SSU FSM to: ERRC\n"
-           "SI Clears Error record\nNotifying RSE and waiting for image load\n"
+    scp = ("Faulty CPU Identified\nERXSTATUS = 0x60000000\n"
+           "Fault Type = Uncontainable Error\nSetting SSU FSM to: ERRC\n"
+           "SI Clears Error record\nERXSTATUS = 0x0\nNotifying RSE and waiting for image load\n"
            "RSE doorbell received\nAP-facing SCMI mailboxes reset\nWarm reset complete")
     secure = ("CPU RAS: Uncontainable error detected\nCPU RAS: ESR_EL3 = 0xbe000211\n"
-              "Warm reset syndrome detected")
+              "Warm reset syndrome detected\nSCMI driver initialized\n")
+    secure += "\n".join(f"PFDI: OoR tests on {core} succeeded"
+                        for core in ("primary core", "core 1", "core 2", "core 3"))
     rse = "Warm reset notify: signalling doorbell to SCP\nResetting system (warm) finished"
     mgr._capture.side_effect = lambda domain, start, check, end: check(boot)
     mgr.read_log.side_effect = ["old", "", "", "", secure, scp, rse]
     assert _fatal_ras(mgr, "inject") == boot
     assert (b"/dev/cpu_dma_latency" in mgr._write.call_args.args[1]) == (target == "qbox")
     mgr.login_primary.assert_called_once_with(start=3 + boot.index(f"{hostname} login:"))
+    if target == "qbox":
+        rejected = scp + "\nReceived OoR PFDI status for AP cluster 0 core 1 after Onl PFDI status"
+        mgr.read_log.side_effect = ["old", "", "", "", secure, rejected, rse]
+        with pytest.raises(AssertionError, match="Received OoR"):
+            _fatal_ras(mgr, "inject")
     mgr.read_log.side_effect = ["old", "", scp, "", secure, scp]
     with pytest.raises(AssertionError, match="Faulty CPU"):
         _fatal_ras(mgr, "inject")

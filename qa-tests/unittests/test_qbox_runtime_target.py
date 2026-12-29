@@ -232,6 +232,20 @@ def test_bsp_provider_fallback_still_requires_bsp_wic(fake_workspace):
         make_qbox_bundle(fake_workspace).driver.init()
 
 
+def test_tfp_injection_covers_all_four_possible_cpus(fake_workspace):
+    bundle = make_qbox_bundle(dict(fake_workspace, image="product", tfp_ierr=0))
+    try:
+        bundle.driver.start()
+        assert bundle.manager.wait_for_prompt_in_log(5, "NEXIOS_BSP_INITRAMFS_READY", 2)
+        spec = json.loads((bundle.driver.run_dir / "launch-spec.json").read_text())
+        command = spec["command"]
+        assert command[command.index("--") + 1:] == [
+            arg for i in range(4)
+            for arg in ("--platform-param", f"platform.ap_cpu_{i}.tfp_ierr=0")]
+    finally:
+        bundle.driver.stop()
+
+
 def test_explicit_rootfs_is_validated_and_pinned_in_launch_spec(fake_workspace):
     deploy = Path(fake_workspace["build_dir"]) / "tmp/deploy/images/apollo-qvp"
     preserved = Path(fake_workspace["workspace_root"]) / "preserved-bsp.wic"
