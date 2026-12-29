@@ -51,9 +51,9 @@ Options:
   --record-initial-state      Write a pre-run SHA-256 artifact manifest (slow)
   --no-record-initial-state   Skip full-image hashing before launch (default)
   --legacy-file-backed-sram   Disable RSE SRAM fast-boot DMI accelerator
-  --rse-state-dir DIR         Persistent RSE flash and provisioned OTP directory
-  --reset-rse-state           Reset persistent state from the selected image
-  --no-persistent-rse-state   Use private per-run RSE flash and OTP state
+  --rse-state-dir DIR         Persistent RSE flash, OTP and private UFS RPMB directory
+  --reset-rse-state           Reset RSE state from the selected image, preserving RPMB
+  --no-persistent-rse-state   Use the run directory for RSE and UFS RPMB state
   --uboot-only                Validate only through U-Boot FWU Regular State
   --dwc-peripheral-probe      Run opt-in DWC I2C/SPI/UART guest qualification
   --headless                  Run without tmux and write logs under --out-dir
@@ -83,6 +83,7 @@ Options:
 
 Artifact overrides:
   --rootfs FILE
+  --ufs-boot-lu 0|1           Select QVP UFS BootLU0 (default) or BootLU1
   --efi-capsule-disk FILE
   --rse-rom FILE
   --rse-flash FILE
@@ -760,6 +761,7 @@ MULTI_SESSION="${MULTI_SESSION:-0}"
 RSE_OTP_IMAGE_SIZE="${RSE_OTP_IMAGE_SIZE:-65536}"
 RSE_STATE_DIR="${QBOX_RSE_STATE_DIR:-}"
 PERSIST_RSE_STATE="${QBOX_PERSIST_RSE_STATE:-1}"
+UFS_BOOT_LU="${QBOX_APOLLO_UFS_BOOT_LU:-}"
 RESET_RSE_STATE=0
 BSP_MODE=0
 XEN_MODE=0
@@ -1080,6 +1082,11 @@ while (($#)); do
         --rootfs)
             [[ $# -ge 2 ]] || die "--rootfs requires a value"
             ROOTFS_OVERRIDE="$2"
+            shift 2
+            ;;
+        --ufs-boot-lu)
+            [[ $# -ge 2 && "$2" =~ ^[01]$ ]] || die "--ufs-boot-lu requires 0 or 1"
+            UFS_BOOT_LU="$2"
             shift 2
             ;;
         --efi-capsule-disk)
@@ -1584,6 +1591,19 @@ if [[ -n "${DEBUG_TARGET}" ]]; then
     fi
 fi
 
+unset QBOX_APOLLO_UFS_BOOT0 QBOX_APOLLO_UFS_BOOT1 QBOX_APOLLO_UFS_RPMB QBOX_APOLLO_UFS_BOOT_LUN
+if [[ -n "${QBOXCONF_IMAGE_UFS_BOOT0:-}${QBOXCONF_IMAGE_UFS_BOOT1:-}${QBOXCONF_IMAGE_UFS_RPMB:-}" ]]; then
+    UFS_BOOT_LU="${UFS_BOOT_LU:-0}"
+    UFS_STATE_DIR="${RSE_STATE_DIR}"
+    [[ "${PERSIST_RSE_STATE}" == 1 ]] || UFS_STATE_DIR="${OUT_DIR}/state"
+    ufs_env="$(python3 "${ROOT_DIR}/scripts/run/qbox_ufs.py" \
+        "${QBOXCONF_IMAGE_UFS_BOOT0}" "${QBOXCONF_IMAGE_UFS_BOOT1}" "${QBOXCONF_IMAGE_UFS_RPMB}" \
+        "${OUT_DIR}" "${UFS_STATE_DIR}" "${UFS_BOOT_LU}" "${DRY_RUN}")" || die "failed to prepare UFS media"
+    eval "${ufs_env}"
+    echo "Apollo UFS BootLU${UFS_BOOT_LU}, RPMB ${QBOX_APOLLO_UFS_RPMB}"
+elif [[ -n "${UFS_BOOT_LU}" ]]; then
+    die "--ufs-boot-lu requires a UFS .qboxconf"
+fi
 RUN_ROOTFS="${ROOTFS}"
 RUN_EFI_CAPSULE_DISK="${EFI_CAPSULE_DISK}"
 RUN_RSE_OTP="${RSE_OTP}"

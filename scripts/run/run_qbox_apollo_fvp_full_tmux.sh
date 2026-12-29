@@ -1625,6 +1625,11 @@ start_tmux()
             printf 'NETDEV=%q QBOX_APOLLO_NETDEV=%q ' \
                 "${NETDEV}" "${NETDEV}"
         fi
+        for ufs_var in QBOX_APOLLO_UFS_BOOT0 QBOX_APOLLO_UFS_BOOT1 QBOX_APOLLO_UFS_RPMB QBOX_APOLLO_UFS_BOOT_LUN; do
+            if [[ -n "${!ufs_var:-}" ]]; then
+                printf '%s=%q ' "$ufs_var" "${!ufs_var}"
+            fi
+        done
         if [[ -n "${QBOX_APOLLO_NUM_CPUS:-}" ]]; then
             printf 'QBOX_APOLLO_NUM_CPUS=%q ' "${QBOX_APOLLO_NUM_CPUS}"
         fi

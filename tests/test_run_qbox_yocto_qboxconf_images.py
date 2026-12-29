@@ -354,3 +354,46 @@ def test_qboxconf_selects_native_window_only_for_panthor(tmp_path: Path) -> None
             cwd=ROOT, env={**os.environ, "YOCTO_BUILD_DIR": str(build)}, text=True,
         )
         assert f"QBOXCONF_GPU_NATIVE={native}" in output.splitlines()
+
+
+def test_ufs_boot_selection_and_missing_media(tmp_path):
+    build, deploy, _, _ = create_tree(tmp_path)
+    images = {"ufs_boot0": "A.img", "ufs_boot1": "B.img", "ufs_rpmb": "rpmb.img"}
+    touch_file(deploy / "nexios-image-apollo-qvp.wic")
+    for name in images.values():
+        touch_file(deploy / name)
+    (deploy / "rpmb.img").write_bytes(bytes(1049600))
+    write_qboxconf(deploy / "nexios-image-apollo-qvp.qboxconf", build, images)
+    args = ["--ufs-boot-lu", "1", "--out-dir", str(tmp_path / "run")]
+    run = run_script(build, args=args)
+    assert run.returncode == 0, run.stderr
+    assert "Apollo UFS BootLU1" in run.stdout
+    assert not (tmp_path / "run/state/ufs-rpmb.img").exists()
+    (deploy / "B.img").unlink()
+    run = run_script(build, args=args)
+    assert run.returncode != 0 and "missing UFS BootLU1" in run.stderr
+    assert run_script(build, args=["--ufs-boot-lu", "2"]).returncode != 0
+
+
+def test_ufs_rpmb_is_private_and_persistent(tmp_path):
+    from scripts.run.qbox_ufs import prepare_ufs
+
+    seed, state = tmp_path / "fresh.img", tmp_path / "state"
+    seed.write_bytes(bytes(1049600))
+    for slot in ("0", "1"):
+        boot = tmp_path / f"boot{slot}.img"
+        boot.write_bytes(slot.encode())
+    args = (tmp_path / "boot0.img", tmp_path / "boot1.img", seed, tmp_path, state)
+    env = prepare_ufs(*args, "0")
+    assert env["QBOX_APOLLO_UFS_BOOT_LUN"] == "1"
+    backing = Path(env["QBOX_APOLLO_UFS_RPMB"])
+    assert backing.stat().st_mode & 0o777 == 0o600
+    with backing.open("r+b") as stream:
+        stream.write(b"state")
+    assert prepare_ufs(*args, "1")["QBOX_APOLLO_UFS_BOOT_LUN"] == "2"
+    assert backing.read_bytes().startswith(b"state") and not any(seed.read_bytes())
+    backing.unlink()
+    backing.symlink_to(seed)
+    import pytest
+    with pytest.raises(ValueError, match="unsafe"):
+        prepare_ufs(*args, "0")

@@ -139,7 +139,7 @@ RSE_CC3XX_BASE_S = 0x50154000
 RSE_HOTPATH_MEMCPY_DEFAULT = 0x11000488
 RSE_HOTPATH_MEMSET_DEFAULT = 0x11000448
 RSE_LMS_VERIFY_DEFAULT = 0x11009BAD
-WIC_BOOT_PARTITION_OFFSET = 2048 * 512
+WIC_BOOT_PARTITION_OFFSET = 1024 * 1024  # 1 MiB for both 512 B and 4 KiB sectors
 WIC_BOOT_ENTRY = "::/loader/entries/boot.conf"
 WIC_UBOOT_SCRIPT = "::/boot.scr"
 
@@ -493,16 +493,17 @@ DEFAULT_SECURE_SERVICE_TESTS = ["ts", "iat", "its", "ps", "uefi"]
 
 def fwu_probe_commands(system_running_timeout_s: int) -> list[str]:
     system_running_timeout_s = max(1, system_running_timeout_s)
+    esp, capsule = ("sda1", "sdd1") if os.getenv("QBOX_APOLLO_UFS_BOOT0") else ("vda1", "vdb1")
     return [
         f"echo {FWU_PROBE_START_MARKER}",
         f"timeout {system_running_timeout_s}s systemctl is-system-running --wait; "
         "echo fwu_system_running_rc:$?",
-        "lsblk -no NAME /dev/vda1; echo fwu_lsblk_vda1_rc:$?",
-        "lsblk -no NAME /dev/vdb1; echo fwu_lsblk_vdb1_rc:$?",
+        f"lsblk -no NAME /dev/{esp}; echo fwu_lsblk_{esp}_rc:$?",
+        f"lsblk -no NAME /dev/{capsule}; echo fwu_lsblk_{capsule}_rc:$?",
         "mkdir -p /boot /mnt; echo fwu_mkdir_mountpoints_rc:$?",
-        "findmnt /boot >/dev/null 2>&1 || mount /dev/vda1 /boot; "
+        f"findmnt /boot >/dev/null 2>&1 || mount /dev/{esp} /boot; "
         "echo fwu_mount_boot_rc:$?",
-        "findmnt /mnt >/dev/null 2>&1 || mount /dev/vdb1 /mnt; "
+        f"findmnt /mnt >/dev/null 2>&1 || mount /dev/{capsule} /mnt; "
         "echo fwu_mount_capsule_rc:$?",
         "findmnt -T /boot -o TARGET,SOURCE -n || true",
         "findmnt -T /mnt -o TARGET,SOURCE -n || true",
@@ -5732,7 +5733,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--rootfs",
         type=Path,
         default=deploy / "baremetal-image-fvp-rd-aspen.wic",
-        help="FVP ros.virtio_block0 image.",
+        help="User disk image (QVP UFS LU0 or virtio block 0).",
     )
     parser.add_argument(
         "--rootfs-bootargs-profile",
@@ -5758,7 +5759,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--efi-capsule-disk",
         type=Path,
         default=deploy / "efi-capsule-update-disk-image-fvp-rd-aspen.img",
-        help="FVP ros.virtio_block1 image used by the Apollo U-Boot FWU flow.",
+        help="Capsule disk image (QVP UFS LU3 or virtio block 1).",
     )
     parser.add_argument(
         "--provisioning-bundle",
@@ -6932,11 +6933,15 @@ def main(argv: list[str] | None = None) -> int:
             HOST_AP_BL2_HEADER_SRAM_SIZE,
         )
         run_artifacts["host_ap_bl2_header_sram"] = host_ap_bl2_header_sram_path
-    for index in range(2, 4):
-        run_artifacts[f"extra_blk{index}"] = prepare_sparse_file(
-            args.out_dir / f"extra-blk{index}.raw",
-            EXTRA_VIRTIO_BLK_SIZE,
-        )
+    if os.environ.get("QBOX_APOLLO_UFS_BOOT0"):
+        for name in ("boot0", "boot1", "rpmb"):
+            run_artifacts[f"ufs_{name}"] = Path(os.environ[f"QBOX_APOLLO_UFS_{name.upper()}"])
+    else:
+        for index in range(2, 4):
+            run_artifacts[f"extra_blk{index}"] = prepare_sparse_file(
+                args.out_dir / f"extra-blk{index}.raw",
+                EXTRA_VIRTIO_BLK_SIZE,
+            )
     rse_fwu_private_metadata = init_rse_fwu_private_metadata(
         run_artifacts["rse_flash"],
         enabled=not args.no_init_rse_fwu_metadata,
