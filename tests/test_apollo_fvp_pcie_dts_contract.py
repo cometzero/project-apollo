@@ -115,3 +115,19 @@ def test_qvp_smmu_matches_modeled_ap_contract(compiled_qvp_dtb: Path) -> None:
     assert _string(compiled_qvp_dtb, SMMU_PATH, "interrupt-names") == "combined"
     assert _cells(compiled_qvp_dtb, SMMU_PATH, "msi-parent") == (*its_phandle, 0x10000)
     assert "dma-coherent" in properties
+
+    host = "/soc/pcie@43b50000"
+    smmu_phandle = _cells(compiled_qvp_dtb, SMMU_PATH, "phandle")
+    assert _cells(compiled_qvp_dtb, host, "reg") == (0, 0x43B50000, 0, 0x10000000)
+    assert _cells(compiled_qvp_dtb, host, "bus-range") == (0, 255)
+    assert _cells(compiled_qvp_dtb, host, "iommu-map") == (0, *smmu_phandle, 0, 0x10000)
+    assert _cells(compiled_qvp_dtb, host, "msi-map") == (0, *its_phandle, 0, 0x10000)
+    gic = _cells(compiled_qvp_dtb, "/soc/interrupt-controller@20800000", "phandle")
+    assert _cells(compiled_qvp_dtb, host, "interrupt-map-mask") == (0x1800, 0, 0, 7)
+    mapping = _cells(compiled_qvp_dtb, host, "interrupt-map")
+    for slot in range(4):
+        for pin in range(4):
+            start = (slot * 4 + pin) * 10
+            assert mapping[start:start + 10] == (
+                slot << 11, 0, 0, pin + 1, *gic, 0, 0, 0, 300 + (slot + pin) % 4, 4,
+            )

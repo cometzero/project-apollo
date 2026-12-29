@@ -121,4 +121,6 @@ def test_qvp_firmware_matches_linux(qvp_tree, tmp_path):
     assert struct.unpack(">4Q", linux.nodes["/memory@80000000"].properties["reg"]) == (
         0x80000000, 0x7f000000, 0x880000000, 0x580000000,
     )
-    assert not any(path.startswith(("/soc/pcie@", "/soc/gpio@")) for path in linux.nodes)
+    assert linux.available("/soc/pcie@43b50000")
+    assert linux.available("/soc/pcie-epc@30300000")
+    assert not any(path.startswith("/soc/gpio@") for path in linux.nodes)

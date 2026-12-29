@@ -404,7 +404,12 @@ def validate_soc(tree: Tree) -> list[str]:
 
 def validate_board(tree: Tree) -> list[str]:
     issues = dependency_issues(tree)
+    pcie = {
+        "/soc/pcie@43b50000": "pci-host-ecam-generic",
+        "/soc/pcie-epc@30300000": "qbox,pcie-epc",
+    }
     required = APPROVED_STATUS | {
+        *pcie,
         "/memory@80000000", "/soc/rtc@300d0000", "/soc/interrupt-controller@20800000",
         *(f"/soc/virtio@300{n}0000" for n in (2, 3, 4, 5, 6, 8)),
     }
@@ -412,10 +417,14 @@ def validate_board(tree: Tree) -> list[str]:
         if not tree.available(path):
             issues.append(f"QVP required node unavailable: {path}")
     for path, node in tree.nodes.items():
-        if path.startswith(("/soc/gpio@", "/soc/pcie@", "/soc/pcie-epc@", "/soc/i2c@",
-                            "/soc/spi@", "/soc/i2s@", "/soc/dma-controller@", "/soc/serial@301")):
+        if path not in pcie and path.startswith((
+            "/soc/gpio@", "/soc/pcie@", "/soc/pcie-epc@", "/soc/i2c@",
+            "/soc/spi@", "/soc/i2s@", "/soc/dma-controller@", "/soc/serial@301",
+        )):
             issues.append(f"unexpected board peripheral: {path}")
         compatible = strings(node.properties["compatible"], f"{path}:compatible") if "compatible" in node.properties else ()
+        if path in pcie and pcie[path] not in compatible:
+            issues.append(f"unexpected PCIe controller: {path}")
         if any("tps6594" in item for item in compatible):
             issues.append(f"SI-owned PMIC must not be populated by Linux: {path}")
     return issues

@@ -218,6 +218,15 @@ def test_canonical_board_composes_all_dependencies(board):
     assert validate_board(board) == []
 
 
+@pytest.mark.parametrize("path", ["/soc/pcie@43b50000", "/soc/pcie-epc@30300000"])
+def test_board_requires_qbox_pcie_controllers(board, path):
+    changed = copy.deepcopy(board)
+    changed.nodes[path] = Node(path)
+    assert f"unexpected PCIe controller: {path}" in validate_board(changed)
+    del changed.nodes[path]
+    assert f"QVP required node unavailable: {path}" in validate_board(changed)
+
+
 @pytest.mark.parametrize("provider", [
     "/soc/mailbox@40020000", "/soc/mailbox@40050000", "/soc/mailbox@400b0000",
     "/soc/si_remoteproc", "/soc/mailbox@400e0000", "/reserved-memory/vdev0buffer@160000",
@@ -230,7 +239,7 @@ def test_board_missing_enable_fails_provider_or_parent_contract(board, provider)
         assert any("unavailable dependency" in issue for issue in dependency_issues(changed))
 
 
-@pytest.mark.parametrize("path", ["/soc/gpio@40750000", "/soc/pcie@43b50000", "/soc/i2c@30100000"])
+@pytest.mark.parametrize("path", ["/soc/gpio@40750000", "/soc/pcie@50000000", "/soc/i2c@30100000"])
 def test_board_rejects_extra_devices(board, path):
     changed = copy.deepcopy(board)
     changed.nodes[path] = Node(path)
