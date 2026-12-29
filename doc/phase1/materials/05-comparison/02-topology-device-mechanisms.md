@@ -11,7 +11,7 @@
 
 [draw.io 편집 원본](../figures/reference/aspen_system_management_block.drawio)
 
-Native draw.io 재작성 기준: Arm [Components — System Management Block](../../../../arm-zena-css/documentation/design/components.rst),
+Native draw.io 재작성 기준: Arm [Components — System Management Block](../../../../arm-zena-css/documentation/topics/design/components.md),
 [`aspen_system_management_block.png`](../../../../arm-zena-css/documentation/images/aspen_system_management_block.png).
 **Apollo delta:** RSE, SI CL0, SI CL1은 별도 QEMU 실행 상태를 갖지만,
 공유 SMD resource와 mailbox는 SystemC 연결을 통해 상호작용한다.
@@ -34,7 +34,7 @@ SCP는 SI CL0에서 실행하는 firmware이며 SMD라는 이름의 별도 CPU�
 CPU 모델명에서 `AE` 표기를 사용하는 것과 모든 Automotive Enhanced safety 회로를 구현하는 것은 별개다.
 QVP의 firmware domain은 AP·RSE·SI CL0·SI CL1 네 개이고, RSE helper를 포함한 QemuInstance는 다섯 개다.
 
-근거: [reference Safety Island/Primary Compute](../../../../arm-zena-css/documentation/design/components.rst),
+근거: [reference Safety Island/Primary Compute](../../../../arm-zena-css/documentation/topics/design/components.md),
 [SoC domain 목록](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/apollo.lua),
 [AP CPU](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/cpu.lua),
 [SI CL0 CPU](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl0/cpu.lua),
@@ -115,7 +115,7 @@ Event Queue IRQ는 `ap_gic.spi_in_68`, 즉 architectural INTID 100로 연결된�
 
 [draw.io 편집 원본](../figures/reference/si_gic_multiple_view.drawio)
 
-원본: Arm [Components — GIC Multiple Views](../../../../arm-zena-css/documentation/design/components.rst),
+원본: Arm [Components — GIC Multiple Views](../../../../arm-zena-css/documentation/topics/design/components.md),
 [`si_gic_multiple_view.svg`](../../../../arm-zena-css/documentation/images/si_gic_multiple_view.svg).
 **Apollo delta:** 하나의 SI programming model 앞단을 유지하면서,
 CL0/CL1의 실제 delivery는 각각 독립 libqemu GIC backend로 연결한다.
@@ -153,7 +153,7 @@ guest IAR은 해당 source 대신 spurious 1023을 볼 수 있다.
 | 대상 | 현재 functional path | 별도 또는 미지원인 범위 |
 |---|---|---|
 | GIC containment | SPI/SGI/PPI source·view 소유, 격리·복구, selected RAM error path | 전체 physical ECC/lockstep/CRC/PING circuit |
-| MHU fast channel | 64 × 32-bit, 32 channel/group; latest payload, pending/read-clear | 이 geometry는 QVP 설정이며 silicon synthesis 값 아님 |
+| MHU fast channel | CMU1·CMU2는 32비트 1채널 폴링, 나머지 QVP 링크는 32비트 64채널 | CMU1·CMU2는 그룹 IRQ 미지원 |
 | MHU RAM fault | 선택 receiver의 detector → local RAS/FMU 경로 | local RAS guest IRQ 미배선, 일부 polling 확인 |
 | FMU hierarchy | leaf → System/Root/NI 경로, SCP bounded drain와 ACK | 전체 NI endpoint 및 물리 FHI pin topology |
 | Power coordination | model Q-channel interface 제공 | 실제 power-controller/Q-channel integration 미배선 |
@@ -170,7 +170,7 @@ SCP가 leaf를 ACK한 뒤 parent가 다시 assert되면 하위 fault가 남아 �
 
 [Arm 원본 SVG](../../../../arm-zena-css/documentation/images/power_and_performance_control.svg)
 
-원본: Arm [Power and performance control — Architecture](../../../../arm-zena-css/documentation/design/power_and_performance_control.rst),
+원본: Arm [Power and performance control — Architecture](../../../../arm-zena-css/documentation/topics/design/power_and_performance_control.md),
 [`power_and_performance_control.png`](../../../../arm-zena-css/documentation/images/power_and_performance_control.png).
 **Apollo delta:** Linux·TF-A·SCMI·SCP라는 제어 역할은 유지하지만,
 QVP PPU/clock state와 host TCG 처리량은 같은 물리량이 아니다.
@@ -201,7 +201,7 @@ SCP의 cluster OFF/ON과 warm release는 cold boot의 firmware reload와 구분�
 | CPU가 sleep 후 돌아오는가? | PPU state + timer/IRQ + CPU progress | functional wakeup |
 | 성능·전력·exit latency가 silicon과 같은가? | 별도 calibrated model/hardware 측정 | 위의 상태 변화만으로 결론 낼 수 없음 |
 
-근거: [Arm power design](../../../../arm-zena-css/documentation/design/power_and_performance_control.rst),
+근거: [Arm power design](../../../../arm-zena-css/documentation/topics/design/power_and_performance_control.md),
 [QVP idle·performance 계약](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md),
 [PPU model](../../../../hsoc-stack/tools/qbox-platform/systemc-components/host_ppu/include/host_ppu.h),
 [QVP idle 상세](../../../qbox-psci-idle.md).
@@ -212,7 +212,7 @@ SCP의 cluster OFF/ON과 warm release는 cold boot의 firmware reload와 구분�
 
 [draw.io 편집 원본](../figures/reference/hipc_baremetal_design.drawio)
 
-원본: Arm [HIPC — HIPC Baremetal Architecture](../../../../arm-zena-css/documentation/design/hipc.rst),
+원본: Arm [HIPC — HIPC Baremetal Architecture](../../../../arm-zena-css/documentation/topics/design/hipc.md),
 [`hipc_baremetal_design.svg`](../../../../arm-zena-css/documentation/images/hipc_baremetal_design.svg).
 **Apollo delta:** Linux/Zephyr의 RPMsg 역할을 유지하고,
 두 domain의 다른 memory view를 QVP bridge로 하나의 shared backing memory에 연결한다.
@@ -248,8 +248,8 @@ QVP full-system과 CL1 service를 대신하는 AP-only stub도 이 지점에서 
 CL1 overlay는 `0xe0130000`의 non-cacheable shared memory와 `vq0/vq1`, `attach`, `detach`, `ack` channel을 선언한다.
 이는 raw doorbell 전달 위에 service-level handshake가 더 필요하다는 source 근거다.
 
-근거: [Arm HIPC design·memory map](../../../../arm-zena-css/documentation/design/hipc.rst),
-[AP SRAM/remoteproc DT](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/arm/apollo-fvp.dtsi),
+근거: [Arm HIPC design·memory map](../../../../arm-zena-css/documentation/topics/design/hipc.md),
+[AP SRAM/remoteproc DT](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi),
 [현재 QVP board DTS](../../../../hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dts),
 [CL1 HIPC overlay](../../../../hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/overlays/hipc/apollo_fvp_safety_island_c1.overlay),
 [QVP shared-memory bridge](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/si_cl1/interconnect.lua).
@@ -286,7 +286,7 @@ CPUFreq에서는 “host benchmark가 빨라짐” 대신 “SCMI request와 현
 근거: [AP SMMU topology](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/system.lua),
 [AP DMA 연결](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/interconnect.lua),
 [GIC multiview](../../../../hsoc-stack/tools/qbox-platform/systemc-components/gicx00_multiview/include/gicx00_multiview.h),
-[Arm HIPC design](../../../../arm-zena-css/documentation/design/hipc.rst).
+[Arm HIPC design](../../../../arm-zena-css/documentation/topics/design/hipc.md).
 
 ## 구성 차이를 증상으로 역추적하는 표
 

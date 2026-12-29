@@ -71,10 +71,10 @@ Attach ACK만 확인한 결과를 network PASS로 부르지 않는다. [arm_si_r
 
 | 항목 | 현재 구현·설정 | 적용 범위 |
 |---|---|---|
-| MHU FCE | 64 channel, 32 channel/group, 32-bit payload | Apollo Lua의 선택 geometry |
-| SCP MHU3 fast channel | `SCP_ENABLE_MHU3_FAST_CHANNELS=TRUE` | 진단·FCE callback/IRQ 경로 |
+| CMU1·CMU2 MHU FCE | 32비트 채널 0, 폴링 | 그룹 IRQ 및 로컬 RAS 미지원 |
+| 나머지 QVP MHU FCE | 64 channel, 32 channel/group, 32-bit payload | Apollo Lua의 선택 geometry |
 | Linux/Zephyr 일반 mailbox | doorbell interface 유지 | SCMI/HIPC가 자동 FCE 전환되는 것은 아님 |
-| SCMI perf fast channel | 기본 `OFF` | MHU FCE와 별개 기능 |
+| SCMI perf fast channel | `SCP_ENABLE_SCMI_PERF_FAST_CHANNELS=TRUE` | SCP의 `fch-polled`가 공유 메모리 폴링 |
 | AE fault support | RAM fault/FMU/RAS 등 기능 model | physical ECC/CRC/lockstep/timing parity 제외 |
 
 기존 Mailbox 상세 자료의 “FastChannel engine 미구현” 상태 문구는 최신 source보다 오래되었다. 현재 기능은 [QVP README](../../../../hsoc-stack/tools/qbox-platform/platforms/apollo/README.md), [MHU header](../../../../hsoc-stack/tools/qbox-platform/systemc-components/mhu320ae/include/mhu320ae.h), [SCP 구성](../../../../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/Firmware.cmake)을 우선한다.
@@ -89,7 +89,7 @@ Attach ACK만 확인한 결과를 network PASS로 부르지 않는다. [arm_si_r
 
 [Arm 원본 SVG](../../../../arm-zena-css/documentation/images/scmi_comm_rse_tfa_scp.svg)
 
-*출처: Arm [components.rst — MHUv3 Communication](../../../../arm-zena-css/documentation/design/components.rst). 이 reference 그림에 더해 Apollo Linux는 NS SCMI 경로를 사용한다.*
+*출처: Arm [components.md — MHUv3 Communication](../../../../arm-zena-css/documentation/topics/design/components.md). 이 reference 그림에 더해 Apollo Linux는 NS SCMI 경로를 사용한다.*
 
 **그림 읽는 순서:** RSE→SCP의 boot readiness/power 요청과 TF-A→SCP의 AP power 요청을 나눈다. 같은 SCMI server에 도착해도 agent/channel/security와 shared-memory slot이 다르다.
 
@@ -116,7 +116,7 @@ Attach ACK만 확인한 결과를 network PASS로 부르지 않는다. [arm_si_r
 
 [draw.io 편집 원본](../diagrams/phase1/zephyr-17-attach-sequence.drawio)
 
-*Apollo 상세 도식: [Zephyr 문서 — HIPC attach sequence](../../zephyr/README.md). Reference 배경은 Arm [hipc.rst — RPMsg / Safety Island remoteproc driver](../../../../arm-zena-css/documentation/design/hipc.rst).*
+*Apollo 상세 도식: [Zephyr 문서 — HIPC attach sequence](../../zephyr/README.md). Reference 배경은 Arm [hipc.md — RPMsg / Safety Island remoteproc driver](../../../../arm-zena-css/documentation/topics/design/hipc.md).*
 
 **그림 읽는 순서:** remoteproc attach handshake → resource table → VirtIO negotiation → RPMsg Name Service → network endpoint 순서다. Doorbell이 동작하는 것만으로 마지막 endpoint가 준비되는 것은 아니다.
 

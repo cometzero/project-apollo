@@ -97,11 +97,11 @@ MHU driver는 doorbell의 출처를 channel로 변환한다. Transport는 shared
 
 | 항목 | 현재 source 선택 | 의미 |
 |---|---|---|
-| `SCP_ENABLE_MHU3_FAST_CHANNELS` | `TRUE` | MHU hardware FCE payload/IRQ 기능 |
-| `SCP_ENABLE_SCMI_PERF_FAST_CHANNELS` | 기본 `OFF` | SCMI performance의 shared-memory polling fast channel |
+| CMU1·CMU2 MHU FCE | 32비트 채널 0, 폴링 | SCP는 그룹 IRQ 미지원 시 관련 레지스터 접근 생략 |
+| `SCP_ENABLE_SCMI_PERF_FAST_CHANNELS` | `TRUE` | SCMI performance의 shared-memory polling fast channel |
 | Linux SCMI 요청 | doorbell mailbox | 위 두 기능을 모두 자동 사용한다고 가정하지 않음 |
 
-이 구분은 현재 [Firmware.cmake](../../../../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/Firmware.cmake)에 명시되어 있다. 과거 문서의 “FastChannel 미구현”을 현재 MHU 전체에 적용하지 않는다.
+SCMI 설정은 [Firmware.cmake](../../../../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/Firmware.cmake), 그룹 IRQ 지원 확인은 [mod_mhu3.c](../../../../hsoc-stack/components/system_mgmt/scp-firmware/module/mhu3/src/mod_mhu3.c)에서 볼 수 있다.
 
 ## 5. 실패 진단
 
