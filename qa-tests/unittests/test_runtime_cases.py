@@ -197,6 +197,53 @@ def load_case(relative):
     return module
 
 
+@pytest.mark.parametrize("target,its,redist", [
+    ("fvp", "4bf700026f33", "40000f7"),
+    ("qbox", "4b3700026f33", "b7"),
+])
+def test_cfg2_gic_rejects_wrong_capabilities_and_missing_frames(target, its, redist):
+    case = load_case("ap/devices/test_cfg2_gic.py")
+    rows = [
+        "0x20800000 0x12 0x17f041e 0x702143b 0x0 0x4b",
+        f"0x20840000 0x80000001 0x702143b 0x{its} 0x4b",
+    ]
+    for cpu, base in enumerate(("20880000", "208c0000", "20900000", "20940000")):
+        typer = int(redist, 16) + cpu * 0x10000000100
+        rows.append(f"0x{base} 0x3 0x702143b {typer:#x} 0x4b")
+    good = "\n".join(rows)
+
+    def check(output):
+        case.test_cfg2_gic_registers(SimpleNamespace(target=target, mgr=Manager([(0, output)])))
+
+    check(good)
+    for invalid in (good.replace("0x12 ", "0x17 "), good.replace("0x702143b", "0x43b"),
+                    good.replace(its, "33f0001efb3"), good.replace(rows[-1], rows[2]),
+                    "\n".join(rows[:-1])):
+        with pytest.raises(AssertionError):
+            check(invalid)
+
+
+def test_cfg2_gic_requires_real_disk_irq_progress_on_expected_intid():
+    case = load_case("ap/devices/test_cfg2_gic.py")
+    before = (" 13: 1 2 3 4 GICv3 26 Level arch_timer\n"
+              " 19: 8 0 0 0 GICv3 289 Level virtio7\n"
+              "IPI1: 1 0 0 2 Function call interrupts")
+    after = before.replace("8 0 0 0", "8 0 1 0")
+
+    def check(output, rc=0):
+        manager = Manager([(0, "/sys/devices/platform/virtio7"), (0, before),
+                           (rc, "dd"), (0, output)])
+        case.test_cfg2_gic_irq_delivery(SimpleNamespace(mgr=manager))
+
+    check(after)
+    for invalid in (before, after.replace("289", "290"), after.replace("virtio7", "virtio1"),
+                    after.replace("1 2 3 4", "1 2 0 4"), after.replace("1 0 0 2", "0 0 0 0")):
+        with pytest.raises(AssertionError):
+            check(invalid)
+    with pytest.raises(AssertionError):
+        check(after, rc=1)
+
+
 def test_gptp_requires_both_role_and_as_capable(monkeypatch):
     case = load_case("ap/network/test_cfg2_services.py")
     statuses = iter(["Port id : 1 (SLAVE)\nAS capable : no",
