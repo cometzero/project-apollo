@@ -81,6 +81,7 @@ def test_fvp_cfg2_matches_rd_aspen(tmp_path: Path) -> None:
     for dtb in (firmware("apollo_fvp", "APOLLO_FVP"), linux):
         assert "pcie@10040000000" not in _run("fdtget", "-l", str(dtb), "/soc").split()
         assert dtb.read_bytes() == reference.read_bytes()
+        assert _cells(dtb, SMMU_PATH, "interrupts") == (0, 68, 1)
 
 
 @pytest.fixture(scope="module")
@@ -110,7 +111,7 @@ def test_qvp_smmu_matches_modeled_ap_contract(compiled_qvp_dtb: Path) -> None:
         0x08000000,
     )
     assert _cells(compiled_qvp_dtb, SMMU_PATH, "#iommu-cells") == (1,)
-    assert _cells(compiled_qvp_dtb, SMMU_PATH, "interrupts") == (0, 65, 1)
+    assert _cells(compiled_qvp_dtb, SMMU_PATH, "interrupts") == (0, 68, 1)
     assert _string(compiled_qvp_dtb, SMMU_PATH, "interrupt-names") == "combined"
     assert _cells(compiled_qvp_dtb, SMMU_PATH, "msi-parent") == (*its_phandle, 0x10000)
     assert "dma-coherent" in properties

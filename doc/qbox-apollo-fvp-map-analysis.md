@@ -98,7 +98,7 @@ separate, then generate a normalized report.
 
 | Domain | Interrupts that must be represented |
 | --- | --- |
-| AP | Generic timer PPIs 13/14/11/10, GIC maintenance PPI 9, DSU PMU SPI 216, UART SPI 52, watchdog SPI 50, system timer SPI 49, RAS FFH SPI 57, SMMU SPI 65, AP-SI SCMI MHU SPIs 112/113, AP-SI HIPC MHU SPIs 120/121, virtio SPIs 257/258/259/260/261/263, RTC SPI 268. |
+| AP | Generic timer PPIs 13/14/11/10, GIC maintenance PPI 9, DSU PMU SPI 216, UART SPI 52, watchdog SPI 50, system timer SPI 49, RAS FFH SPI 57, SMMU SPI 68, SMMU PMCG SPI 64, PCIe INTx SPIs 300–303, AP-SI SCMI MHU SPIs 112/113, AP-SI HIPC MHU SPIs 120/121, virtio SPIs 257/258/259/260/261/263, RTC SPI 268. |
 | RSE | MHU0 receiver NVIC IRQ 41, MHU2 receiver NVIC IRQ 45, SI CL0 to RSE receiver NVIC IRQ 139, plus SCS/NVIC architectural interrupt behavior. |
 | SI CL0 SCP-firmware | System timer 34, watchdog 37, UART 40, AP2SI0 NS MHU 97, AP2SI0 domain1 secure MHU 99, AP2SI0 domain3/PFDI monitor MHU 103, RSE2SI0 MHU 105, CL1-to-CL0 MHU 107, FMU critical/non-critical 128/129, SMCF SMD MGI 288/289, AP error cluster SPIs 325/327/329/331, AP MGI SPIs 359..366. |
 | SI CL1 Zephyr local DTS | Timer PPIs 13/4/11/3, UART SPI 7, PFDI agent MHU SPI 50, HIPC MHU TX/RX SPIs 40/41. |

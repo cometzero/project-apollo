@@ -441,6 +441,7 @@ assert(cmn.dram_in.relative_addresses == false)
 assert(platform.ap_gic_multiview.view0_redist_15 ~= nil)
 assert((platform.ap_gic_multiview.inactive_redists ~= nil) == (count < 16))
 if os.getenv("QBOX_RDASPEN_SMMU_BACKEND") == "systemc-mmu720ae" then
+    assert(platform.ap_smmu_0.irq_eventq.bind == "&ap_gic.spi_in_68")
     assert(platform.ap_gpex_0.bus_master.bind == "&ap_smmu_pmcg.upstream_2")
     local pmcg = platform.ap_smmu_pmcg
     assert(pmcg.downstream_2.bind == "&ap_smmu_lti00.upstream_socket")
@@ -455,6 +456,7 @@ if os.getenv("QBOX_RDASPEN_SMMU_BACKEND") == "systemc-mmu720ae" then
     assert(platform.ap_smmu_lti00.downstream_socket.bind == "&ni_ap_direct.target_socket")
 else
     assert(platform.ap_gpex_0.bus_master.bind == "&ni_ap_direct.target_socket")
+    assert(platform.ap_smmu_0.irq_out_0.bind == "&ap_gic.spi_in_68")
     assert(platform.ap_smmu_0.args[2] == "&platform.ap_gpex_0")
     assert(platform.ap_smmu_pmcg == nil)
 end
@@ -468,6 +470,17 @@ assert(platform.ap_cpu_0.rvbar == 0x82000)
         "QBOX_APOLLO_NUM_CPUS": str(cpus),
         "QBOX_RDASPEN_SMMU_BACKEND": backend,
     })
+
+
+@pytest.mark.parametrize("backend", ["systemc-mmu720ae", "qemu-arm-smmuv3"])
+def test_smmu_fault_observer_preserves_gic_sink(sources, backend):
+    evaluate_contract(sources, """
+dofile("./apollo-qvp-saturn-v.lua")
+local port = platform.ap_smmu_0.irq_eventq or platform.ap_smmu_0.irq_out_0
+assert(port.bind == "&ap_smmu_event_fanout.signal_in")
+assert(platform.ap_smmu_event_fanout.signal_out.bind == "&ap_gic.spi_in_68;&ap_smmu_fault_observer.fault_in")
+assert(platform.ap_smmu_fault_observer.fault_sink == "ap_gic.spi_in_68")
+""", environment={"QBOX_RDASPEN_SMMU_BACKEND": backend, "QBOX_APOLLO_FAULT_EVENT_TEST": "true"})
 
 
 @pytest.mark.parametrize(("module", "ports", "message"), [

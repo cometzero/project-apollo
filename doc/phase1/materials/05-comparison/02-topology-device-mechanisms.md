@@ -99,7 +99,7 @@ Cache coherency나 bandwidth 결과를 주장하려면 별도의 traffic/timing 
 현재 기본 AP SMMU backend는 SystemC `smmuv3` TCU와 하나의 `smmuv3_tbu`다.
 TCU register는 AP view `0x1c0000000`에 배치되고, TBU upstream은 PCIe bus master를 받는다.
 TCU가 page table을 읽는 `dma` socket과 translated payload가 나가는 TBU downstream은 별도 경로다.
-Event Queue IRQ는 `ap_gic.spi_in_65`, 즉 architectural INTID 97로 연결된다.
+Event Queue IRQ는 `ap_gic.spi_in_68`, 즉 architectural INTID 100로 연결된다.
 
 `qemu-arm-smmuv3` backend를 고르면 `arm_smmuv3` wrapper가 선택된다.
 두 backend가 존재한다는 사실은 같은 run에서 동시에 두 개를 사용하는 의미가 아니다.
