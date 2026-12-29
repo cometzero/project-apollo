@@ -202,6 +202,18 @@ def board(tmp_path_factory: pytest.TempPathFactory) -> Tree:
     return compile_dts(result.stdout, out / "board.dtb")
 
 
+def test_qvp_soc_is_self_contained(tmp_path):
+    if not DTS.is_file() or not shutil.which("cpp") or not shutil.which("dtc"):
+        pytest.skip("Apollo kernel DTS and CPP/DTC are required")
+    # Compile outside the kernel DTS tree so a sibling FVP include cannot resolve.
+    source = "/dts-v1/;\n" + DTS.with_suffix(".dtsi").read_text()
+    result = subprocess.run(
+        ["cpp", "-undef", "-nostdinc", "-x", "assembler-with-cpp", "-I", LINUX / "include", "-"],
+        cwd=tmp_path, input=source, capture_output=True, text=True, check=True,
+    )
+    assert validate_soc(compile_dts(result.stdout, tmp_path / "soc.dtb")) == []
+
+
 def test_canonical_board_composes_all_dependencies(board):
     assert validate_board(board) == []
 

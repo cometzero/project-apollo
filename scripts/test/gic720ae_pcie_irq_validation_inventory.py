@@ -5,11 +5,8 @@ from typing import Final
 LINUX_DT_SOURCES: Final = (
     "arch/arm64/boot/dts/hsoc/apollo-qvp.dts",
     "arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi",
-    "arch/arm64/boot/dts/arm/apollo-fvp.dtsi",
     "include/dt-bindings/interrupt-controller/arm-gic.h",
     "include/dt-bindings/interrupt-controller/irq.h",
-    "include/dt-bindings/gpio/gpio.h",
-    "include/dt-bindings/pinctrl/hsoc.h",
 )
 
 SOURCE_PATHS: Final = (
