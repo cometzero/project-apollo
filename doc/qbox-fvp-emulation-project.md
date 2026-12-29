@@ -27,7 +27,17 @@ cache flush on the first vCPU released after an instance reset. Ordinary
 CPU idle wakeups keep the translation cache. The QVP
 [boot timeout](../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/include/apollo-qvp-qbox-timing.inc)
 allows 600 seconds for the first AP online PFDI report during capsule updates.
-The online watchdog remains at 60 seconds.
+The online watchdog remains at 60 seconds. After the out-of-reset report,
+dynamic AP sleep and wake preserve the pending alarm. Actual CPU power-off
+still ends monitoring until the next power-on.
+
+The release runner sets `QBOX_RDASPEN_FLASH_DEFER_FLUSH_INTERVAL=1` for
+writable flash copies unless the caller has set an explicit interval.
+A short FWU metadata write can otherwise remain in the model's buffer when
+the launcher stops. The QVP tests compare both copies of the RSE private
+metadata and both AP FWU metadata copies with the bank reported by BL1,
+TF-A and U-Boot. A successful flush to the host file does not establish
+physical durability across a host power loss.
 
 The [R82AE model](../hsoc-stack/tools/qbox-platform/systemc-components/r82ae_ras/include/r82ae_ras.h)
 tracks ten records in five nodes. A second pending fault can occupy another
@@ -119,8 +129,10 @@ SYSCLK 타이머 프레임(`0x2a7a0000`)을 확인했다. 각 프레임의 PIDR0
 각각 INTID 36과 33으로 연결한다. 공통 CNTCTLBase의 CNTTIDR는 두 물리
 타이머를 나타내는 `0x11`이다. Zephyr가 사용하는 코어별 타이머 PPI는 별도다.
 `apollo-si-gic-ae`는 합성 신호로 SPI 33과 ESPI 5119의 View 변경과
-EPPI 1119의 독립적인 pending 상태를 검사한다. 이 검사만으로 CL1 펌웨어의
-타이머·워치독 만료 처리까지 확인할 수는 없다.
+EPPI 1119의 독립적인 pending 상태를 검사한다. [CL1 셸 시험](../qa-tests/tests/si_cl1/devices/test_timer_irqs.py)은
+SYSCLK 비교기와 워치독 WS0를 각각 두 번 만료시켜 Zephyr ISR의 원인 해제와
+재수신을 확인한다. `QBOX_APOLLO_FULL_SI_GIC_MULTIVIEW_TRACE=true`일 때는
+두 백엔드로 전달된 신호도 대조한다. WS1 리셋은 이 시험에서 발생시키지 않는다.
 
 전체 시스템에서 AP GICT는 SI CL0 INTID 348·349에 연결된다.
 SI GICT의 FHI와 ERI는 System FMU 4의 레코드 201·202를 거쳐 Root FMU의
@@ -137,6 +149,10 @@ SI 전용 `ras_cfg2_diagnostics`는 Cfg2 SCP가 사용하는 FVP의 ICERRR 뱅�
 실제 SPI 차단을 담당하는 오류 상태는 별도로 관리한다. Cfg2에서 GICR 오류 주입으로
 0번 행에 두 비트 오류를 발생시키면 ERR8MISC0의 SGI/Int 비트를 설정한다.
 이 동작은 SCP의 SGI 생성 중 오류 처리 분기를 재현한다.
+SI GIC의 ERR4 처리에서 [QVP SCP](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/module/ras_handlers/src/gic_720ae/gic_720ae_sgi_error_recovery.c)는
+각 코어의 `GICR_ICDERRR` 스냅샷에 해당 비트가 있는 경우에만 분배 설정을 복구한다.
+`ERRINSR` 진단으로 정상 CL1의 스케줄러 SGI0가 꺼지는 것을 방지한다.
+[게스트 시험](../qa-tests/PORTING-v2.3.md#cfg2-si-gic-720ae-ras)은 SGI UE 후 네 코어의 PFDI 응답을 검사한다.
 AP GIC FMU는 별도 장치로, SI ATW11의 `0xD0570000`에서 접근한다.
 System FMU 1의 레코드 77·78은 GIC FMU, 60–63은 CMN 오류를 전달한다.
 CL0 한 코어와 CL1 네 코어의 R82AE 외부 RAS 레지스터는 System FMU 3에 연결된다.
@@ -164,7 +180,32 @@ SCP는 코어와 클러스터의 OFF 상태를 동기화하고, RSE 응답 후 �
 [CPU RAS 시험](../qa-tests/tests/ap/safety/test_cpu_ras.py)은 주입 후 새 SCP 오류 기록,
 TF-A의 `ESR_EL3=0xbe000211`, RSE 통지, AP 재부팅과 로그인을 확인한다.
 
-QVP의 SMCF는 64 ms 주기로 수집한 데이터를 계속 갱신한다. SI CL0의 주기 샘플링
+QVP의 [TFP 시험](../qa-tests/PORTING-v2.3.md#cfg2-tfp)은 코어별
+`tfp_ierr`로 오류 레코드 1의 UC에 원시 IERR를 지정한다. 기본값은 `-1`이다.
+QEMU는 카운트다운 만료 시 ED와 TFPEN을 검사하고, FI가 켜져 있으면
+SError와 함께 FHI를 올린다. QBox는 동일한 상태 워드를 SI의 코어별
+레코드에 보존한다. TF-A는 FHI 처리 중 상태를 지우기 전이나 SError로
+리셋을 요청하기 전에 원인을 읽는다. 전원이 꺼졌던 코어가 유휴 상태에서
+복귀할 때는 RAS 제어 비트도 복원한다. SCP는 별도로 오류를 지운다.
+SCP는 코어별 PPU의 OFF 완료를 전원 도메인에 보고하고 RSE가 응답하면
+AP를 다시 켜기 전에 네 코어의 PFDI 감시기를 OoR 대기 상태로 돌린다.
+[5단계 조사](plan/apollo-qvp-v2.3-design-audit-ko.md#tfp-results)에
+Arm 설계 표와 펌웨어의 코드 차이, FVP 관측 범위를 기록했다.
+
+QVP에서는 AP의 RPMsg 채널이 systemd의 기본 장치 대기 시간보다 늦게 생길 수 있다.
+제품 이미지의 `ptp4l@ethsi1.service`는 `ethsi1` 등록 시 시작한다. OVS는
+같은 장치가 나타나면 `brsi1`에 포트를 추가한다. OVS가 기다리는 `ethsi1`과
+로그인 콘솔 `ttyAMA0` 두 장치의 대기 한도는 각각 10분이다.
+Linux의 [SI remoteproc](../hsoc-stack/components/primary_compute/linux/drivers/remoteproc/arm_si_rproc.c)은
+virtqueue마다 MHU 전송을 하나만 진행한다. 그동안 추가로 들어온 알림은
+전송 완료 뒤 한 번 더 보낸다. 패킷은 계속 vring에 보관한다.
+CL1의 Zephyr 셸은 로그 출력 상태를 먼저 설정한다. 로거는 첫 백엔드가
+연결됐음을 원자적으로 기록한 뒤 처리 스레드를 깨운다.
+[HIPC 시험](../qa-tests/PORTING-v2.3.md#cfg2-hipc)은 CL1 부팅 기록과 AP 서비스를 함께 확인한다.
+
+QVP의 SMCF는 첫 AP 부팅 코어 ON 통지를 받아 DMA용 ATU 설정 이후에 수집을 시작한다.
+이때 CPU0 구독을 해제하고 이후에는 전원 도메인 표의 마지막 항목인 SYSTOP의
+전환을 따른다. CPU0만 유휴 상태에 들어가면 64 ms 주기로 수집을 계속한다. SI CL0의 주기 샘플링
 MGI 5개는 각각 RAM에 최신 샘플 하나를 보관한다. 같은 MGI의 알림이 처리 대기 중이면
 인터럽트는 매번 해제하고 중복 알림은 큐에 넣지 않는다. 펌웨어는 대기 중인 알림을
 꺼내면 다음 샘플부터 다시 알림을 보낸다. SCP의 디버그 출력은
@@ -178,6 +219,56 @@ SI GIC의 FMU 통지와 SSU 처리, GICT 레코드별 복구 로그를 확인한
 AP GIC의 교정 가능 오류와 FMU 주입도 별도로 확인한다. R82AE는 코어와
 오류 상태를 확인하고, CMN은 SCP의 상태값이 Linux의 새 CPER에 전달되는지 검사한다.
 이 모델로 물리적 고장 발생 시간이나 하드웨어 진단 범위를 판단할 수 없다.
+
+## Cfg2 CL0 SSU 상태와 리셋
+
+[SSU 모델](../hsoc-stack/tools/qbox-platform/systemc-components/zena_ssu/include/zena_ssu.h)은
+CL0의 `0x2a500000`에 있다. [v2.3 설계](../arm-zena-css/documentation/topics/design/ssu.md)에 따라
+내부 상태와 외부 안전 관리자(ESM)에 보내는 4비트 값을 구분한다.
+런타임 이벤트 `apollo.event.si-cl0-ssu-fault`의 스냅샷에서 각각
+`system_status`와 `esm_status`로 조회할 수 있다.
+
+| 동작 | SYS_STATUS | ESM 출력 | SSU의 AP 리셋 요청 |
+|---|---|---|---|
+| 시스템 리셋 | TEST (1) | TEST | 해제 |
+| TEST에서 소프트웨어가 SAFE 요청 | SAFE (2) | SAFE | 해제 |
+| 허용된 FMU 비치명 입력 | ERRN (4) | 직전 값 유지 | 해제 |
+| 소프트웨어가 ERRN 보고 | ERRN (4) | ERRN | 해제 |
+| 치명 입력 또는 소프트웨어가 ERRC 요청 | ERRC (8) | ERRC | 유지 |
+
+ERRC는 시스템 리셋까지 유지된다. 오류 레코드의 `ERR_STATUS.V`에 1을 써도
+FSM이 복귀하지 않는다. [시스템 리셋](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/fabric/reset.lua)은
+Root FMU를 먼저 초기화한 뒤 SSU를 초기화한다. AP 단독 리셋에서는 SSU를 보존한다.
+[리셋 제어기](../hsoc-stack/tools/qbox-platform/systemc-components/zena_reset_ctrl/include/zena_reset_ctrl.h)는
+ERRC 요청의 원인을 기록하고 `EXP0RESETEN`이 켜져 있을 때 AP 리셋을 출력한다.
+
+[Iris 레지스터 시험](../scripts/test/probe_ssu_iris.py)은 일회용 Cfg2 모델에서
+FMU 입력과 소프트웨어 명령을 비교하고 모델을 리셋한다. FVP 11.32.5에서 FMU의
+비치명 입력 직후 첫 `sw_safe`는 ERRN을 유지하고 두 번째 요청은 SAFE로 전환한다.
+소프트웨어가 ERRN을 직접 설정한 경우 한 번에 SAFE로 복귀한다.
+[SystemC 출력 시험](../hsoc-stack/tools/qbox-platform/tests/components/zena_ssu/zena_ssu-tests.cc)과
+[FMU·RGM 연동 시험](../hsoc-stack/tools/qbox-platform/tests/components/zena_fmu/zena_fmu-tests.cc)은
+ESM 신호와 리셋 마스크를 확인한다. FVP의 외부 핀 및 실제 ESM 동작은 검증 범위 밖이다.
+
+## Cfg2 AP SBISTC watchdog
+
+[AP 배선](../hsoc-stack/tools/qbox-platform/platforms/apollo/soc/hw-block/ap_compute/safety.lua)에서
+[apollo_sbist](../hsoc-stack/tools/qbox-platform/systemc-components/apollo_sbist/include/apollo_sbist.h)는
+클러스터별로 4개의 watchdog을 관리한다. AP 라우터를 통한 64비트 접근으로
+`FCTLR`을 설정한다. `STATUS=1,2`에서 동작하며 실행 중 `FREQ`가 달라지면
+그 시점부터 다시 센다. AP cold reset은 진행 중인 타이머를 모두 취소한다.
+
+| 원인 | SBISTC 상태 | SI CL0 FMU bank 1 입력 |
+|---|---|---|
+| TF-A PFDI 오류 | 소프트웨어가 `STATUS=4` 기록 | EQ_FAIL `210 + cpu` |
+| watchdog 만료 | `STATUS=4`, `FFMIR=1` | DEADLCK `190 + cpu` 및 EQ_FAIL `210 + cpu` |
+
+각 입력은 `zena_fmu.device_fault_socket`에 한 번씩 펄스를 보낸다.
+SCP가 설정한 승격 정책과 임계값에 따라 Root FMU와 SSU로 전파된다.
+[SystemC 시험](../hsoc-stack/tools/qbox-platform/tests/components/apollo_sbist/apollo_sbist-tests.cc)은
+주기 경계, 동시 만료, 중단, 재시작, 리셋, FMU 승인 후 재발 여부를 검사한다.
+[기준 모델 측정과 게스트 결과](plan/apollo-qvp-v2.3-design-audit-ko.md#sbistc-results)는
+SCP의 직접 주입과 타이머 만료를 구분한다.
 
 ## SI CL1 Zephyr 이미지 실행 경로
 
@@ -528,8 +619,11 @@ revokes grants on configuration writes and reset in the next SystemC
 delta. The gate also propagates invalidations from downstream memory.
 For HIPC the SI ATU accepts a DMI grant only inside the physical SRAM at
 `0x100000–0x17ffff` with a forced Secure output. Both SMD and Peripheral
-APUs must authorize Secure reads and writes for SI requester 32 on each
-page. Before enablement both gates suppress DMI hints. ATU reprogramming,
+APUs must authorize Secure reads and writes for SI requesters 32 and 34 on
+every page. The CL1 MM domain selects 34 at both gates on the shared SI
+ATU path. Other SI traffic retains 32. This mapping follows the SCP primary
+NI ASNI assignments and RSE policy. The FVP's internal APUID encoding
+remains unmeasured. Before enablement both gates suppress DMI hints. ATU reprogramming,
 APU changes, reset and downstream invalidations revoke mappings. The
 [Cfg2 HIPC tests](../qa-tests/PORTING-v2.3.md#cfg2-hipc) check the live DT,
 RPMsg stack and bidirectional traffic on the Product image.
@@ -553,7 +647,9 @@ For v2.3 SCMI System Telemetry, the SMD and four AP cluster SMCF monitor
 groups write simulated sensor samples into shared SRAM and interrupt SI CL0
 on completion. The SCP computes `sensor_max` and `sensor_avg` from the SMD
 sample. It publishes the results in a 16 KiB window at AP address
-`0x001fc000`, advertised through SCMI protocol `0x1b`. Linux exposes the
+`0x001fc000`, advertised through SCMI protocol `0x1b`. SI0 on Apollo QVP
+preserves Q0–Q31, FPCR and FPSR across FIQ dispatch so C handlers cannot
+corrupt the interrupted SCMI sampling rate conversion. Linux exposes the
 events through `/dev/scmi/tlm_0`. The four-core Apollo Linux guest passed the v2.3
 discovery, inventory and enable/read/disable tests. The synthetic sensor stimulus exercises
 the firmware and driver path. [Guest commands and expected results](apollo-qvp-yocto-qbox-runbook.md#scmi-system-telemetry-on-baremetal)
@@ -1221,7 +1317,7 @@ vPE 테이블 주소는 36비트이며 개별 이벤트의 doorbell 변경은 �
 | MHUv3 / MHU-320AE | Paired doorbells/FCE, group/read-clear IRQs, latent RAM fault containment and receiver-to-FMU events, functional scrub/Q-channel, optional local RAS | FIFO/security banking, physical ECC/lockstep/CRC, power-controller Q-channel wiring and local RAS guest IRQ routing remain unsupported | [AE follow-up](qbox-ae-followup-validation-ko.md), MHU-320AE r0p1 TRM, Linux/Zephyr/RSE evidence |
 | Safety Island CL0/CL1 | Live SI0 SCP and SI1 Zephyr CPUs with PFDI and guest-owned HIPC/RPMsg endpoint | Preserve boot, shared memory, MHU, OpenAMP, reset, and peer-failure behavior | Zena Safety Island docs, Zephyr DTS, remoteproc logs |
 | RSE / System Management Block | Skeleton starts RSE ROM through RemoteCPU; limited CC3XX, DTCM/ITCM alias, DMA350 fill and ID registers, RSE system-control, ATU translation/DMI, LCM/OTP, KMU, Integrity Checker, RSE Strata boot flash, AP/SI host windows, host PPU, AP-RSE/RSE-SI/AP-SI MHUv3 frames, and RSE-SI/AP-SI SCMI service remove the previous `0x501541c4` Data Abort, BL1_1 DMA erase/fill timeout, `0x58021100` reset-syndrome fault, first ATU programming gap, untyped KMU/Integrity Checker placeholders, BL2 decrypt/validate gaps, first BL2 host-window gap, PPU polling loop, SI CL0 AES-KW unwrap failure, host ATU placeholder gap, RSE-SI MHU init failure, AP reset-release blocker, AP-RSE MHU channel-count failure, AP SDS warning, AP image-authentication blockers, AP timer abort, AP-SI SCMI MHU abort, the RSE VM DMI encrypted-IV mismatch, TF-M `tfm_core_init()` static-boundary/DMA init failures, the ITS/PS storage blockers in the storage-safe path, and the TF-M NS mailbox local-MHU fault. Current defaults enable RSE-local KMU/CC3XX, RSE-local boot flash, and RSE ITCM/DTCM/VM DMI. The AP-RSE secure mailbox now uses real AP/RSE doorbell peers and the RSE-ATU/AP-flash route, reaches the FVP RSE runtime SCMI subscription marker plus measured-boot markers through `BL_33`, reports FWU ABI 1.0, and boots in regular state. | Add secure-service userspace tests and preserve host SCR/PPU/MHU/shared-memory semantics before any further ATU or host-SRAM co-location. | Zena RSE docs, TF-M artifacts, FVP logs, `doc/spec/rse-qbox/evidence.md` |
-| FMU / SSU / SBISTC / SMCF / RAS | AP CPU CE/DE/UC injection, TF-A CPER publication, Linux estatus decode, SI0 per-core UC records, cluster fault IRQs, FMU/SSU propagation, and SBISTC records 210 through 213 are modeled | Extend remaining documented safety-IP records and fault classes | `arm-zena-css/documentation/design/fmu.rst`, `ssu.rst`, `sbistc.rst`, `smcf.rst`, `ras.rst` |
+| FMU / SSU / SBISTC / SMCF / RAS | AP CPU CE/DE/UC injection, TF-A CPER publication, Linux estatus decode, SI0 per-core UC records, cluster IRQs, FMU/SSU propagation and per-core SBISTC watchdogs with DEADLCK and EQ_FAIL inputs | Extend remaining documented safety-IP records and fault classes | [Arm SBISTC design](../arm-zena-css/documentation/topics/design/sbistc.md), [Cfg2 results](plan/apollo-qvp-v2.3-design-audit-ko.md#sbistc-results) |
 | PFDI | Live SI CL1/SI0 messaging, per-CPU ready marker, secure pending-mailbox preservation, malformed-length recovery, reset-time cancellation, peer-offline hold, and requester-aware cross-instance deadline handling | Add exhaustive fault-injection and reconnect ordering | Zena PFDI docs, Linux/Zephyr/SCP code, FVP/QBox differential and component/runtime logs |
 | Power/performance control | AP-visible behavior only | Model SCMI-visible power/performance contracts before low-level PPU fidelity | Zena power/performance docs, SCMI logs |
 
@@ -1596,8 +1692,9 @@ restored for validation, then removed at the user's request to default to WFI.
 NO_HZ_IDLE, HZ100 and the 125 MHz counters remain unchanged.
 SCP coalesces dynamic observations while preserving explicit control
 completions. The legacy SMCF client subscribes to SYSTOP. The v2.3 telemetry
-service starts acquisition when the AP boot core powers on, after the monitor
-DMA windows have been programmed. See [PSCI implementation and evidence](qbox-psci-idle.md).
+service uses the first AP boot-core ON notification to wait for monitor DMA
+windows, then follows SYSTOP transitions across CPU idle cycles.
+See [PSCI implementation and evidence](qbox-psci-idle.md).
 WFI remains the default policy; CPU/cluster
 powerdown now has functional evidence. This does not qualify full SYS0 suspend or
 physical power/isolation/timing behavior.
