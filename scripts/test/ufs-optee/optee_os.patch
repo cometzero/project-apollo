@@ -1,0 +1,394 @@
+diff --git a/core/include/optee_rpc_cmd.h b/core/include/optee_rpc_cmd.h
+index bfe453d1fe5b..3eae0a73bca1 100644
+--- a/core/include/optee_rpc_cmd.h
++++ b/core/include/optee_rpc_cmd.h
+@@ -195,20 +195,23 @@
+ /*
+  * Probe next RPMB device
+  *
+- * value[0].a indicates kind of RPMB device found, currently is only
+- * OPTEE_RPC_RPMB_EMMC supported. If another kind of RPMB device is found
+- * it will have a new unique value in value[0].a and the other
+- * out-parameters will be defined specifically for that device.
+- *
+- * If an eMMC/RPMB partition is found:
+- * [out]    value[0].a	    OPTEE_RPC_RPMB_EMMC
+- * [out]    value[0].b	    EXT CSD-slice 168 "RPMB Size"
+- * [out]    value[0].c	    EXT CSD-slice 222 "Reliable Write Sector Count"
++ * value[0].a indicates the kind of RPMB device found (OPTEE_RPC_RPMB_*).
++ * eMMC and UFS RPMB devices are described with the same set of
++ * out-parameters: the RPMB size in units of 128 kB, the reliable write
++ * count and the raw device identifier.
++ *
++ * [out]    value[0].a	    OPTEE_RPC_RPMB_{EMMC,UFS}
++ * [out]    value[0].b	    RPMB size in units of 128 kB
++ *			    (eMMC: EXT CSD-slice 168 "RPMB Size")
++ * [out]    value[0].c	    Reliable write count
++ *			    (eMMC: EXT CSD-slice 222 "Reliable Write Sector
++ *			    Count")
+  * [out]    memref[1]       Buffer with the raw CID
+  */
+ #define OPTEE_RPC_CMD_RPMB_PROBE_NEXT	U(23)
+ 
+ #define OPTEE_RPC_RPMB_EMMC		U(0)
++#define OPTEE_RPC_RPMB_UFS		U(1)
+ 
+ /*
+  * Replay Protected Memory Block access
+diff --git a/core/tee/tee_rpmb_fs.c b/core/tee/tee_rpmb_fs.c
+index f66f79b935b3..8f3bea6fcbe7 100644
+--- a/core/tee/tee_rpmb_fs.c
++++ b/core/tee/tee_rpmb_fs.c
+@@ -233,11 +233,16 @@ struct rpmb_raw_data {
+ };
+ 
+ #define RPMB_EMMC_CID_SIZE 16
++#define RPMB_CID_SIZE RPMB_EMMC_CID_SIZE
+ struct rpmb_dev_info {
+-	uint8_t cid[RPMB_EMMC_CID_SIZE];
+-	/* EXT CSD-slice 168 "RPMB Size" */
++	uint8_t cid[RPMB_CID_SIZE];
++
++	/* RPMB size in units of 128 kB (eMMC: EXT CSD-slice 168 "RPMB Size") */
+ 	uint8_t rpmb_size_mult;
+-	/* EXT CSD-slice 222 "Reliable Write Sector Count" */
++	/*
++	 * Reliable write count. eMMC: EXT CSD-slice 222 "Reliable Write Sector
++	 * Count" in 512-byte sectors. UFS: number of 256-byte RPMB frames.
++	 */
+ 	uint8_t rel_wr_sec_c;
+ 	/* Check the ret code and accept the data only if it is OK. */
+ 	uint8_t ret_code;
+@@ -251,6 +256,7 @@ struct rpmb_dev_info {
+  * @wr_cnt           Current write counter.
+  * @max_blk_idx      The highest block index supported by current device.
+  * @rel_wr_blkcnt    Max number of data blocks for each reliable write.
++ * @dev_type         Kind of RPMB device in use (OPTEE_RPC_RPMB_*).
+  * @dev_id           Device ID of the eMMC device.
+  * @wr_cnt_synced    Flag indicating if write counter is synced to RPMB.
+  * @key_derived      Flag indicating if key has been generated.
+@@ -262,10 +268,11 @@ struct rpmb_dev_info {
+  */
+ struct tee_rpmb_ctx {
+ 	uint8_t key[RPMB_KEY_MAC_SIZE];
+-	uint8_t cid[RPMB_EMMC_CID_SIZE];
++	uint8_t cid[RPMB_CID_SIZE];
+ 	uint32_t wr_cnt;
+ 	uint16_t max_blk_idx;
+ 	uint16_t rel_wr_blkcnt;
++	uint8_t dev_type;
+ 	uint16_t dev_id;
+ 	bool wr_cnt_synced;
+ 	bool key_derived;
+@@ -317,24 +324,29 @@ out:
+ 
+ static TEE_Result tee_rpmb_key_gen(uint8_t *key, uint32_t len)
+ {
+-	uint8_t message[RPMB_EMMC_CID_SIZE];
++	uint8_t message[RPMB_CID_SIZE];
+ 
+ 	if (!key || RPMB_KEY_MAC_SIZE != len)
+ 		return TEE_ERROR_BAD_PARAMETERS;
+ 
+ 	IMSG("RPMB: Using generated key");
+ 
++	memcpy(message, rpmb_ctx->cid, RPMB_CID_SIZE);
++
+ 	/*
+-	 * PRV/CRC would be changed when doing eMMC FFU
+-	 * The following fields should be masked off when deriving RPMB key
++	 * PRV/CRC would be changed when doing eMMC FFU, so those fields must be
++	 * masked off before deriving the RPMB key. UFS has no equivalent
++	 * mutable fields in its CID, so its raw identifier is used as-is.
+ 	 *
+ 	 * CID [55: 48]: PRV (Product revision)
+ 	 * CID [07: 01]: CRC (CRC7 checksum)
+ 	 * CID [00]: not used
+ 	 */
+-	memcpy(message, rpmb_ctx->cid, RPMB_EMMC_CID_SIZE);
+-	memset(message + RPMB_CID_PRV_OFFSET, 0, 1);
+-	memset(message + RPMB_CID_CRC_OFFSET, 0, 1);
++	if (rpmb_ctx->dev_type == OPTEE_RPC_RPMB_EMMC) {
++		memset(message + RPMB_CID_PRV_OFFSET, 0, 1);
++		memset(message + RPMB_CID_CRC_OFFSET, 0, 1);
++	}
++
+ 	return huk_subkey_derive(HUK_SUBKEY_RPMB, message, sizeof(message),
+ 				 key, len);
+ }
+@@ -533,8 +545,14 @@ static TEE_Result rpmb_probe_next(struct rpmb_dev_info *dev_info)
+ 	if (res)
+ 		return res;
+ 
+-	if (params[0].u.value.a != OPTEE_RPC_RPMB_EMMC)
++	switch (params[0].u.value.a) {
++	case OPTEE_RPC_RPMB_EMMC:
++	case OPTEE_RPC_RPMB_UFS:
++		break;
++	default:
+ 		return TEE_ERROR_NOT_SUPPORTED;
++	}
++	rpmb_ctx->dev_type = params[0].u.value.a;
+ 
+ 	*dev_info = (struct rpmb_dev_info){
+ 		.rpmb_size_mult = params[0].u.value.b,
+@@ -546,6 +564,22 @@ static TEE_Result rpmb_probe_next(struct rpmb_dev_info *dev_info)
+ 	return TEE_SUCCESS;
+ }
+ 
++static TEE_Result rpmb_probe_select_cid(const struct tee_rpmb_ctx *ctx)
++{
++	struct rpmb_dev_info dev_info = { };
++	TEE_Result res = TEE_SUCCESS;
++
++	while (true) {
++		res = rpmb_probe_next(&dev_info);
++		if (res) {
++			EMSG("rpmb_probe_next error %#"PRIx32, res);
++			return res;
++		}
++		if (!memcmp(ctx->cid, dev_info.cid, RPMB_CID_SIZE))
++			return TEE_SUCCESS;
++	}
++}
++
+ static bool is_zero(const uint8_t *buf, size_t size)
+ {
+ 	size_t i;
+@@ -947,7 +981,7 @@ static TEE_Result tee_rpmb_resp_unpack_verify(struct rpmb_data_frame *datafrm,
+ 		if (consttime_memcmp(rawdata->key_mac,
+ 				     (datafrm + nbr_frms - 1)->key_mac,
+ 				     RPMB_KEY_MAC_SIZE) != 0) {
+-			DMSG("MAC mismatched:");
++			EMSG("RPMB: authentication MAC mismatch");
+ 			if (IS_ENABLED(CFG_RPMB_FS_DEBUG_DATA))
+ 				DHEXDUMP(rawdata->key_mac, RPMB_KEY_MAC_SIZE);
+ 
+@@ -1087,8 +1121,7 @@ static TEE_Result tee_rpmb_write_and_verify_key(void)
+ 		return TEE_ERROR_BAD_STATE;
+ 	}
+ 
+-	DMSG("RPMB INIT: Writing Key value:");
+-	DHEXDUMP(rpmb_ctx->key, RPMB_KEY_MAC_SIZE);
++	IMSG("RPMB: provisioning selected device");
+ 
+ 	res = tee_rpmb_write_key();
+ 	if (res == TEE_SUCCESS) {
+@@ -1125,16 +1158,49 @@ static TEE_Result rpmb_set_dev_info(const struct rpmb_dev_info *dev_info)
+ 	    SUB_OVERFLOW(nblocks, 1, &rpmb_ctx->max_blk_idx))
+ 		return TEE_ERROR_BAD_PARAMETERS;
+ 
+-	memcpy(rpmb_ctx->cid, dev_info->cid, RPMB_EMMC_CID_SIZE);
++	memcpy(rpmb_ctx->cid, dev_info->cid, RPMB_CID_SIZE);
+ 
+-	if (IS_ENABLED(RPMB_DRIVER_MULTIPLE_WRITE_FIXED))
+-		rpmb_ctx->rel_wr_blkcnt = dev_info->rel_wr_sec_c * 2;
+-	else
++	if (IS_ENABLED(CFG_RPMB_DRIVER_MULTIPLE_WRITE_FIXED)) {
++		/*
++		 * eMMC reports the count in 512-byte sectors (two 256-byte RPMB
++		 * blocks each), so it is doubled; UFS already reports the block
++		 * count.
++		 */
++		if (rpmb_ctx->dev_type == OPTEE_RPC_RPMB_EMMC)
++			rpmb_ctx->rel_wr_blkcnt = dev_info->rel_wr_sec_c * 2;
++		else
++			rpmb_ctx->rel_wr_blkcnt = dev_info->rel_wr_sec_c;
++		if (!rpmb_ctx->rel_wr_blkcnt) {
++			/* Not fatal: fall back to single-block writes rather */
++			/* than reject a device that is otherwise usable. */
++			DMSG("RPMB: rel_wr_sec_c 0, using 1 block");
++			rpmb_ctx->rel_wr_blkcnt = 1;
++		}
++	} else {
+ 		rpmb_ctx->rel_wr_blkcnt = 1;
++	}
+ 
+ 	return TEE_SUCCESS;
+ }
+ 
++static bool rpmb_cid_match(const uint8_t *cid)
++{
++	const char *hs = CFG_RPMB_WRITE_KEY_CID;
++	uint8_t want[RPMB_CID_SIZE] = { };
++	uint32_t n = 0;
++
++	if (rpmb_ctx->dev_type != OPTEE_RPC_RPMB_UFS || !hs[0])
++		return false;
++
++	n = tee_hs2b((uint8_t *)hs, want, strlen(hs), sizeof(want));
++	if (n != RPMB_CID_SIZE) {
++		EMSG("Invalid CFG_RPMB_WRITE_KEY_CID");
++		return false;
++	}
++
++	return !memcmp(cid, want, RPMB_CID_SIZE);
++}
++
+ static TEE_Result legacy_rpmb_init(void)
+ {
+ 	TEE_Result res = TEE_SUCCESS;
+@@ -1142,6 +1208,8 @@ static TEE_Result legacy_rpmb_init(void)
+ 
+ 	DMSG("Trying legacy RPMB init");
+ 	rpmb_ctx->legacy_operation = true;
++	/* The legacy interface only ever describes eMMC devices. */
++	rpmb_ctx->dev_type = OPTEE_RPC_RPMB_EMMC;
+ 	rpmb_ctx->dev_id = CFG_RPMB_FS_DEV_ID;
+ 	rpmb_ctx->shm_type = THREAD_SHM_TYPE_APPLICATION;
+ 
+@@ -1178,7 +1246,7 @@ static TEE_Result legacy_rpmb_init(void)
+ 
+ 		res = tee_rpmb_init_read_wr_cnt(&rpmb_ctx->wr_cnt);
+ 		if (res == TEE_SUCCESS) {
+-			DMSG("Found working RPMB device");
++			IMSG("RPMB: existing key verified");
+ 			rpmb_ctx->key_verified = true;
+ 			rpmb_ctx->wr_cnt_synced = true;
+ 		} else if (res == TEE_ERROR_ITEM_NOT_FOUND &&
+@@ -1187,7 +1255,10 @@ static TEE_Result legacy_rpmb_init(void)
+ 			 * Need to write the key here and verify it.
+ 			 */
+ 			DMSG("RPMB INIT: Auth key not yet written");
+-			res = tee_rpmb_write_and_verify_key();
++			if (rpmb_cid_match(rpmb_ctx->cid))
++				res = tee_rpmb_write_and_verify_key();
++			else
++				EMSG("CID mismatch, CFG_RPMB_WRITE_KEY_CID");
+ 		} else {
+ 			EMSG("Verify key failed! %#"PRIx32, res);
+ 			EMSG("Make sure key here matches device key");
+@@ -1202,6 +1273,8 @@ static TEE_Result tee_rpmb_init(void)
+ {
+ 	TEE_Result res = TEE_SUCCESS;
+ 	struct rpmb_dev_info dev_info = { };
++	struct tee_rpmb_ctx cand = { };
++	bool have_cand = false;
+ 
+ 	if (rpmb_dead)
+ 		return TEE_ERROR_COMMUNICATION;
+@@ -1227,27 +1300,16 @@ static TEE_Result tee_rpmb_init(void)
+ 				return res;
+ 			return legacy_rpmb_init();
+ 		}
+-		while (true) {
+-			res = rpmb_probe_next(&dev_info);
+-			if (res) {
+-				DMSG("rpmb_probe_next error %#"PRIx32, res);
+-				return res;
+-			}
+-			if (!memcmp(rpmb_ctx->cid, dev_info.cid,
+-				    RPMB_EMMC_CID_SIZE)) {
+-				rpmb_ctx->reinit = false;
+-				return TEE_SUCCESS;
+-			}
+-		}
++		res = rpmb_probe_select_cid(rpmb_ctx);
++		if (res == TEE_SUCCESS)
++			rpmb_ctx->reinit = false;
++		return res;
+ 	}
+ 
+ 	if (rpmb_ctx->key_verified)
+ 		return TEE_SUCCESS;
+ 
+ next:
+-	if (IS_ENABLED(CFG_RPMB_WRITE_KEY))
+-		return legacy_rpmb_init();
+-
+ 	res = rpmb_probe_reset();
+ 	if (res) {
+ 		if (res != TEE_ERROR_NOT_SUPPORTED &&
+@@ -1259,9 +1321,31 @@ next:
+ 	while (true) {
+ 		res = rpmb_probe_next(&dev_info);
+ 		if (res) {
+-			DMSG("rpmb_probe_next error %#"PRIx32, res);
++			if (!have_cand) {
++				DMSG("rpmb_probe_next error %#"PRIx32, res);
++				return res;
++			}
++
++			memcpy(rpmb_ctx, &cand, sizeof(*rpmb_ctx));
++
++			res = rpmb_probe_reset();
++			if (res)
++				return res;
++
++			res = rpmb_probe_select_cid(rpmb_ctx);
++			if (res) {
++				EMSG("Failed to reselect matched CID");
++				return res;
++			}
++
++			DMSG("RPMB INIT: Auth key not yet written");
++			res = tee_rpmb_write_and_verify_key();
++			if (res == TEE_SUCCESS)
++				goto done;
++
+ 			return res;
+ 		}
++
+ 		res = rpmb_set_dev_info(&dev_info);
+ 		if (res) {
+ 			DMSG("Invalid device info, looking for another device");
+@@ -1273,12 +1357,31 @@ next:
+ 			return res;
+ 
+ 		res = tee_rpmb_init_read_wr_cnt(&rpmb_ctx->wr_cnt);
+-		if (res)
+-			continue;
+-		break;
+-	}
++		if (res == TEE_SUCCESS) {
++			IMSG("RPMB: existing key verified");
++			goto done;
++		}
+ 
+-	DMSG("Found working RPMB device");
++		if (res == TEE_ERROR_ITEM_NOT_FOUND) {
++			/* Remember the first candidate to be provisioned */
++			if (!IS_ENABLED(CFG_RPMB_WRITE_KEY))
++				continue;
++
++			if (!have_cand) {
++				if (!rpmb_cid_match(rpmb_ctx->cid)) {
++					EMSG("RPMB: unexpected device identifier");
++					continue;
++				}
++
++				memcpy(&cand, rpmb_ctx, sizeof(cand));
++				have_cand = true;
++			}
++		}
++	}
++done:
++	IMSG("RPMB: authenticated %s, counter %u",
++	     rpmb_ctx->dev_type == OPTEE_RPC_RPMB_UFS ? "UFS" : "eMMC",
++	     rpmb_ctx->wr_cnt);
+ 	rpmb_ctx->key_verified = true;
+ 	rpmb_ctx->wr_cnt_synced = true;
+ 
+@@ -2648,7 +2751,8 @@ static TEE_Result rpmb_fs_write(struct tee_file_handle *tfh, size_t pos,
+ 		res = rpmb_fs_write_primitive((struct rpmb_file_handle *)tfh,
+ 					      pos, buf_core, size);
+ 	} else if (buf_user) {
+-		uint32_t f = TEE_MEMORY_ACCESS_READ;
++		uint32_t f = TEE_MEMORY_ACCESS_READ |
++			     TEE_MEMORY_ACCESS_ANY_OWNER;
+ 
+ 		res = check_user_access(f, buf_user, size);
+ 		if (res)
+diff --git a/mk/config.mk b/mk/config.mk
+index ce156ed21ab0..64fd372ef04c 100644
+--- a/mk/config.mk
++++ b/mk/config.mk
+@@ -230,6 +230,8 @@ CFG_RPMB_TESTKEY ?= n
+ # - Testing
+ # - RPMB key provisioning in a controlled environment (factory setup)
+ CFG_RPMB_WRITE_KEY ?= n
++# Apollo QVP validation only. Restrict provisioning to ApolloUFS region 0.
++CFG_RPMB_WRITE_KEY_CID ?= "8FD47EE719C119DEC9C0D06FF8184BCB"
+ 
+ # For the kernel driver to enable in-kernel RPMB routing it must know in
+ # advance that OP-TEE supports it. Setting CFG_RPMB_ANNOUNCE_PROBE_CAP=y
