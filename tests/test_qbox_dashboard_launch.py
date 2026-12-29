@@ -102,6 +102,15 @@ def test_dashboard_rejects_conflicts_before_side_effects(options, message):
     assert 'Stopping' not in result.stdout
 
 
+def test_session_keeps_output_before_forwarded_platform_options(tmp_path):
+    params = ['--', '--platform-param', 'platform.ap_cpu_0.tfp_ierr=16']
+    spec = {'command': ['run_qbox_yocto.sh', '--out-dir', 'old', *params, '--out-dir=other']}
+    assert session.child_command(spec, tmp_path) == [
+        'run_qbox_yocto.sh', '--out-dir', str(tmp_path), *params]
+    with pytest.raises(ValueError, match='requires a value'):
+        session.replace_option(['--out-dir', *params], '--out-dir', tmp_path)
+
+
 def test_profile_owns_its_fifos(tmp_path):
     env = {name: '/another-run/' + filename for name, filename in session.UART_INPUTS.items()}
     assert session.prepare_inputs(tmp_path, env, ['runner', '--validation-profile', 'example']) == []

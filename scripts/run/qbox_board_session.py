@@ -35,7 +35,7 @@ def replace_option(command, option, value):
     while index < len(command):
         arg = command[index]
         if arg == option:
-            if index + 1 == len(command):
+            if index + 1 == len(command) or command[index + 1] == '--':
                 raise ValueError(f'{option} requires a value')
             index += 2
         elif arg.startswith(option + '='):
@@ -43,7 +43,10 @@ def replace_option(command, option, value):
         else:
             result.append(arg)
             index += 1
-    return [*result, option, str(value)]
+    # The launcher copies the disks before forwarding arguments after "--".
+    pos = result.index('--') if '--' in result else len(result)
+    result[pos:pos] = [option, str(value)]
+    return result
 
 
 def child_command(spec, output):
