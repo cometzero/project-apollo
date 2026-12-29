@@ -565,7 +565,9 @@ Apollo QVP Baremetal의 SI CL0를 대상으로 [Arm 2.16.0 레시피](../arm-zen
 - SCMI Telemetry, SMCF 서비스, MHU3 TZE 프레임 선택은 기존 Apollo 구현을 유지했다.
   일반 SCMI 명령에는 기존 인터럽트 기반 메일박스를 사용한다. 이식 당시에는 QVP의 폴링 Fast Channel을 껐다.
 - [AP GIC 설정](../hsoc-stack/components/system_mgmt/scp-firmware/product/automotive-rd/apollo-qvp/si0_ramfw/config_gicx00_multiview.c)은
-  INTID 32부터 991까지를 View 1에 배정한다. Arm이 추가한 CMN PMU, SMMU PMCG 및 DSU PMU도 이 범위에 있다.
+  연결된 장치의 INTID만 AP View 1에 배정한다. CMN PMU, SMMU PMCG, DSU PMU와 함께
+  VirtIO 블록 0~3(289~292), Net(293), UFS(294), RNG(295)가 포함된다.
+  UFS의 SPI 262는 SCP 설정에서 절대 INTID 294로 지정한다.
 - [AArch64 인터럽트 처리](../hsoc-stack/components/system_mgmt/scp-firmware/arch/arm/aarch64/src/arch_gic.c)는
   Apollo의 기존 `arch_interrupt_set_intr_priority` 호출 규약을 유지한다.
   [임계 구역](../hsoc-stack/components/system_mgmt/scp-firmware/arch/arm/aarch64/include/arch_interrupt.h)은

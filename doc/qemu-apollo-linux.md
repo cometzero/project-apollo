@@ -27,8 +27,8 @@ binary and uses the caller's library environment.
 
 The launcher passes the deployed `apollo-qvp.dtb` to QEMU with `-dtb`.
 The `qemu,ufs-hci` node selects `-machine apollo-qvp,ufs=on` and attaches
-the 4096-byte-sector WIC to LU0 as `/dev/sda`. Older virtio DTBs retain
-the virtio disk and use buses 1 and 2 for network and RNG. For BootLU
+the 4096-byte-sector WIC to LU0 as `/dev/sda`. Virtio bus 0 remains available
+for the legacy disk, with network and RNG on buses 1 and 2. For BootLU
 selection and RPMB tests, use [QBox](qbox-fvp-emulation-project.md#qvp-ufs-boot).
 It uses the direct-boot defaults when the DT has no `/chosen/bootargs`.
 An explicit `--bootargs` takes precedence.
@@ -54,9 +54,10 @@ The machine implements the following Linux-facing Apollo hardware:
 | GICv3 distributor | `0x20800000` | 480 SPIs |
 | GICv3 redistributors | `0x20880000 + cpu * 0x40000` | One region per CPU |
 | PL011 UART | `0x1a400000` | SPI 52 |
-| UFS LU0 | `0x30020000` | SPI 257, `ufs-sysbus-lu` |
-| Virtio network | `0x30060000` | SPI 261, bus `virtio-mmio-bus.0` |
-| Virtio RNG | `0x30080000` | SPI 263, bus `virtio-mmio-bus.1` |
+| Virtio block transport | `0x30020000` | SPI 257, bus `virtio-mmio-bus.0` |
+| Virtio network | `0x30060000` | SPI 261, bus `virtio-mmio-bus.1` |
+| UFS LU0 | `0x30070000` | SPI 262, `ufs-sysbus-lu` |
+| Virtio RNG | `0x30080000` | SPI 263, bus `virtio-mmio-bus.2` |
 | PL031 RTC | `0x300d0000` | SPI 268 |
 
 The default RAM size is 4080 MiB, preserving the Apollo gap below 4 GiB.

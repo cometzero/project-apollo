@@ -40,6 +40,9 @@ python3 -m test_automation.cfg2_report "$out/fvp" "$out/qvp" > "$out/comparison.
 
 QVP UFS 제품 이미지에서는 아래 명령으로 두 Boot LU의 부팅 경로를 각각 확인한다.
 `qa-tests`에서 실행하며, 슬롯마다 새 디스크와 RPMB 사본을 사용한다.
+LU0의 `/dev/sda2` 루트 마운트와 VirtIO 블록 4개를 확인한다.
+`/dev/sda`와 `/dev/vda`~`/dev/vdd`를 각각 직접 읽어 UFS의 INTID 294와
+VirtIO의 INTID 289~292가 해당 장치의 I/O에 따라 증가하는지 검사한다.
 RPMB 검사는 초기 상태가 비어 있는 QEMU 장치에만 시험 키를 기록한다.
 실제 저장장치나 보존할 RPMB 상태에 시험 도구를 직접 실행하지 않는다.
 
