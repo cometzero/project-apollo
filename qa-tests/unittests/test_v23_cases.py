@@ -271,6 +271,63 @@ def test_telemetry_failure_attempts_both_cleanup_commands():
     ]
 
 
+def test_telemetry_pause_each_sensor_and_require_fresh_peer_data():
+    case = load_case("ap/devices/test_system_telemetry.py").TestSystemTelemetry()
+    case.expected = {
+        "instance": "tlm_0", "interval": {"seconds": 1000, "exponent": -3},
+        "des": {0: {"name": "sensor_max"}, 1: {"name": "sensor_avg"}},
+    }
+    case.SAMPLE_POLL_INTERVAL = 0
+
+    def inventory(*active):
+        output = f"Telemetry Enabled: {'Yes' if active else 'No'}\nData Events (DEs)\n"
+        for i, de in case.expected_des.items():
+            flag = "Yes" if i in active else "No"
+            output += (f"DE ID: 0x{i}\nName: {de['name']}\nTelemetry Enabled: {flag}\n"
+                       f"TimeStamp Enabled: {flag}\nData Size: 8\nTimeStamp Rate (Khz): 1000000\n")
+        return 0, output
+
+    def samples(stamp, *ids):
+        return 0, "".join(f"Sample DE ID: 0x{i}\nSample TimeStamp: {stamp}\nSample Value: 17\n"
+                          for i in ids)
+
+    ok = (0, "")
+    disabled = (255, "Unable to fetch DE telemetry data: Invalid argument")
+    start = [inventory(), ok, ok, samples(10, 0, 1), ok, inventory(1)]
+    cleanup = [ok, ok, inventory()]
+    mgr = Manager(start + [
+        disabled, samples(11, 1), samples(11, 1), samples(12, 1),
+        ok, inventory(0, 1), samples(13, 0, 1),
+        ok, inventory(0), disabled, samples(14, 0), samples(15, 0),
+        ok, inventory(0, 1), samples(16, 0, 1),
+    ] + cleanup)
+    case.test_04_independent_de_publication(SimpleNamespace(mgr=mgr))
+    assert [cmd.split()[3] for _, cmd, _ in mgr.commands if " get de_id" in cmd] == [
+        "de_id=0", "de_id=1", "de_id=1", "de_id=1", "de_id=1", "de_id=0", "de_id=0",
+    ]
+
+    case.SAMPLE_TIMEOUT = 0
+    stale_resumed = (0, samples(10, 0)[1] + samples(13, 1)[1])
+    for replies in (
+        [samples(11, 0)],
+        [(124, disabled[1])],
+        [(255, "Cannot access the specified instance")],
+        [(255, disabled[1] + "\n" + samples(11, 0)[1])],
+        [disabled, disabled],
+        [disabled, samples(11, 0)],
+        [disabled, samples(11, 1), samples(11, 1)],
+        [disabled, samples(11, 1), samples(12, 1), ok, inventory(0, 1), stale_resumed],
+    ):
+        mgr = Manager(start + replies + cleanup)
+        with pytest.raises(AssertionError):
+            case.test_04_independent_de_publication(SimpleNamespace(mgr=mgr))
+        assert [cmd for _, cmd, _ in mgr.commands[-3:]] == [
+            "stlm tlm_0 set instance telemetry=disable",
+            "stlm tlm_0 set all telemetry=disable tstamp=disable",
+            "stlm tlm_0",
+        ]
+
+
 def test_container_image_selection(monkeypatch):
     image = load_case("ap/network/test_container_engine.py").image.__wrapped__
     monkeypatch.delenv("CE_TEST_IMAGE", raising=False)

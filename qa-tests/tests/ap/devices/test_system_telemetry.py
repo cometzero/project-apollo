@@ -105,10 +105,11 @@ class TestSystemTelemetry:
             f"stlm {self.instance} set instance telemetry={state}{interval}",
         )
 
-    def _set_all_des(self, platform_base_obj, state):
+    def _set_des(self, platform_base_obj, state, de_id=None):
+        selector = "all" if de_id is None else f"de_id={de_id}"
         run_ap_command(
             platform_base_obj,
-            f"stlm {self.instance} set all telemetry={state} tstamp={state}",
+            f"stlm {self.instance} set {selector} telemetry={state} tstamp={state}",
         )
 
     def _disable_telemetry(self, platform_base_obj):
@@ -116,10 +117,35 @@ class TestSystemTelemetry:
         try:
             self._set_instance(platform_base_obj, "disable")
         finally:
-            self._set_all_des(platform_base_obj, "disable")
+            self._set_des(platform_base_obj, "disable")
 
-    def _wait_for_samples(self, platform_base_obj, previous=None):
-        """Poll until every expected DE has valid, optionally newer, data."""
+    def _check_enabled(self, platform_base_obj, enabled):
+        output = run_ap_command(platform_base_obj, f"stlm {self.instance}")
+        instance, events = _split_stlm_output(output)
+        assert _field(instance, "Telemetry Enabled") == ("Yes" if enabled else "No")
+        inventory = parse_de_inventory(events)
+        assert set(inventory) == set(self.expected_des)
+        for de_id, de in inventory.items():
+            assert de["name"] == self.expected_des[de_id]["name"]
+            expected = "Yes" if de_id in enabled else "No"
+            assert de["telemetry"] == de["timestamp"] == expected, de
+        return instance
+
+    def _check_disabled_de(self, platform_base_obj, de_id):
+        # The Linux SCMI_TLM_BATCH_READ ioctl maps a disabled DE to EINVAL.
+        # stlm prints the ioctl error and exits with -1 (255 in the shell).
+        manager = platform_base_obj.mgr
+        rc, output = manager.execute_command_with_prompt_capture(
+            manager.get_port("ap"), f"stlm {self.instance} get de_id={de_id}",
+            timeout=120,
+        )
+        assert rc == 255, f"Disabled DE {de_id} read returned {rc}: {output}"
+        assert "Unable to fetch DE telemetry data: Invalid argument" in output, output
+        assert "Sample DE ID" not in output, output
+
+    def _wait_for_samples(self, platform_base_obj, previous=None, de_id=None):
+        """Poll until each requested DE has valid, optionally newer, data."""
+        selector = "all" if de_id is None else f"de_id={de_id}"
         expectation = "timestamps newer than the previous samples"
         if previous is None:
             expectation = "non-zero timestamps"
@@ -129,29 +155,28 @@ class TestSystemTelemetry:
 
         while True:
             last_output = run_ap_command(
-                platform_base_obj, f"stlm {self.instance} get all"
+                platform_base_obj, f"stlm {self.instance} get {selector}"
             )
-            samples_by_id = self._expected_samples(last_output)
+            samples_by_id = self._expected_samples(last_output, de_id)
 
             if self._timestamps_ready(samples_by_id, previous):
                 return samples_by_id
 
             if time.monotonic() >= deadline:
                 raise AssertionError(
-                    "Timed out waiting for all System Telemetry DEs to have "
+                    f"Timed out waiting for System Telemetry {selector} to have "
                     f"{expectation}.\nLast stlm output:\n{last_output}"
                 )
 
             time.sleep(self.SAMPLE_POLL_INTERVAL)
 
-    def _expected_samples(self, output):
+    def _expected_samples(self, output, de_id=None):
         """Return samples only when every expected DE occurs exactly once."""
         samples = parse_samples(output)
         samples_by_id = {sample["id"]: sample for sample in samples}
 
-        if len(samples) != len(self.expected_des):
-            return {}
-        if set(samples_by_id) != set(self.expected_des):
+        expected = set(self.expected_des) if de_id is None else {de_id}
+        if len(samples) != len(expected) or set(samples_by_id) != expected:
             return {}
         return samples_by_id
 
@@ -165,7 +190,7 @@ class TestSystemTelemetry:
             return True
         return all(
             samples_by_id[de_id]["timestamp"] > previous[de_id]["timestamp"]
-            for de_id in self.expected_des
+            for de_id in samples_by_id
         )
 
     def test_01_tool_and_instance_discovery(self, platform_base_obj):
@@ -212,12 +237,10 @@ class TestSystemTelemetry:
     def test_03_enable_read_disable(self, platform_base_obj):
         """Enable telemetry, validate updates, and restore disabled state."""
         try:
-            self._set_all_des(platform_base_obj, "enable")
+            self._set_des(platform_base_obj, "enable")
             self._set_instance(platform_base_obj, "enable")
 
-            output = run_ap_command(platform_base_obj, f"stlm {self.instance}")
-            instance, de_output = _split_stlm_output(output)
-            assert _field(instance, "Telemetry Enabled") == "Yes"
+            instance = self._check_enabled(platform_base_obj, self.expected_des)
             expected_interval = self.expected["interval"]
             assert (
                 int(_field(instance, "Seconds"))
@@ -227,11 +250,6 @@ class TestSystemTelemetry:
                 int(_field(instance, "Exponent"))
                 == expected_interval["exponent"]
             )
-            inventory = parse_de_inventory(de_output)
-            assert set(inventory) == set(self.expected_des)
-            assert all(de["telemetry"] == "Yes" for de in inventory.values())
-            assert all(de["timestamp"] == "Yes" for de in inventory.values())
-
             first_by_id = self._wait_for_samples(platform_base_obj)
 
             for de_id in self.expected_des:
@@ -253,9 +271,27 @@ class TestSystemTelemetry:
         finally:
             self._disable_telemetry(platform_base_obj)
 
-        output = run_ap_command(platform_base_obj, f"stlm {self.instance}")
-        instance, events = _split_stlm_output(output)
-        assert _field(instance, "Telemetry Enabled") == "No"
-        inventory = parse_de_inventory(events)
-        assert set(inventory) == set(self.expected_des)
-        assert all(de["telemetry"] == de["timestamp"] == "No" for de in inventory.values())
+        self._check_enabled(platform_base_obj, set())
+
+    def test_04_independent_de_publication(self, platform_base_obj):
+        """Pause each sensor DE while its peer keeps publishing fresh data."""
+        self._check_enabled(platform_base_obj, set())
+        try:
+            self._set_des(platform_base_obj, "enable")
+            self._set_instance(platform_base_obj, "enable")
+            previous = self._wait_for_samples(platform_base_obj)
+            for paused, active in ((0, 1), (1, 0)):
+                self._set_des(platform_base_obj, "disable", paused)
+                self._check_enabled(platform_base_obj, {active})
+                self._check_disabled_de(platform_base_obj, paused)
+
+                # Bulk reads compact enabled samples. Address the remaining DE
+                # directly and require progress between two post-disable reads.
+                peer = self._wait_for_samples(platform_base_obj, previous, active)
+                previous.update(self._wait_for_samples(platform_base_obj, peer, active))
+                self._set_des(platform_base_obj, "enable", paused)
+                self._check_enabled(platform_base_obj, self.expected_des)
+                previous = self._wait_for_samples(platform_base_obj, previous)
+        finally:
+            self._disable_telemetry(platform_base_obj)
+            self._check_enabled(platform_base_obj, set())
