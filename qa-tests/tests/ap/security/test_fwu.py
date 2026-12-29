@@ -5,12 +5,23 @@
 import json
 from pathlib import Path
 import re
+import ssl
 import time
 
 import pytest
 
 pytestmark = [pytest.mark.domain("ap"), pytest.mark.category("security"),
               pytest.mark.image("product-only"), pytest.mark.destructive]
+
+
+def test_deployed_capsule_certificate(deploy_dir):
+    """Catch a stale U-Boot .incbin after the Yocto certificate is renewed."""
+    cert = deploy_dir / f"capsule_cert_{deploy_dir.name}.crt"
+    der = ssl.PEM_cert_to_DER_cert(cert.read_text())
+    for name in ("u-boot.bin", "efi-capsule-image.img.uefi.capsule",
+                 "partial-update-efi-capsule-image.img.uefi.capsule"):
+        if der not in (deploy_dir / name).read_bytes():
+            pytest.fail(f"{name} lacks {cert.name}")
 
 
 def _esrt(manager):
