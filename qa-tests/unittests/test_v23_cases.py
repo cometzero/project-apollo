@@ -1,10 +1,28 @@
 # SPDX-License-Identifier: MIT
 """Negative and recovery checks for the v2.3 QVP runtime cases."""
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
 
 from .test_runtime_cases import Manager, load_case
+
+
+def test_cl1_expiry_requires_two_cleared_irqs_and_exclusive_routing(monkeypatch):
+    case = load_case("si_cl1/devices/test_timer_irqs.py")
+    output = "".join(f"SI_IRQ intid=36 hits={n} cause=3 clear=0 pending=0\n" for n in (1, 2))
+    trace = "".join(f"si_gic_multiview route intid=36 view=2 level={n}\n" for n in (1, 0)) * 2
+    case.check_expiries(output, 36, 3)
+    for bad in (output.splitlines()[0], output.replace("cause=3", "cause=7"),
+                output.replace("clear=0", "clear=2"), output.replace("pending=0", "pending=1")):
+        with pytest.raises(AssertionError):
+            case.check_expiries(bad, 36, 3)
+    chunks = iter([b"", trace[:24].encode(), trace[24:].encode()])
+    monkeypatch.setattr(case.time, "sleep", lambda _: None)
+    case.check_routes(SimpleNamespace(read=lambda: next(chunks)), 36)
+    for bad in ("", trace + trace.replace("view=2", "view=1")):
+        with pytest.raises(AssertionError):
+            case.check_routes(BytesIO(bad.encode()), 36, timeout=0)
 
 
 def test_sbistc_rejects_wrong_missing_or_duplicate_fmu_records():
