@@ -172,6 +172,10 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
                       if isinstance(value, dict) and "bind" in value
                       and "&si_cl0_fmu.reset_in" in value["bind"]]
     assert reset_bindings
+    assert platform["si_cl0_ssu"]["safety_status"]["bind"] == "&host_reset_ctrl.safety_fault_reset"
+    assert "&si_cl0_ssu.reset_in" not in platform["ap_cold_reset_fanout"]["reset_out"]["bind"]
+    for binding in reset_bindings:
+        assert binding.index("&si_cl0_fmu.reset_in") < binding.index("&si_cl0_ssu.reset_in")
     for source in ("si_cl0_cmn_cyprus", "si_r82ae_ras"):
         assert platform[source]["fault_socket"]["bind"] == "&si_cl0_fmu.device_fault_socket"
         for binding in reset_bindings:
