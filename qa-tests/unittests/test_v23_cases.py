@@ -18,6 +18,26 @@ def test_sbistc_rejects_wrong_missing_or_duplicate_fmu_records():
             case.check_sbistc_records(bad)
 
 
+def test_pfdi_requires_new_eq_fail_without_deadlock(monkeypatch):
+    case = load_case("ap/safety/test_primary_pfdi.py")
+    good = "".join(f"[SBISTC] SBISTC_EQ_FAIL_CORE{i} detected (FMU dev 1, node {210+i})\n"
+                   for i in range(4))
+    manager = Manager(logs={"si_cl0": good})
+    platform = SimpleNamespace(mgr=manager)
+    events = iter([good, "", good + "[SBISTC] SBISTC_DEADLCK_CORE3 detected"])
+
+    def run(*args):
+        manager.logs["si_cl0"] += next(events)
+
+    monkeypatch.setattr(case, "execute_profile", run)
+    test_pfdi = case.test_primary_pfdi_diagnostics_and_fault_propagation
+    test_pfdi(platform, None)
+    with pytest.raises(AssertionError, match="EQ_FAIL"):
+        test_pfdi(platform, None)
+    with pytest.raises(AssertionError, match="DEADLCK"):
+        test_pfdi(platform, None)
+
+
 def test_gptp_master_requires_exact_unit_state_amid_uart_messages():
     case = load_case("ap/network/test_cfg2_services.py")
     replies = iter(["4: ethsi1: <UP>", "hrtimer: interrupt took 20988560 ns\nenabled",
