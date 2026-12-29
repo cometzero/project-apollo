@@ -6,6 +6,17 @@ from scripts.run import qbox_apollo_runtime as runtime
 from scripts.run import run_qbox_apollo_fvp_full as runner
 
 
+def test_safety_boot_blocker_uses_the_producing_uart():
+    scp = "[ERR] BL2: SCP is not ready. Abort"
+    pfdi = "ERROR:   PFDI: OoR tests on primary core failed."
+    assert runtime.classify_known_runtime_blocker({"rse": scp}) == "rse_scp_not_ready"
+    assert runtime.classify_known_runtime_blocker({"secure_console": pfdi}) == "ap_primary_pfdi_oor_failed"
+    assert runtime.classify_known_runtime_blocker({"primary_console": scp + pfdi}) is None
+    assert runtime.classify_known_runtime_blocker({
+        "secure_console": "ERROR:   PFDI: OoR tests on core 1 failed at test 7."
+    }) is None
+
+
 def test_login_between_systemd_terminal_sequences():
     text = ("\x1b]104\x1b\\apollo-qvp login: root\r\n"
             "\x1b]3008;start=session\x1b\\root@apollo-qvp:~# "

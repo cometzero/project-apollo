@@ -2904,6 +2904,10 @@ def classify_known_runtime_blocker(logs: dict[str, str]) -> str | None:
     for marker, blocker in KNOWN_RUNTIME_BLOCKERS:
         if marker in combined:
             return blocker
+    if "SCP is not ready. Abort" in logs.get("rse", ""):
+        return "rse_scp_not_ready"
+    if "PFDI: OoR tests on primary core failed." in logs.get("secure_console", ""):
+        return "ap_primary_pfdi_oor_failed"
     return None
 
 
@@ -7175,6 +7179,10 @@ def main(argv: list[str] | None = None) -> int:
         runtime_blocker = None
     elif first_fault and first_fault.get("fault_address"):
         runtime_blocker = f"rse_first_fault:{first_fault['fault_address']}"
+    elif (first_fault and first_fault.get("source") == "platform_log"
+          and first_fault["component"] != "platform.rse_atu_regs"):
+        # An unmapped ATU read has no translated physical address.
+        runtime_blocker = f"atu_translation_error:{first_fault['component']}:{first_fault['logical_address']}"
     elif first_fault and first_fault.get("physical_address"):
         runtime_blocker = f"rse_atu_translation_error:{first_fault['physical_address']}"
     elif boot_enc_trace_blocker:
