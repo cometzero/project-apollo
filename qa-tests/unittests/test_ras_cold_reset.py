@@ -51,11 +51,17 @@ def test_fatal_cper_does_not_merge_events_or_use_the_next_boot():
     prefix = "{1}[Hardware Error]: event severity: fatal\n"
     body = ("{1}[Hardware Error]: Error 0, type: fatal\n"
             "{1}[Hardware Error]: section_type: ARM RAS node error\n"
-            "{1}[Hardware Error]: ERRFR: ERRCTLR: ERRSTATUS: ERRADDR: ERRMISC0: ERRMISC1:")
+            "{1}[Hardware Error]: ERRFR: ERRCTLR: ERRSTATUS: ERRADDR: ERRMISC0: ERRMISC1: 0x0000000000000000")
     assert case._fatal_cper("U-Boot" + prefix) == "not observed"
     assert case._fatal_cper(prefix + "U-Boot" + body) == "partial"
     assert case._fatal_cper(prefix + body) == "complete"
+    assert case._fatal_cper(prefix + body[:-1]) == "partial"
     with pytest.raises(AssertionError):
         case._fatal_cper(prefix + body.replace("{1}", "{2}"))
     with pytest.raises(AssertionError):
         case._fatal_cper(prefix.replace("fatal", "corrected"))
+    gic = (prefix + body).replace("fatal", "recoverable") + (
+        "\n{1}[Hardware Error]: component_type: 4, GIC\n{1}[Hardware Error]: error_record_index: 2")
+    assert case._fatal_cper(gic, gic=2) == "complete"
+    with pytest.raises(AssertionError):
+        case._fatal_cper(gic, gic=4)
