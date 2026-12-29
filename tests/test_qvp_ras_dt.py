@@ -1,4 +1,4 @@
-"""Compile the QVP DTs and check the TF-A -> Linux RAS delivery contract."""
+"""Check the Cfg2 Linux RAS consumers and the AP firmware delivery contract."""
 from pathlib import Path
 import re
 import shutil
@@ -19,19 +19,17 @@ RAS_PATH = "/soc/ras-ffh@ffa00000"
 BUFFER_PATH = "/reserved-memory/cper@ffa00000"
 
 
-@pytest.fixture(scope="module", params=(16, 4), ids=("16-cpus", "4-cpus"))
-def qvp_tree(request, tmp_path_factory):
+@pytest.fixture(scope="module")
+def qvp_tree(tmp_path_factory):
     if not all(shutil.which(tool) for tool in ("cpp", "dtc")):
         pytest.skip("CPP and DTC are required for the compiled RAS DT contract")
-    count = request.param
-    leaf = "apollo-qvp-saturn-v" + ("-4cpus" if count == 4 else "")
-    source = LINUX / f"arch/arm64/boot/dts/hsoc/{leaf}.dts"
+    source = LINUX / "arch/arm64/boot/dts/hsoc/apollo-qvp.dts"
     preprocessed = subprocess.run(
         ["cpp", "-undef", "-nostdinc", "-x", "assembler-with-cpp",
          "-I", str(LINUX / "include"), "-I", str(LINUX / "scripts/dtc/include-prefixes"),
          str(source)], check=True, text=True, capture_output=True,
     )
-    output = tmp_path_factory.mktemp(f"qvp-ras-{count}") / "board.dtb"
+    output = tmp_path_factory.mktemp("qvp-ras") / "board.dtb"
     result = subprocess.run(
         ["dtc", "-I", "dts", "-O", "dtb", "-o", str(output)],
         input=preprocessed.stdout, text=True, capture_output=True,
@@ -39,23 +37,25 @@ def qvp_tree(request, tmp_path_factory):
     assert result.returncode == 0, result.stderr
     tree = Tree.read(output)
     assert sum(node.properties.get("device_type") == b"cpu\0" and tree.available(path)
-               for path, node in tree.nodes.items()) == count
+               for path, node in tree.nodes.items()) == 4
+    consumers = {path for path, node in tree.nodes.items()
+                 if b"arm,ras-ffh" in node.properties.get("compatible", b"").split(b"\0")}
+    assert consumers == {RAS_PATH, "/soc/ras-ffh@181000"}
     return tree
 
 
-def test_qvp_registers_one_irq_driven_linux_cper_consumer(qvp_tree):
-    consumers = [path for path, node in qvp_tree.nodes.items()
-                 if b"arm,ras-ffh" in node.properties.get("compatible", b"").split(b"\0")]
-    assert consumers == [RAS_PATH]
-    assert qvp_tree.available(RAS_PATH)
-    consumer = qvp_tree.nodes[RAS_PATH].properties
-    buffer = qvp_tree.nodes[BUFFER_PATH].properties
-    expected = struct.pack(">QQ", CPER_BASE, CPER_SIZE)
+@pytest.mark.parametrize("base,size,spi", [(CPER_BASE, CPER_SIZE, 57), (0x181000, 0x10000, 58)],
+                         ids=["ap", "si"])
+def test_qvp_registers_irq_driven_linux_cper_consumers(qvp_tree, base, size, spi):
+    path = f"/soc/ras-ffh@{base:x}"
+    assert qvp_tree.available(path)
+    consumer = qvp_tree.nodes[path].properties
+    buffer = qvp_tree.nodes[f"/reserved-memory/cper@{base:x}"].properties
+    expected = struct.pack(">QQ", base, size)
     assert consumer["reg"] == buffer["reg"] == expected
     assert "no-map" in buffer
     assert consumer["memory-region"] == buffer["phandle"]
-    # TF-A signals GIC INTID 89, represented as SPI index 57 in a DT.
-    assert cells(consumer["interrupts"], RAS_PATH) == (0, 57, 1)
+    assert cells(consumer["interrupts"], path) == (0, spi, 1)
     assert "poll-interval" not in consumer
     assert "arm,sea-notify" not in consumer
 
