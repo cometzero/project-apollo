@@ -7,6 +7,17 @@ import pytest
 from .test_runtime_cases import Manager, load_case
 
 
+def test_sbistc_rejects_wrong_missing_or_duplicate_fmu_records():
+    case = load_case("si_cl0/safety/test_sbistc.py")
+    records = [f"[SBISTC] SBISTC_{kind}_CORE{i} detected (FMU dev 1, node {node})\n"
+               for i in range(16) for kind, node in (("DEADLCK", 190 + i), ("EQ_FAIL", 210 + i))]
+    good = "".join(records) + "32 Tests 0 Failures 0 Ignored\nOK\n"
+    case.check_sbistc_records(good)
+    for bad in (good.replace("node 190", "node 210"), good[len(records[0]):], records[0] + good):
+        with pytest.raises(AssertionError):
+            case.check_sbistc_records(bad)
+
+
 def test_gptp_master_requires_exact_unit_state_amid_uart_messages():
     case = load_case("ap/network/test_cfg2_services.py")
     replies = iter(["4: ethsi1: <UP>", "hrtimer: interrupt took 20988560 ns\nenabled",
