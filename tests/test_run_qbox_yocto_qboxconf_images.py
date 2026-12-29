@@ -375,7 +375,7 @@ def test_ufs_boot_selection_and_missing_media(tmp_path):
     assert run_script(build, args=["--ufs-boot-lu", "2"]).returncode != 0
 
 
-def test_ufs_rpmb_is_private_and_persistent(tmp_path):
+def test_ufs_and_virtio_media_are_isolated_on_reuse(tmp_path):
     from scripts.run.qbox_ufs import prepare_ufs
 
     seed, state = tmp_path / "fresh.img", tmp_path / "state"
@@ -384,16 +384,30 @@ def test_ufs_rpmb_is_private_and_persistent(tmp_path):
         boot = tmp_path / f"boot{slot}.img"
         boot.write_bytes(slot.encode())
     args = (tmp_path / "boot0.img", tmp_path / "boot1.img", seed, tmp_path, state)
+    prepare_ufs(*args, "0", dry_run=True)
+    assert not (tmp_path / "input-images").exists()
     env = prepare_ufs(*args, "0")
+    disks = [Path(env["QBOX_APOLLO_VIRTIO_DIR"]) / f"virtio-blk{i}.raw" for i in range(4)]
+    assert len({disk.stat().st_ino for disk in disks}) == 4
+    assert all(disk.stat().st_size == 16 * 1024 * 1024 for disk in disks)
+    with disks[0].open("r+b") as stream:
+        stream.write(b"scratch")
     assert env["QBOX_APOLLO_UFS_BOOT_LUN"] == "1"
     backing = Path(env["QBOX_APOLLO_UFS_RPMB"])
     assert backing.stat().st_mode & 0o777 == 0o600
     with backing.open("r+b") as stream:
         stream.write(b"state")
     assert prepare_ufs(*args, "1")["QBOX_APOLLO_UFS_BOOT_LUN"] == "2"
+    with disks[0].open("rb") as stream:
+        assert stream.read(7) == b"scratch"
     assert backing.read_bytes().startswith(b"state") and not any(seed.read_bytes())
     backing.unlink()
     backing.symlink_to(seed)
     import pytest
     with pytest.raises(ValueError, match="unsafe"):
+        prepare_ufs(*args, "0")
+    backing.unlink()
+    disks[1].unlink()
+    disks[1].symlink_to(disks[0])
+    with pytest.raises(ValueError, match="unsafe virtio"):
         prepare_ufs(*args, "0")

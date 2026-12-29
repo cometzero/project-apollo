@@ -82,11 +82,10 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
     bootargs = args.bootargs or direct_bootargs(dtb, cpus, args.bsp)
     machine = "apollo-qvp" + (",i2s-dma=off" if args.i2s_mode == "pio" else "")
     compatible = subprocess.check_output(
-        ["fdtget", "-d", "", str(dtb), "/soc/ufs@30020000", "compatible"], text=True)
+        ["fdtget", "-d", "", str(dtb), "/soc/ufs@30070000", "compatible"], text=True)
     ufs = "qemu,ufs-hci" in compatible.split()
     if ufs:
         machine += ",ufs=on"
-    net_bus = 0 if ufs else 1
     disk_device = ("ufs-sysbus-lu,drive=rootfs,lun=0" if ufs else
                    "virtio-blk-device,drive=rootfs,bus=virtio-mmio-bus.0")
     command = [str(executable), "-machine", machine, "-accel", "tcg",
@@ -99,8 +98,8 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
                "-drive", f"if=none,id=rootfs,format=raw,file={str(out / 'rootfs.wic').replace(',', ',,')}",
                "-device", disk_device,
                "-netdev", args.netdev,
-               "-device", f"virtio-net-device,netdev=net0,bus=virtio-mmio-bus.{net_bus},mac=52:54:00:12:34:56",
-               "-device", f"virtio-rng-device,bus=virtio-mmio-bus.{net_bus + 1}"]
+               "-device", "virtio-net-device,netdev=net0,bus=virtio-mmio-bus.1,mac=52:54:00:12:34:56",
+               "-device", "virtio-rng-device,bus=virtio-mmio-bus.2"]
     command += ["-dtb", str(dtb)]
     return {"command": command, "environment": environment, "bsp": args.bsp,
             "boot_method": "direct-linux", "disk_path": str(out / "rootfs.wic"),

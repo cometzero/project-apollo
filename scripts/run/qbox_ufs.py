@@ -21,6 +21,20 @@ def prepare_ufs(boot0, boot1, rpmb, output, state, slot, dry_run=False):
             shutil.copyfile(source, dest)
         env[f"QBOX_APOLLO_UFS_BOOT{index}"] = str(dest.absolute())
 
+    # Keep the four virtio slots usable without sharing LU0 or LU3.
+    env["QBOX_APOLLO_VIRTIO_DIR"] = str(images.absolute())
+    if not dry_run:
+        size = 16 * 1024 * 1024
+        for index in range(4):
+            path = images / f"virtio-blk{index}.raw"
+            try:
+                with path.open("xb") as disk:
+                    disk.truncate(size)
+            except FileExistsError:
+                if (path.is_symlink() or not path.is_file()
+                        or path.stat().st_nlink != 1 or path.stat().st_size != size):
+                    raise ValueError(f"unsafe virtio backing: {path}")
+
     seed = Path(rpmb)
     if not seed.is_file() or seed.stat().st_size != 1049600:
         raise ValueError(f"invalid Apollo UFS RPMB seed: {seed}")

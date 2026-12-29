@@ -32,6 +32,7 @@ def test_linux_profile_has_only_ap_cpus_and_resolved_bindings(cpus, disk):
                    QBOX_APOLLO_UFS_BOOT1="/private/b.img",
                    QBOX_APOLLO_UFS_RPMB="/private/rpmb.img",
                    QBOX_APOLLO_UFS_BOOT_LUN="2",
+                   QBOX_APOLLO_VIRTIO_DIR="/scratch",
                    QBOX_RDASPEN_EXTRA_BLK1="/private/capsule.img")
     check = r'''
 dofile("hsoc-stack/tools/qbox-platform/platforms/apollo/apollo-qvp-linux.lua")
@@ -58,13 +59,17 @@ assert(not platform.qemu_inst and not platform.si_cl0_qemu_inst)
 assert(not platform.si_cl1_qemu_inst and not platform.ap_bl2_reset_loader)
 local first_empty = os.getenv("QBOX_RDASPEN_ROOTFS") == "" and 0 or 1
 if os.getenv("QBOX_APOLLO_UFS_BOOT0") then
-    assert(platform.ap_ufs.boot_lun == 2 and platform.ap_ufs.mem.address == 0x30020000)
-    assert(platform.ap_ufs.irq_out.bind == "&ap_gic.spi_in_257")
+    assert(platform.ap_ufs.boot_lun == 2 and platform.ap_ufs.mem.address == 0x30070000 and platform.ap_ufs.mem.size == 0x10000)
+    assert(platform.ap_ufs.irq_out.bind == "&ap_gic.spi_in_262")
     assert(platform.ap_ufs.rpmb:find("/private/rpmb.img", 1, true))
     local files = {"ufs.wic", "a.img", "b.img", "capsule.img"}
     for i=0,3 do
         local lu = platform["ap_ufs_lu_"..i]
-        assert(not platform["ap_virtioblk_"..i])
+        local blk = platform["ap_virtioblk_"..i]
+        assert(blk.moduletype == "virtio_mmio_blk")
+        assert(blk.mem.address == 0x30020000 + i * 0x10000 and blk.mem.size == 0x10000)
+        assert(blk.irq_out.bind == "&ap_gic.spi_in_"..(257 + i))
+        assert(blk.blkdev_str:find("/scratch/virtio-blk"..i..".raw", 1, true))
         assert(lu.lun == i and lu.boot_id == ((i == 1 or i == 2) and i or 0))
         assert(lu.blkdev_str:find("/private/"..files[i+1], 1, true))
     end

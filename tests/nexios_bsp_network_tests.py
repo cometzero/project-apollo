@@ -57,7 +57,7 @@ def test_bsp_selftest_covers_boot_and_partition_contracts() -> None:
         "ttyAMA",
         "arch_timer",
         "disk=vda",
-        "30020000.ufs/host*/target*/*:0:0:0/block/sd*",
+        "30070000.ufs/host*/target*/*:0:0:0/block/sd*",
         "ufs_sector_size '^4096$'",
         "/sys/class/block/${disk}1",
         "/sys/class/block/${disk}2",
