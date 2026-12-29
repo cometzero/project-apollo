@@ -38,6 +38,19 @@ python3 -m pytest tests --platform=apollo-qvp --image=product -v --run-dir="$out
 python3 -m test_automation.cfg2_report "$out/fvp" "$out/qvp" > "$out/comparison.md"
 ```
 
+QVP UFS 제품 이미지에서는 아래 명령으로 두 Boot LU의 부팅 경로를 각각 확인한다.
+`qa-tests`에서 실행하며, 슬롯마다 새 디스크와 RPMB 사본을 사용한다.
+RPMB 검사는 초기 상태가 비어 있는 QEMU 장치에만 시험 키를 기록한다.
+실제 저장장치나 보존할 RPMB 상태에 시험 도구를 직접 실행하지 않는다.
+
+```bash
+for slot in 0 1; do
+    QBOX_APOLLO_UFS_BOOT_LU=$slot python3 -m pytest --platform=apollo-qvp \
+        --image=product --boot-timeout=1800 -v tests/ap/devices/test_ufs.py \
+        tests/ap/devices/test_cfg2_gic.py::test_cfg2_gic_irq_delivery
+done
+```
+
 각 실행에 `report.html`, `report.md`, `results.json`, `junit.xml`이 생성된다.
 비교표에는 입력한 순서대로 재시도 이력이 남는다. 전체 수집 결과를 먼저 넣으면
 선택하지 않은 케이스도 `NOT_RUN`으로 확인할 수 있다. 예를 들어 `--collect-only
