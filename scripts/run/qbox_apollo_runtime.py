@@ -4091,6 +4091,9 @@ def qbox_env(root: Path, args: argparse.Namespace, artifacts: dict[str, Path]) -
     env["QBOX_RDASPEN_FLASH_WRITEBACK"] = (
         "false" if args.no_copy_writable_flash else "true"
     )
+    if args.release_rse_fw and not args.no_copy_writable_flash:
+        # A reset or launcher stop can precede the next batched FWU metadata flush.
+        env.setdefault("QBOX_RDASPEN_FLASH_DEFER_FLUSH_INTERVAL", "1")
     env["QBOX_RDASPEN_RSE_FLASH_BACKEND"] = args.rse_flash_backend
     if args.release_rse_fw and args.rse_flash_backend == "systemc-strata":
         # BL2's DMA-350 master can only see flash on the RSE system router.
