@@ -194,12 +194,26 @@ def test_efi_runtime_policy_preserves_presence_width_and_bootargs(trees):
 
 @pytest.fixture(scope="module")
 def board(tmp_path_factory: pytest.TempPathFactory) -> Tree:
-    if not DTS.is_file() or not shutil.which("cpp") or not shutil.which("dtc"):
+    return compile_board(DTS, tmp_path_factory.mktemp("apollo-board-contract"))
+
+
+def compile_board(dts: Path, out: Path) -> Tree:
+    if not dts.is_file() or not shutil.which("cpp") or not shutil.which("dtc"):
         pytest.skip("Apollo kernel DTS and CPP/DTC are required")
-    out = tmp_path_factory.mktemp("apollo-board-contract")
-    result = subprocess.run(["cpp", "-undef", "-nostdinc", "-x", "assembler-with-cpp", "-I", str(LINUX / "include"), "-I", str(LINUX / "scripts/dtc/include-prefixes"), str(DTS)], text=True, capture_output=True)
+    result = subprocess.run(["cpp", "-undef", "-nostdinc", "-x", "assembler-with-cpp", "-I", str(LINUX / "include"), "-I", str(LINUX / "scripts/dtc/include-prefixes"), str(dts)], text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
     return compile_dts(result.stdout, out / "board.dtb")
+
+
+def test_cfg2_mailboxes_match_fvp(board, tmp_path):
+    fvp = compile_board(DTS.parents[1] / "arm/apollo-fvp.dts", tmp_path)
+    frames = {path for path in fvp.nodes if path.startswith("/soc/mailbox@")}
+    assert len(frames) == 4
+    assert frames == {path for path in board.nodes if path.startswith("/soc/mailbox@")}
+    for diff in compare_trees(fvp, board):
+        assert "/soc/mailbox@" not in diff and not diff.endswith(
+            (":mboxes", ":mbox-names", ":shmem")
+        ), diff
 
 
 def test_qvp_soc_is_self_contained(tmp_path):
@@ -228,8 +242,8 @@ def test_board_requires_qbox_pcie_controllers(board, path):
 
 
 @pytest.mark.parametrize("provider", [
-    "/soc/mailbox@40020000", "/soc/mailbox@40050000", "/soc/mailbox@400b0000",
-    "/soc/si_remoteproc", "/soc/mailbox@400e0000", "/reserved-memory/vdev0buffer@160000",
+    "/soc/mailbox@40030000", "/soc/mailbox@40060000", "/soc/mailbox@400c0000",
+    "/soc/si_remoteproc", "/soc/mailbox@400f0000", "/reserved-memory/vdev0buffer@160000",
 ])
 def test_board_missing_enable_fails_provider_or_parent_contract(board, provider):
     changed = copy.deepcopy(board)
@@ -248,7 +262,7 @@ def test_board_rejects_extra_devices(board, path):
 
 @pytest.mark.parametrize("path,property_name,index", [
     ("/memory@80000000", "reg", 4),
-    ("/soc/mailbox@40050000", "interrupts", 1),
+    ("/soc/mailbox@40060000", "interrupts", 1),
     ("/soc/iommu@1c0000000", "interrupts", 1),
 ])
 def test_real_board_high_dram_and_irq_mutations_fail(board, path, property_name, index):

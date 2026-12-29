@@ -292,8 +292,8 @@ class Resolver:
 
 APPROVED_STATUS = frozenset({
     "/soc/serial@1a400000", "/soc/iommu@1c0000000", "/soc/si_remoteproc",
-    "/soc/si_remoteproc/si-cl1", "/soc/mailbox@40020000", "/soc/mailbox@40050000",
-    "/soc/mailbox@400b0000", "/soc/mailbox@400e0000",
+    "/soc/si_remoteproc/si-cl1", "/soc/mailbox@40030000", "/soc/mailbox@40060000",
+    "/soc/mailbox@400c0000", "/soc/mailbox@400f0000",
     "/reserved-memory/rsctbl@100000", "/reserved-memory/vdev0vring0@120000",
     "/reserved-memory/vdev0vring1@140000", "/reserved-memory/vdev0buffer@160000",
 })

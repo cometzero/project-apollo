@@ -109,15 +109,20 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
     for name, device in platform.items():
         if isinstance(device, dict) and device.get("moduletype") == "mhu320ae":
             peers.setdefault(device["pair"], {})[device["frame"]] = device
-    assert peers
-    for pair in peers.values():
+    cmu1 = {"ap_to_si_cl0_ns", "si_cl0_to_ap_ns"}
+    cfg2 = cmu1 | {"apollo_si_cl1_to_ap", "apollo_ap_to_si_cl1"}
+    assert cfg2 <= peers.keys()
+    for name, pair in peers.items():
         assert set(pair) == {"pbx", "mbx"}
-        for parameter, expected in (("fast_channel_count", 64),
-                                    ("fast_channels_per_group", 32),
-                                    ("fast_channel_word_bits", 32)):
-            assert pair["pbx"][parameter] == pair["mbx"][parameter] == expected
-    for name in ("ap_to_si_cl0_ns", "si_cl0_to_ap_ns"):
-        assert all(peer["ras_enable"] for peer in peers[name].values())
+        for endpoint in pair.values():
+            assert endpoint.get("cfg2_ns", False) == (name in cfg2)
+            assert not endpoint.get("ras_enable", False)
+            assert endpoint["fast_channel_count"] == (1 if name in cfg2 else 64)
+            assert endpoint["fast_channels_per_group"] == (1 if name in cfg2 else 32)
+            assert endpoint.get("fast_channel_word_bits", 32) == 32
+            if name in cfg2:
+                assert endpoint["channel_count"] == 32
+                assert endpoint["target_socket"]["size"] == 0x30000
 
     gic = platform["ap_gic_multiview"]
     assert gic["backend_multi_view"] and platform["ap_gic"]["has_multi_view"]

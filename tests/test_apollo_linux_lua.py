@@ -59,8 +59,9 @@ for i=first_empty,3 do
     assert(slot.load.data[1] == 0x74726976 and slot.load.data[3] == 0)
 end
 assert(platform.linux_si_stub.moduletype == "apollo_si_stub")
-assert(platform.linux_si_stub.target_socket.address == 0x400b0000)
-assert(platform.linux_si_stub.target_socket.size == 0x60000)
+assert(platform.linux_si_stub.target_socket.address == 0x400c0000)
+assert(platform.linux_si_stub.target_socket.size == 0x50000)
+assert(platform.linux_scmi_pbx.cfg2_ns and platform.linux_scmi_mbx.cfg2_ns)
 assert(platform.linux_si_stub.irq_pbx.bind == "&ap_gic.spi_in_120")
 assert(platform.linux_si_stub.irq_mbx.bind == "&ap_gic.spi_in_121")
 assert(not platform.linux_si_cl1_pbx and not platform.linux_si_cl1_mbx)
