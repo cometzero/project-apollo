@@ -69,7 +69,8 @@ def test_gptp_master(session_manager):
     _check_link(session_manager, True)
     enabled = session_manager.run_cmd("ap", "test -f /etc/linuxptp/ptp4l.conf && "
                                      "systemctl is-enabled ptp4l@ethsi1.service", 120)
-    assert enabled.strip() == "enabled", enabled
+    # Kernel diagnostics can share the UART with the systemctl output.
+    assert "enabled" in enabled.splitlines(), enabled
     _wait_master(session_manager)
 
 
