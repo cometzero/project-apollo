@@ -176,6 +176,15 @@ def test_ae_mailbox_peers_and_fmu_fault_reset_routes(cpu_count):
     assert "&si_cl0_ssu.reset_in" not in platform["ap_cold_reset_fanout"]["reset_out"]["bind"]
     for binding in reset_bindings:
         assert binding.index("&si_cl0_fmu.reset_in") < binding.index("&si_cl0_ssu.reset_in")
+    ap_reset = platform["ap_cold_reset_fanout"]["reset_out"]["bind"]
+    for cluster in range(4):
+        name = f"ap_sbist_cluster{cluster}"
+        device = platform[name]
+        assert device["cpu_base"] == cluster * 4
+        assert device["target_socket"]["address"] == 0x140100000 + cluster * 0x4000000
+        assert device["fault_socket"]["bind"] == "&si_cl0_fmu.device_fault_socket"
+        for binding in [ap_reset, *reset_bindings]:
+            assert binding.index(f"&{name}.reset_in") < binding.index("&ap_reset_gpio.reset_in")
     for source in ("si_cl0_cmn_cyprus", "si_r82ae_ras"):
         assert platform[source]["fault_socket"]["bind"] == "&si_cl0_fmu.device_fault_socket"
         for binding in reset_bindings:
