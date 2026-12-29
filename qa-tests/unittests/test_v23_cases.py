@@ -8,6 +8,14 @@ import pytest
 from .test_runtime_cases import Manager, load_case
 
 
+def test_cmn_does_not_downgrade_a_latched_critical_state():
+    case = load_case("si_cl0/safety/test_ras_injection.py")
+    previous = "[SSU] SSU FSM status: ERRC (0x8)\n"
+    assert case._cmn_ssu(previous)[0] == "ERRC (0x8)"
+    for later in ("[SI0_PLATFORM] SCP started", "[SSU] SSU FSM status: ERRN (0x4)"):
+        assert case._cmn_ssu(previous + later)[0] == "ERRN (0x4)"
+
+
 def test_cl1_expiry_requires_two_cleared_irqs_and_exclusive_routing(monkeypatch):
     case = load_case("si_cl1/devices/test_timer_irqs.py")
     output = "".join(f"SI_IRQ intid=36 hits={n} cause=3 clear=0 pending=0\n" for n in (1, 2))

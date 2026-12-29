@@ -236,15 +236,24 @@ def _check_cmn_listing(inject):
     assert 0 not in bases and len(bases) == len(expected), output
 
 
-def _inject_cmn(inject, node, ldid, bank, kind):
+def _cmn_ssu(log):
+    # A previous SI GIC UE latches ERRC until reset. A CMN FHI must not downgrade it.
+    boot = log.rsplit("[SI0_PLATFORM] SCP started", 1)[-1]
+    if boot.rpartition("[SSU] SSU FSM status: ")[2].startswith("ERRC (0x8)"):
+        return "ERRC (0x8)", "By default, SSU FSM state is not changed for non-critical errors"
+    return "ERRN (0x4)", "Non-Critical Error received from FMU module"
+
+
+def _inject_cmn(platform, inject, node, ldid, bank, kind):
     target = node.lower().replace("-", "")
     sra = 3 if node == "HN-S" else 6
     fhi = 0x3f if bank == "NS" else 0x3d
+    state, message = _cmn_ssu(platform.mgr.read_log("si_cl0"))
     output = inject(f"cmn -node {target} -type {kind} -ldid {ldid} -record {bank.lower()}",
-                    r"\[SSU\] Non-Critical Error received from FMU module")
+                    re.escape(f"[SSU] {message}"))
     assert f"[FMU] FHI fault received: Device: 0x1, Node {fhi:#x}, SM 0x10" in output, output
     assert f"SRA{sra} LDID={ldid} node={node} V=1 ERI=0 FHI=1" in output, output
-    assert "[SSU] SSU FSM status: ERRN (0x4)" in output, output
+    assert f"[SSU] SSU FSM status: {state}" in output, output
     prefix = f"[CMN_S3_RAS] {node} LDID={ldid} {bank}"
     fields = f"V=1 ER=1 AV=0 OF=0 CE={int(kind == 'ce')} DE={int(kind == 'de')} UE=0"
     assert f"{prefix} {fields}" in output, output
@@ -257,7 +266,7 @@ def _inject_cmn(inject, node, ldid, bank, kind):
 def test_cmn_root_stays_local(platform_base_obj, inject, node, kind):
     before = _cper_events(platform_base_obj)
     for ldid in HNS if node == "HN-S" else HNI:
-        _inject_cmn(inject, node, ldid, "Root", kind)
+        _inject_cmn(platform_base_obj, inject, node, ldid, "Root", kind)
     # Leave the Arm observation window after the final injection in each group.
     time.sleep(5)
     after = _cper_events(platform_base_obj)
@@ -274,7 +283,7 @@ def test_cmn_nonsecure_cper(platform_base_obj, inject, node, kind, severity):
         # Linux can suppress an identical HN-I DE record for ten guest seconds.
         _ras_command(platform_base_obj, "sleep 11")
     before = _cper_events(platform_base_obj)
-    status = _inject_cmn(inject, node, 0, "NS", kind)
+    status = _inject_cmn(platform_base_obj, inject, node, 0, "NS", kind)
 
     _wait_cper(platform_base_obj, before, status, severity)
 
@@ -305,7 +314,7 @@ def test_cmn_hns_nonfatal_stability(platform_base_obj, inject, bank):
             if bank == "NS":
                 # All HN-S targets can report identical CPER bytes for ten guest seconds.
                 _ras_command(platform_base_obj, "sleep 11")
-            status = _inject_cmn(inject, "HN-S", ldid, bank, kind)
+            status = _inject_cmn(platform_base_obj, inject, "HN-S", ldid, bank, kind)
             if bank == "NS":
                 events = _wait_cper(platform_base_obj, events, status, severity)
     if bank == "Root":
