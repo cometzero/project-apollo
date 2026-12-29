@@ -1,0 +1,27 @@
+diff --git a/hw/ufs/ufs.c b/hw/ufs/ufs.c
+index bef5a316054a..2895361fd226 100644
+--- a/hw/ufs/ufs.c
++++ b/hw/ufs/ufs.c
+@@ -2008,7 +2008,21 @@ static QueryRespCode ufs_read_string_desc(UfsRequest *req)
+         desc = product_name_str_desc();
+         memcpy(&req->rsp_upiu.qr.data, &desc, desc.length);
+     } else if (index == u->device_desc.serial_number) {
+-        memcpy(&req->rsp_upiu.qr.data, &null_str_desc, null_str_desc.length);
++        desc = null_str_desc;
++        if (u->params.serial) {
++            glong n;
++            g_autofree gunichar2 *utf16 = g_utf8_to_utf16(u->params.serial, -1,
++                                                          NULL, &n, NULL);
++
++            if (!utf16 || n > ARRAY_SIZE(desc.UC)) {
++                return UFS_QUERY_RESULT_INVALID_VALUE;
++            }
++            desc.length += n * sizeof(desc.UC[0]);
++            for (glong i = 0; i < n; i++) {
++                desc.UC[i] = cpu_to_be16(utf16[i]);
++            }
++        }
++        memcpy(&req->rsp_upiu.qr.data, &desc, desc.length);
+     } else if (index == u->device_desc.oem_id) {
+         memcpy(&req->rsp_upiu.qr.data, &null_str_desc, null_str_desc.length);
+     } else if (index == u->device_desc.product_revision_level) {
