@@ -41,6 +41,23 @@ def _check_qvp_window(text):
         assert list(_sample_cycle(START + body)) == list(SOURCES)
 
 
+@pytest.mark.image("product-only")
+def test_smcf_survives_cpu0_idle(session_manager, record_property):
+    if session_manager.platform_config["type"] != "qbox":
+        pytest.skip("Requires QVP SCP power-domain and sampling traces")
+    text = session_manager.read_log(session_manager.get_port("si_cl0"))
+    before, atu, after = text.partition("performing ATU cfg check")
+    assert atu and "start data_sampling" not in before, "SMCF must wait for AP ATU setup"
+    events = re.findall(r"\[SMCF_SERVICE\] (start|Stop) data_sampling for MGI\[(\d+)\]", after)
+    assert events == [("start", str(i)) for i in range(len(SOURCES))], events[:12]
+    # PFDI records the actual AP core transitions even while sampling stays on.
+    states = re.findall(r"\[PFDI_MONITOR\] AP cluster 0 core 0 has been turned (on|off),", after)
+    cycles = sum(pair == ("off", "on") for pair in zip(states, states[1:]))
+    record_property("cpu0_idle_cycles", cycles)
+    record_property("smcf_refresh_errors", after.count("[SMCF_SERVICE] Failed to refresh source"))
+    assert cycles, "No CPU0 OFF/ON pair observed"
+
+
 def test_box_1_telemetry_sources(session_manager, monkeypatch, record_property):
     mgr = session_manager
     port = mgr.get_port("si_cl0")

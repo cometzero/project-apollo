@@ -53,6 +53,23 @@ def test_hipc_tcp_checks_new_mailbox_errors(monkeypatch):
         case.test_hipc_tcp_ap_to_cl1(mgr)
 
 
+def test_smcf_idle_requires_transitions_without_restarts():
+    case = load_case("si_cl0/safety/test_sensor_monitoring.py")
+    mgr = Manager()
+    mgr.platform_config = {"type": "qbox"}
+    starts = "".join(f"[SMCF_SERVICE] start data_sampling for MGI[{i}]\n" for i in range(5))
+    boot = "performing ATU cfg check\n" + starts
+    idle = "".join(f"[PFDI_MONITOR] AP cluster 0 core 0 has been turned {s},\n" for s in ("off", "on"))
+    props = {}
+    mgr.logs["si_cl0"] = boot + idle + "[SMCF_SERVICE] Failed to refresh source for MGI 0 MLI 0\n"
+    case.test_smcf_survives_cpu0_idle(mgr, props.__setitem__)
+    assert props == {"cpu0_idle_cycles": 1, "smcf_refresh_errors": 1}
+    for bad in (boot, starts + idle, boot + idle + starts, boot + idle + starts.replace("start", "Stop")):
+        mgr.logs["si_cl0"] = bad
+        with pytest.raises(AssertionError):
+            case.test_smcf_survives_cpu0_idle(mgr, props.__setitem__)
+
+
 def test_smcf_box1_cycles_and_print_restore(monkeypatch):
     case = load_case("si_cl0/safety/test_sensor_monitoring.py")
 
