@@ -15,7 +15,7 @@
 | Pair key | PBX: 송신 view / ACK IRQ | MBX: 수신 view / RX IRQ | DBCH |
 |---|---|---|---:|
 | `ap_s_to_rse` | `host_ap_rse_mhu_pbx`<br>`0x300001b600000` / — | `rse_mhu2_receiver_s`<br>`0x501b0000` / RSE NVIC 45 | 128 |
-| `ap_to_si_cl0_ns` | `host_ap_si_ns_scmi_mhu_pbx`<br>`0x400003b000000` / ap_gic:SPI112/INTID144 | `si_cl0_ap_ns_mhu_mbx`<br>`0x38040000` / si_cl0_gic:SPI65/INTID97 | 128 |
+| `ap_to_si_cl0_ns` | `host_ap_si_ns_scmi_mhu_pbx`<br>`0x400003b000000` / ap_gic:SPI112/INTID144 | `si_cl0_ap_ns_mhu_mbx`<br>`0x38040000` / si_cl0_gic:SPI65/INTID97 | 32 |
 | `ap_to_si_cl0_pfdi` | `host_ap_si_pfdi_monitor_mhu_pbx`<br>`0x400003b380000` / ap_gic:SPI118/INTID150 | `si_cl0_ap_pfdi_monitor_mhu_mbx`<br>`0x383c0000` / si_cl0_gic:SPI71/INTID103 | 128 |
 | `ap_to_si_cl0_scmi` | `host_ap_si_scmi_mhu_pbx`<br>`0x400003b080000` / ap_gic:SPI114/INTID146 | `si_cl0_ap_scmi_mhu_mbx`<br>`0x380c0000` / si_cl0_gic:SPI67/INTID99 | 128 |
 | `apollo_ap_to_si_cl1` | `host_ap_si_cl1_mhu_pbx`<br>`0x400003b100000` / ap_gic:SPI120/INTID152 | `si_cl1_hipc_mhu_mbx`<br>`0x39040000` / si_cl1_gic:SPI41/INTID73 | 32 |
@@ -25,7 +25,7 @@
 | `rse_ap_monitor_local` | `rse_mhu0_sender_s`<br>`0x50160000` / — | `rse_mhu0_receiver_s`<br>`0x50170000` / RSE NVIC 41 | 128 |
 | `rse_to_ap_s` | `rse_mhu2_sender_s`<br>`0x501a0000` / — | `host_ap_rse_mhu_mbx`<br>`0x300001b630000` / — | 128 |
 | `rse_to_si_cl0` | `host_rse_si_mhu_pbx`<br>`0x400003c000000` / — | `si_cl0_rse_mhu_mbx`<br>`0x38140000` / si_cl0_gic:SPI73/INTID105 | 128 |
-| `si_cl0_to_ap_ns` | `si_cl0_ap_ns_mhu_pbx`<br>`0x38000000` / si_cl0_gic:SPI64/INTID96 | `host_ap_si_ns_scmi_mhu_mbx`<br>`0x400003b040000` / ap_gic:SPI113/INTID145 | 128 |
+| `si_cl0_to_ap_ns` | `si_cl0_ap_ns_mhu_pbx`<br>`0x38000000` / si_cl0_gic:SPI64/INTID96 | `host_ap_si_ns_scmi_mhu_mbx`<br>`0x400003b040000` / ap_gic:SPI113/INTID145 | 32 |
 | `si_cl0_to_ap_pfdi` | `si_cl0_ap_pfdi_monitor_mhu_pbx`<br>`0x38380000` / si_cl0_gic:SPI70/INTID102 | `host_ap_si_pfdi_monitor_mhu_mbx`<br>`0x400003b3c0000` / ap_gic:SPI119/INTID151 | 128 |
 | `si_cl0_to_ap_scmi` | `si_cl0_ap_scmi_mhu_pbx`<br>`0x38080000` / si_cl0_gic:SPI66/INTID98 | `host_ap_si_scmi_mhu_mbx`<br>`0x400003b0c0000` / ap_gic:SPI115/INTID147 | 128 |
 | `si_cl0_to_rse` | `si_cl0_rse_mhu_pbx`<br>`0x38100000` / — | `host_rse_si_mhu_mbx`<br>`0x400003c020000` / RSE NVIC 139 | 128 |
@@ -34,15 +34,18 @@
 
 AP/SI 방향의 aperture는 대체로 192KiB, RSE–CL0 및 CL0–CL1 PFDI는 128KiB, RSE local은 64KiB다. Aperture 전체가 payload buffer이거나 모두 구현된 register라는 뜻은 아니다.
 
+CMU1과 CMU2는 첫 64 KiB에 SSC/RSC가 있다. 위 router 주소는 제어 블록을 가리키고,
+아래 AP 주소는 Linux가 사용하는 데이터 프레임을 가리킨다.
+
 ### AP guest logical alias → system-global
 
 | 용도 | AP logical base | System-global base | 변환 경로 |
 |---|---|---|---|
-| NS SCMI PBX | `0x40020000` | `0x400003B000000` | AP ATU |
-| NS SCMI MBX | `0x40050000` | `0x400003B040000` | AP ATU |
+| NS SCMI PBX | `0x40030000` | `0x400003B010000` | AP ATU |
+| NS SCMI MBX | `0x40060000` | `0x400003B050000` | AP ATU |
 | Secure SCMI PBX | `0x40080000` | `0x400003B080000` | AP ATU |
-| HIPC PBX | `0x400B0000` | `0x400003B100000` | AP ATU |
-| HIPC MBX | `0x400E0000` | `0x400003B140000` | AP ATU |
+| HIPC PBX | `0x400C0000` | `0x400003B110000` | AP ATU |
+| HIPC MBX | `0x400F0000` | `0x400003B150000` | AP ATU |
 | AP PFDI PBX | `0x40110000` | `0x400003B380000` | QVP static bridge가 우선 |
 | AP–RSE S PBX | `0x40680000` | `0x300001B600000` | AP ATU |
 | AP–RSE S MBX | `0x406B0000` | `0x300001B630000` | AP ATU |
@@ -136,7 +139,7 @@ SCP는 CLR **후** transport를 호출한다. Linux·Zephyr MHU RX driver는 cal
 ## 6. 구현과 검증의 경계
 
 - **Full:** 실제 SCP/Zephyr/TF-M이 protocol 처리. **Linux-direct:** SCMI BASE mock, HIPC SI stub, RSE unsupported 응답.
-- **DBE 기능 모델:** FIFO/FastChannel engine, 물리 CDC·clock/power handshake·지연 동등성 미구현.
+- **DBE 기능 모델:** CMU1·CMU2는 단일 32비트 FIFO 및 폴링 Fast Channel도 제공한다. 물리 CDC·clock/power handshake·지연 동등성 미구현.
 - **Security:** 주소/PAS 정책과 MHU 모델의 access filtering은 별개다.
 - **Safety:** 별도 `zena_device_fmu` 노드가 존재하지만 `mhu320ae`가 자율 전송 오류를 검출·주입하는 경로는 아니다.
 - **검증 결과:** [보고서 5장](README.md#validation)에 Domain별로 정리한다.

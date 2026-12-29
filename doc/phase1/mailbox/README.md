@@ -108,7 +108,7 @@ Apollo의 MHUv3 Mailbox HW, QVP 모델·배선, Domain별 driver와 메시지 �
 - 한 방향의 MHU 연결은 **송신 PBX → 수신 MBX**다. 반대 방향에는 별도의 PBX/MBX pair가 필요하다.
 - DBCH 하나는 32-bit pending flag를 제공한다. 같은 bit를 반복 SET해도 메시지 개수는 누적되지 않는다.
 - SCMI·HIPC는 payload를 shared memory에 둔다. AP–RSE는 DBE register에 serialized words를 쓰는 SW framing도 사용한다.
-- MHU-320AE의 extension 구성과 실제 사용하는 DBE 경로를 구분한다. 현재 QVP는 FIFO·FastChannel engine을 구현하지 않는다.
+- MHU-320AE의 extension 구성과 실제 사용하는 DBE 경로를 구분한다. Cfg2 CMU1·CMU2의 [기능 레지스터와 지원 범위](../../qbox-mhu320ae-systemc-spec-ko.md#cfg2-cmu1cmu2)를 참조한다.
 
 #### 2.2.3 Register / Interrupt 구조
 
@@ -159,20 +159,20 @@ Arm Zena CSS AP는 **4 clusters × 4 Cortex-A720AE**, 기본 Apollo QVP는 AP 4 
 
 | AP 경로 | AP guest PBX / MBX | QVP AP GIC INTID | 사용 |
 |---|---|---|---|
-| NS SCMI | `0x40020000` / `0x40050000` | TX ACK 144 / RX 145 | Linux SCMI |
+| NS SCMI | `0x40030000` / `0x40060000` | TX ACK 144 / RX 145 | Linux SCMI |
 | Secure SCMI | PBX `0x40080000`; reverse frame은 global map 참조 | TX ACK 146 / RX 147 | TF-A PSCI; response polling |
 | PFDI | PBX `0x40110000`; reverse frame은 global map 참조 | TX ACK 150 / RX 151 | CPU별 SCMI slot; response polling |
-| HIPC | `0x400B0000` / `0x400E0000` | TX ACK 152 / RX 153 | Linux remoteproc/RPMsg |
+| HIPC | `0x400C0000` / `0x400F0000` | TX ACK 152 / RX 153 | Linux remoteproc/RPMsg |
 | RSE Secure | `0x40680000` / `0x406B0000` | AP IRQ 미연결 | Secure client polling |
 
-AP guest alias와 system-global decode 주소는 다르다. 예를 들어 NS SCMI PBX는 ATU를 거쳐 `0x400003B000000`에 도달한다. PFDI의 `0x40110000`은 QVP static bridge가 우선 처리한다. **IRQ 배선의 존재가 SW의 IRQ 사용을 뜻하지는 않는다.**
+AP guest alias와 system-global decode 주소는 다르다. 예를 들어 NS SCMI PBX는 ATU를 거쳐 `0x400003B010000`에 도달한다. PFDI의 `0x40110000`은 QVP static bridge가 우선 처리한다. **IRQ 배선의 존재가 SW의 IRQ 사용을 뜻하지는 않는다.**
 
 #### 2.3.3 AP Domain QVP 구현
 
 - `system_mgmt/ap_si_mailbox.lua`: CL0 NS/Secure/PFDI 및 CL1 HIPC의 AP-facing frame.
 - `system_mgmt/ap_rse_mailbox.lua`: RSE Secure PBX/MBX, 마지막 notify write 기준 IRQ 갱신.
 - AP-facing frame은 총 10개이며 AP cold reset에 연결한다.
-- 기본 DBCH 수는 128, HIPC는 32다. Arm reference의 AP–CL0 16 DBCH 제약과 동일한 capacity로 해석하지 않는다.
+- 비보안 SCMI와 HIPC는 Cfg2 FVP에서 읽은 `DBCH_CFG0 = 0x1f`에 따라 각각 DBCH 32개를 사용한다.
 
 ### 2.4 Safety Island Domain Mailbox
 
@@ -203,12 +203,12 @@ AP guest alias와 system-global decode 주소는 다르다. 예를 들어 NS SCM
 
 | Cluster / 상대 | PBX / MBX | TX ACK / RX INTID |
 |---|---|---|
-| CL0 / AP NS | `0x38000000` / `0x38040000` | 96 / 97 |
+| CL0 / AP NS | `0x38010000` / `0x38050000` | 96 / 97 |
 | CL0 / AP Secure | `0x38080000` / `0x380C0000` | 98 / 99 |
 | CL0 / AP PFDI | `0x38380000` / `0x383C0000` | 102 / 103 |
 | CL0 / RSE | `0x38100000` / `0x38140000` | 미연결 / 105 |
 | CL0 / CL1 | `0x38200000` / `0x38240000` | 미연결 / 107 |
-| CL1 / AP HIPC | `0x39000000` / `0x39040000` | 72 / 73 |
+| CL1 / AP HIPC | `0x39010000` / `0x39050000` | 72 / 73 |
 | CL1 / CL0 PFDI | `0x39200000` / `0x39240000` | 82 / 미연결 |
 
 #### 2.4.3 Shared Memory / Channel 구성
@@ -334,8 +334,8 @@ HIPC 512KiB는 resource table·vring0·vring1·buffer 각 128KiB다. AP `0x00100
 | 항목 | Arm Zena CSS reference | Apollo QVP full |
 |---|---|---|
 | 전송 구조 | 단방향 PBX→MBX, 역방향 별도 pair | 동일 구조를 SystemC peer 연결로 구현 |
-| 확장 기능 | MHU-320AE의 configurable extensions | DBE 중심; FIFO·FastChannel engine 없음 |
-| Channel 수 | AP–CL0 16 DBCH 제약으로 PSCI/PFDI 분리 | 기본 128; HIPC·CL1 PFDI 32 |
+| 확장 기능 | MHU-320AE의 configurable extensions | CMU1·CMU2에서 DBE, 4바이트 FIFO, 폴링 Fast Channel |
+| Channel 수 | Cfg2 비보안 SCMI·HIPC 32 DBCH | 비보안 SCMI·HIPC·CL1 PFDI 32, 나머지 기본 128 |
 | Security / safety | 접근 보호와 safety 통합 | MHU 내부 security filter·자율 fault 검출 미구현 |
 | Clock / timing | HW clock·power·bridge 계약 | 기능 모델; 물리 CDC·전송 지연 모델 없음 |
 | Protocol | SCP·Zephyr·TF-M이 처리 | 실제 guest가 처리; host가 서비스 대행하지 않음 |
@@ -388,8 +388,8 @@ Mailbox에는 scheduler 기능이 없다. SCP framework event, Zephyr workqueue,
 <details>
 <summary>도면 상세 설명</summary>
 
-- **mailbox@40020000**: mailbox@40020000 / arm,mhuv3 / SPI112 / #mbox-cells = <3>
-- **mailbox@40050000**: mailbox@40050000 / arm,mhuv3 / SPI113 / #mbox-cells = <3>
+- **mailbox@40030000**: mailbox@40030000 / arm,mhuv3 / SPI112 / #mbox-cells = <3>
+- **mailbox@40060000**: mailbox@40060000 / arm,mhuv3 / SPI113 / #mbox-cells = <3>
 - **sram@180000**: sram@180000 / TX +0x0 / RX +0x100 / arm,scmi-shmem
 - **firmware / scmi**: firmware / scmi / tx &lt;0 0 0> · tx_reply &lt;0 0 0> / rx &lt;0 0 2> · shmem
 - **arm_mhuv3 probe**: arm_mhuv3 probe / MMIO / IRQ / Controller
@@ -404,7 +404,7 @@ Mailbox에는 scheduler 기능이 없다. SCP framework event, Zephyr workqueue,
 
 | DT 설정 | 의미 |
 |---|---|
-| `mailbox@40020000` / `mailbox@40050000` | PBX / MBX; `compatible = "arm,mhuv3"` |
+| `mailbox@40030000` / `mailbox@40060000` | PBX / MBX; `compatible = "arm,mhuv3"` |
 | `interrupts = <GIC_SPI 112/113 ...>` | AP INTID144/145 |
 | `#mbox-cells = <3>` | `<extension window flag>`; DBE extension=0 |
 | SCMI `mboxes` | TX `<0 0 0>`, reply `<0 0 0>`, notification `<0 0 2>` |

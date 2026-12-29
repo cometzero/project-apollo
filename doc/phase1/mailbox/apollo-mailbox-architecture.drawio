@@ -989,10 +989,10 @@
         <mxCell id="dt" value="Device Tree / apollo.dtsi" vertex="1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#235D86;strokeWidth=1.5;fontColor=#172C43;fontFamily=Noto Sans CJK KR;container=1;collapsible=0;verticalAlign=top;fontStyle=1;align=left;;fontSize=12;spacing=3;whiteSpace=wrap;">
           <mxGeometry as="geometry" x="12.0" y="27.42" width="352.38" height="444.88" />
         </mxCell>
-        <mxCell id="pbx" value="mailbox@40020000" vertex="1" parent="dt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#235D86;strokeWidth=1.5;fontColor=#172C43;fontFamily=Noto Sans CJK KR;;fontSize=12;spacing=3;whiteSpace=wrap;">
+        <mxCell id="pbx" value="mailbox@40030000" vertex="1" parent="dt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#235D86;strokeWidth=1.5;fontColor=#172C43;fontFamily=Noto Sans CJK KR;;fontSize=12;spacing=3;whiteSpace=wrap;">
           <mxGeometry as="geometry" x="26.43" y="46.25" width="299.52" height="61.67" />
         </mxCell>
-        <mxCell id="mbx" value="mailbox@40050000" vertex="1" parent="dt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#235D86;strokeWidth=1.5;fontColor=#172C43;fontFamily=Noto Sans CJK KR;;fontSize=12;spacing=3;whiteSpace=wrap;">
+        <mxCell id="mbx" value="mailbox@40060000" vertex="1" parent="dt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#235D86;strokeWidth=1.5;fontColor=#172C43;fontFamily=Noto Sans CJK KR;;fontSize=12;spacing=3;whiteSpace=wrap;">
           <mxGeometry as="geometry" x="26.43" y="138.75" width="299.52" height="61.67" />
         </mxCell>
         <mxCell id="sram" value="sram@180000" vertex="1" parent="dt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#235D86;strokeWidth=1.5;fontColor=#172C43;fontFamily=Noto Sans CJK KR;;fontSize=12;spacing=3;whiteSpace=wrap;">
