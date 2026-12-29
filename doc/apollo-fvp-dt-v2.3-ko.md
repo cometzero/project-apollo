@@ -118,8 +118,8 @@ SCMI 공유 SRAM은 FVP와 같이 루트의 `/sram@180000`에 위치한다.
 | 항목 | FVP | QVP | 이유 |
 |---|---|---|---|
 | 모델 / 첫 compatible | Zena CSS Fixed Virtual Platform / arm,zena-css-fvp | Apollo QVP / arm,apollo-qvp | 소프트웨어에서 플랫폼 구분 |
-| SCMI MHU TX / RX | 0x40030000 / 0x40060000 | 0x40020000 / 0x40050000 | QBox가 SSC 페이지 없이 프레임을 직접 노출 |
-| CL1 MHU TX / RX | 0x400C0000 / 0x400F0000 | 0x400B0000 / 0x400E0000 | 동일한 64 KiB 차이 |
+| SCMI MHU TX / RX | 0x40030000 / 0x40060000 | 0x40030000 / 0x40060000 | CMU1 TZE, SPI 112 / 113 |
+| CL1 MHU TX / RX | 0x400C0000 / 0x400F0000 | 0x400C0000 / 0x400F0000 | CMU2 TZE, SPI 120 / 121 |
 | SMMUv3 combined SPI | 68 | 68 | 상승 에지, GIC INTID 100 |
 | PCIe | Cfg2 기본 DT에 없음 | GPEX RC, 테스트용 EPC | QVP 전용 장치 |
 | SCMI 응답 대기 | 드라이버 기본값 | 1000 ms | 에뮬레이션 지연 허용 |

@@ -38,7 +38,11 @@ tests for firmware handling and unsupported injection requests.
 ## Zena CSS v2.3 Cfg2 guest device tree
 
 Linux and TF-A HW_CONFIG use the same four-core `apollo-qvp.dtb`.
-The SMMU event interrupt uses SPI 68 (INTID 100,
+Cfg2 CMU1 (SCMI) and CMU2 (HIPC) expose a 64 KiB SSC/RSC block before
+each PBX/MBX on both sides. The AP uses `0x40030000/0x40060000` and
+`0x400c0000/0x400f0000` respectively, matching FVP. The ATU windows and
+SPI pairs 112/113 and 120/121 are unchanged. QVP retains its 1000 ms
+SCMI timeout. The SMMU event interrupt uses SPI 68 (INTID 100,
 rising edge), matching Cfg2 FVP. PMCG uses SPI 64. The second DRAM bank
 starts at `0x880000000` and spans 22 GiB. The default Linux command line
 limits total memory to 4064 MiB.
@@ -655,17 +659,20 @@ acknowledges 105 after recovery. SI CL0/CL1 retain their two independent GIC
 backends; their source containment is not established by this AP test.
 
 MHU FCE implements paired 32/64-bit payloads, group interrupt masks,
-read-clear pending state and reset isolation. Apollo configures 64 32-bit
-channels in groups of 32; this is a QVP choice, not a silicon synthesis claim.
-Local RAS is enabled for the four AP/SI0 non-secure endpoints and tested by
-polling. GIC/MHU leaf FMUs add profile-specific records, protection controls,
+read-clear pending state and reset isolation. Cfg2 CMU1 and CMU2 expose
+32 doorbells, one polled fast channel and a four-byte FIFO. See the
+[Cfg2 register comparison](qbox-mhu320ae-systemc-spec-ko.md#cfg2-cmu1cmu2).
+The SCP checks MBX_FCH_CFG0.FCGI_SPT before programming group interrupts.
+SCMI Performance Fast Channels use shared memory polling. GIC/MHU leaf
+FMUs add profile-specific records, protection controls,
 one-shot keys, overflow/recovery and level propagation to the System FMU.
-The active QVP SCP MHU3 and FMU drivers are updated, with an IRQ-driven
-channel-32 echo diagnostic independent of SCMI Performance Fast Channels.
-The AP4 full-system run passed basic Linux post-login checks, SSU 1/1 and FMU
+
+The October diagnostic run used 64 fast channels and local RAS on CMU1.
+The channel-32 echo diagnostic was removed for Cfg2.
+That AP4 full-system run passed basic Linux post-login checks, SSU 1/1 and FMU
 20/20 diagnostics, FCE IRQ echo/read-clear, and local RAS CE/UC record recovery
 with payload preservation. The provider CTest suite passed 70/70 tests.
-Current execution results, exact TRM references and remaining unsupported
+October execution results, exact TRM references and remaining unsupported
 features are in [the AE validation record](qbox-ae-gic720-mhu320-validation-ko.md).
 Evidence is retained under `build/qbox-apollo-qvp/ae-20261023/`.
 

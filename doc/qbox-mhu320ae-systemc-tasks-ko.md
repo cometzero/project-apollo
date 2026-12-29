@@ -26,10 +26,10 @@ Evidence:
 
 - `doc/arm_zena_css_dev_guide/08-fixed-virtual-platform.md` lists
   Arm MHU-320AE in the Safety Island block.
-- `tools/qbox-platform/platforms/fvp-rd-aspen/fvp-rd-aspen-primary-compute.dts` exposes
-  `arm,mhuv3` nodes at `0x40020000`, `0x40050000`, `0x400b0000`, `0x400e0000`.
-- `tools/qbox-platform/platforms/apollo/apollo-qvp.lua` exposes live CL1 local MHU frames
-  at `0x39000000`, `0x39040000`, and `0x39200000`.
+- `hsoc-stack/components/primary_compute/linux/arch/arm64/boot/dts/hsoc/apollo-qvp.dtsi` exposes
+  `arm,mhuv3` nodes at `0x40030000`, `0x40060000`, `0x400c0000`, `0x400f0000`.
+- `hsoc-stack/components/system_mgmt/zephyrproject/zephyr_hsoc_src/boards/hsoc/apollo_qvp_safety_island_c1/` defines the CL1 data frames
+  at `0x39010000`, `0x39050000`, and `0x39200000`.
 - `mhu320ae` preserves the validated PBX/MBX frame model and service hooks.
 
 ### MHU320-SYS-020: Component scaffold

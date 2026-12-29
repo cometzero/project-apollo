@@ -130,7 +130,11 @@ Full-system 실행은 `run_qbox_yocto.sh`의 boot-only 경로 대신 canonical
 FCE 수동 재현은 다음 순서다. 두 콘솔을 동시에 열고 SI0의 READY를 기다린다.
 현재 `nexios-image`에는 `devmem`이 없으므로, 포함된 Python `mmap`/`ctypes`로
 폭과 alignment를 명시하여 접근한다. AP root shell에 다음 함수를 정의한다.
-AP의 PBX/MBX 주소는 DTS의 `0x40020000` / `0x40050000`이다. ATU 이후의
+아래 명령은 2026-10-23 이미지 전용이다. **현재 Cfg2에서 아래 주소에 쓰지 않는다.**
+[현재 CMU1 설정](qbox-mhu320ae-systemc-spec-ko.md#cfg2-cmu1cmu2)은
+Fast Channel 0만 제공하며 SCP에서 채널 32 진단을 제거했다.
+
+당시 AP의 PBX/MBX 주소는 DTS의 `0x40020000` / `0x40050000`이다. ATU 이후의
 시스템 주소 `0x400003b000000` / `0x400003b040000`를 `/dev/mem`에 사용하지 않는다.
 
 ```sh
