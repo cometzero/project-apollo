@@ -106,6 +106,11 @@ def test_si_gic_ras(inject, component, ce, ue, kind, session_manager):
             or "By default, SSU FSM state is not changed for non-critical errors" in output), output
     assert "GIC event processing base address = 0x30000000" in output, output
     assert "handle_gict_record failed" not in output, output
+    if kind and component == "0 -subcomp 0" and mgr.platform_config["type"] == "qbox":
+        # SGI0 wakes the Zephyr scheduler. Each request must reach its pinned worker.
+        for cpu in range(4):
+            status = mgr.run_cmd("si_cl1", f"pfdi get-status {cpu}", 120)
+            assert f"pfdi: cpu{cpu} running" in status, status
     if spi_ue:
         # SCP announces recovery before checking ICERRR. Only success forwards a CPER.
         deadline = time.monotonic() + 180
