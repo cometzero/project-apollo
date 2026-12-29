@@ -5,8 +5,29 @@ import time
 
 import pytest
 
+from test_automation.checks.profiles import require_log_markers, run_ap_command
+
 pytestmark = [pytest.mark.domain("si_cl1"), pytest.mark.category("network"),
               pytest.mark.image("product-only")]
+
+
+def test_hipc_qvp_startup(platform_base_obj):
+    if platform_base_obj.mgr.platform_config["type"] != "qbox":
+        pytest.skip("Requires QVP boot logs and product services")
+    require_log_markers(platform_base_obj, "si_cl1", (
+        "PFDI Agent setup complete", "PFDI service ready (4 CPUs)",
+        "si_net_init: Network interface configured", "RPMSG Endpoint: ATTACHED"))
+    output = run_ap_command(platform_base_obj, (
+        "systemctl is-active --quiet ptp4l@ethsi1.service && "
+        "ovs-vsctl port-to-br ethsi1 && ovs-vsctl br-to-vlan brsi1 && "
+        "ovs-vsctl get port ethsi1 vlan_mode && "
+        "systemctl show -p ActiveState --value systemd-timesyncd.service && "
+        "pid=$(systemctl show -p MainPID --value ptp4l@ethsi1.service) && "
+        "tr '\\0' ' ' < /proc/$pid/cmdline"))
+    bridge, vlan, mode, ntp, command = output.strip().splitlines()
+    assert (bridge, vlan, mode, ntp) == ("brsi1", "200", "native-tagged", "inactive"), output
+    # Software timestamps must come from the participant, not an OVS bridge.
+    assert "-S" in command.split() and re.findall(r"(?:^| )-i (\S+)", command) == ["ethsi1"], command
 
 
 def test_hipc_linux_stack(session_manager):

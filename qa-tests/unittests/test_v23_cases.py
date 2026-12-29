@@ -17,6 +17,25 @@ def test_gptp_master_requires_exact_unit_state_amid_uart_messages():
         case.test_gptp_master(manager)
 
 
+def test_hipc_startup_checks_both_cl1_and_ap():
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    log = ("PFDI Agent setup complete\nPFDI service ready (4 CPUs)\n"
+           "si_net_init: Network interface configured\nRPMSG Endpoint: ATTACHED")
+    good = "brsi1\n200\nnative-tagged\ninactive\n/usr/sbin/ptp4l -S -f /etc/linuxptp/ptp4l.conf -i ethsi1"
+    bad = [good.replace(old, new) for old, new in (
+        ("200", "201"), ("inactive", "active"), ("-S", "-H"), ("ethsi1", "brsi1"))]
+    mgr = Manager([(0, good)] + [(0, s) for s in bad] + [(3, "")], {"si_cl1": log})
+    mgr.platform_config = {"type": "qbox"}
+    platform = SimpleNamespace(mgr=mgr)
+    case.test_hipc_qvp_startup(platform)
+    for _ in range(len(bad) + 1):
+        with pytest.raises(AssertionError):
+            case.test_hipc_qvp_startup(platform)
+    mgr.logs["si_cl1"] = log.split("RPMSG")[0]
+    with pytest.raises(AssertionError, match="RPMSG"):
+        case.test_hipc_qvp_startup(platform)
+
+
 def test_smcf_box1_cycles_and_print_restore(monkeypatch):
     case = load_case("si_cl0/safety/test_sensor_monitoring.py")
 
