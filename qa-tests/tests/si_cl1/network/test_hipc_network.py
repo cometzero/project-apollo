@@ -82,7 +82,12 @@ def test_hipc_udp_ap_to_cl1(session_manager, size, streams):
 
 
 def test_hipc_tcp_ap_to_cl1(session_manager):
+    ap = session_manager.get_port("ap")
+    start = len(session_manager.read_log(ap))
     _download(session_manager, "tcp", "-n 8M", 1)
+    log = session_manager.read_log(ap)[start:]
+    assert "Try increasing MBOX_TX_QUEUE_LEN" not in log, "MHU TX queue overflow"
+    assert not re.search(r"vq[01]_tx kick failed:", log), "Lost virtqueue notification"
 
 
 @contextmanager
@@ -100,7 +105,10 @@ def _zperf_server(manager, protocol):
 def _download(manager, protocol, options, streams):
     with _zperf_server(manager, protocol):
         cursor = len(manager.read_log("si_cl1"))
-        client = manager.run_cmd("ap", f"timeout 90 iperf -c 192.168.1.1 {options}", 1200)
+        # The 8 MiB transfer alone can take 90 guest seconds on a loaded QVP.
+        qvp_tcp = protocol == "tcp" and manager.platform_config["type"] == "qbox"
+        limit = 600 if qvp_tcp else 90
+        client = manager.run_cmd("ap", f"timeout {limit} iperf -c 192.168.1.1 {options}", 1200)
         # The CL1 shell redraws its prompt between fields. Wait for the last
         # line of every asynchronous report before stopping the receiver.
         rc, server = manager._capture("si_cl1", cursor, lambda log: (0, log)

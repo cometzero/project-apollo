@@ -36,6 +36,23 @@ def test_hipc_startup_checks_both_cl1_and_ap():
         case.test_hipc_qvp_startup(platform)
 
 
+def test_hipc_tcp_checks_new_mailbox_errors(monkeypatch):
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    overflow = "Try increasing MBOX_TX_QUEUE_LEN"
+    mgr = Manager(logs={"ap": overflow})
+    messages = iter(["", overflow, "vq1_tx kick failed: -105"])
+
+    def download(manager, protocol, options, streams):
+        manager.logs["ap"] += next(messages)
+
+    monkeypatch.setattr(case, "_download", download)
+    case.test_hipc_tcp_ap_to_cl1(mgr)
+    with pytest.raises(AssertionError, match="overflow"):
+        case.test_hipc_tcp_ap_to_cl1(mgr)
+    with pytest.raises(AssertionError, match="notification"):
+        case.test_hipc_tcp_ap_to_cl1(mgr)
+
+
 def test_smcf_box1_cycles_and_print_restore(monkeypatch):
     case = load_case("si_cl0/safety/test_sensor_monitoring.py")
 
