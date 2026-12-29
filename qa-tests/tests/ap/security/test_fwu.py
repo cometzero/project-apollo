@@ -68,7 +68,7 @@ def _stage(mgr, capsule):
                 f"sync; cmp /mnt/{capsule} /boot/EFI/UpdateCapsule/{capsule}", 120)
 
 
-def _reboot(manager, banks, capsule=None, count=0, *, interrupt=False):
+def _reboot(manager, banks, capsule=None, count=0, *, reject=False, interrupt=False):
     offsets = {name: len(manager.read_log(name)) for name in ("ap", "secure", "rse", "si_cl0", "si_cl1")}
     deadline = time.monotonic() + max(900, manager.platform_config["boot_timeout"])
     manager._write("ap", b"reboot\n", deadline)
@@ -93,9 +93,10 @@ def _reboot(manager, banks, capsule=None, count=0, *, interrupt=False):
         time.sleep(1)
     states = ["Regular"]
     if capsule:
-        assert re.search(rf"FWU: Updating {count} payload\(s\).*Applying capsule {re.escape(capsule)} succeeded\."
+        result = "failed" if reject else "succeeded"
+        assert re.search(rf"FWU: Updating {count} payload\(s\).*Applying capsule {re.escape(capsule)} {result}\."
                          r".*Reboot after firmware update\.", ap, re.S), ap[-3000:]
-        states.append("Trial")
+        states.append("Regular" if reject else "Trial")
         if interrupt:
             states.append("Regular")
     else:
@@ -202,3 +203,19 @@ def test_trial_reset_fwu(platform_driver, session_manager, record_property):
     _check_regular_bank(platform_driver, 0)
     for guid in payloads.values():
         assert after[guid][2] > before[guid][0] and after[guid][3] == 1, (guid, after[guid])
+
+
+def test_reject_old_bl2_fwu(deploy_dir, request, record_property):
+    if not (deploy_dir / "reject.cap").is_file():
+        pytest.skip("Requires a private EFI disk containing reject.cap with the original BL2")
+    platform_driver = request.getfixturevalue("platform_driver")
+    mgr = request.getfixturevalue("session_manager")
+    payloads, before = _update(platform_driver, mgr, record_property, partial=False)
+    _stage(mgr, "reject.cap")
+    _reboot(mgr, [1, 1], "reject.cap", len(payloads), reject=True)
+    after = _esrt(mgr)
+    record_property("esrt_rejected", json.dumps(after))
+    _check_unchanged(before, after)
+    _check_regular_bank(platform_driver, 1)
+    version, lowest, attempt, status = after[payloads["BL2"]]
+    assert 0 < attempt < lowest <= version and status == 3, after
