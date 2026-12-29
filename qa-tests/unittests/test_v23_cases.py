@@ -585,14 +585,16 @@ def test_warm_reset_requires_new_kernel_and_healthy_systemd(monkeypatch, after, 
 
 @pytest.mark.parametrize("fault", [None, "guid", "attrs", "empty", "load", "other_image",
                                    "stale", "same_boot", "degraded"])
-def test_secure_boot_requires_unsigned_rejection_and_signed_recovery(monkeypatch, fault):
+@pytest.mark.parametrize("interface", ["virtio", "scsi"])
+def test_secure_boot_requires_unsigned_rejection_and_signed_recovery(monkeypatch, fault, interface):
     case = load_case("ap/security/test_uefi_secure_boot.py")
     resets = []
     monkeypatch.setattr(case, "reset_ap", lambda mgr, **kw: resets.append(kw))
     global_guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c (EFI_GLOBAL_VARIABLE_GUID)"
     db_guid = "d719b2cb-3d3a-4596-a3bc-dad00e67656f (EFI_IMAGE_SECURITY_DATABASE_GUID)"
     rejection = "Booting /Image.unsigned\nImage not authenticated"
-    mgr = Manager(logs={"ap": rejection + "\n=> "})
+    media = "UFS: Boot W-LU 0xb0 verified BootLU1\n" if interface == "scsi" else ""
+    mgr = Manager(logs={"ap": media + rejection + "\n=> "})
     replies = iter(["1" * 32, ("1" if fault == "same_boot" else "2") * 32,
                     "degraded" if fault == "degraded" else "running"])
     mgr.run_cmd = lambda *_: next(replies)
@@ -606,7 +608,7 @@ def test_secure_boot_requires_unsigned_rejection_and_signed_recovery(monkeypatch
             attrs = "NV|BS|RT" if fault == "attrs" else "NV|BS|RT|AT"
             size = "0" if fault == "empty" else "335"
             output = f"{name}:\n    {guid}\n    2105-05-25 17:44:48\n    {attrs}, DataSize = 0x{size}"
-        elif command == "load virtio 0:1 ${loadaddr} Image.unsigned":
+        elif command == f"load {interface} 0:1 ${{loadaddr}} Image.unsigned":
             output = "0 bytes read" if fault == "load" else "32473600 bytes read in 88 ms"
         else:
             assert command == "bootefi ${loadaddr}"

@@ -56,11 +56,12 @@ def test_unsigned_kernel_image(cfg2_testdata, session_manager):
     mgr = session_manager
     boot_id = "cat /proc/sys/kernel/random/boot_id"
     before = UUID(mgr.run_cmd("ap", boot_id, 60))
+    interface = "scsi" if "UFS: Boot W-LU 0xb0 verified" in mgr.read_log("ap") else "virtio"
     reset_ap(mgr, stop_at_uboot=True)
     for name in ("PK", "KEK", "db", "dbx"):
         _check_variable(name, _uboot(mgr, f"env print -e -n {name}"))
 
-    loaded = _uboot(mgr, "load virtio 0:1 ${loadaddr} Image.unsigned")
+    loaded = _uboot(mgr, f"load {interface} 0:1 ${{loadaddr}} Image.unsigned")
     assert re.search(r"(?m)^[1-9]\d* bytes read\b", loaded), loaded
     rejected = _uboot(mgr, "bootefi ${loadaddr}")
     assert re.search(r"(?m)^Booting /Image\.unsigned\nImage not authenticated$", rejected), rejected
