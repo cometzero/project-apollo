@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 from contextlib import contextmanager
+import os
 import re
 import time
 
@@ -28,6 +29,25 @@ def test_hipc_qvp_startup(platform_base_obj):
     assert (bridge, vlan, mode, ntp) == ("brsi1", "200", "native-tagged", "inactive"), output
     # Software timestamps must come from the participant, not an OVS bridge.
     assert "-S" in command.split() and re.findall(r"(?:^| )-i (\S+)", command) == ["ethsi1"], command
+
+
+def check_si_requesters(trace):
+    for bank, base in (("smd", "1b000"), ("peripheral", "8000")):
+        prefix = f"host_ni710ae_{bank} "
+        grants = re.findall(prefix + rf"APU grant requester=(\d+) base=0x{base} addr=0x([0-9a-f]+)",
+                            trace)
+        assert any(uid == "32" for uid, _ in grants), (bank, grants)
+        assert any(uid == "34" and 0x100000 <= int(addr, 16) < 0x180000
+                   for uid, addr in grants), (bank, grants)
+        assert prefix + "DMI requester=32 alt=34 range=0x100000-0x17ffff" in trace, bank
+
+
+@pytest.mark.skipif(os.getenv("QBOX_APOLLO_FULL_SI_NI_TRACE") not in ("1", "true", "yes"),
+                    reason="Requires QVP SI NI trace and normal HIPC DMI")
+def test_hipc_si_requesters(session_manager, platform_driver):
+    if session_manager.platform_config["type"] != "qbox":
+        pytest.skip("Requires QVP NI-710AE trace")
+    check_si_requesters((platform_driver.run_dir / "qbox-platform.log").read_text(errors="replace"))
 
 
 def test_hipc_linux_stack(session_manager):

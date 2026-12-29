@@ -66,6 +66,22 @@ def test_gptp_master_requires_exact_unit_state_amid_uart_messages():
         case.test_gptp_master(manager)
 
 
+def test_hipc_requires_both_requesters_at_both_gates():
+    case = load_case("si_cl1/network/test_hipc_network.py")
+    lines = [f"platform.host_ni710ae_{bank} {event}\n"
+             for bank, base in (("smd", "1b000"), ("peripheral", "8000"))
+             for event in (f"APU grant requester=32 base=0x{base} addr=0x180204",
+                           f"APU grant requester=34 base=0x{base} addr=0x120000",
+                           "DMI requester=32 alt=34 range=0x100000-0x17ffff")]
+    trace = "".join(lines)
+    case.check_si_requesters(trace)
+    for line in lines:
+        with pytest.raises(AssertionError):
+            case.check_si_requesters(trace.replace(line, ""))
+    with pytest.raises(AssertionError):
+        case.check_si_requesters(trace.replace("addr=0x120000", "addr=0x180000"))
+
+
 def test_hipc_startup_checks_both_cl1_and_ap():
     case = load_case("si_cl1/network/test_hipc_network.py")
     log = ("PFDI Agent setup complete\nPFDI service ready (4 CPUs)\n"
