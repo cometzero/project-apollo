@@ -21,6 +21,7 @@ import tty
 ROOT = Path(__file__).resolve().parents[2]
 from qbox_load_stats import LoadStats, add_arguments as add_stats_arguments, interval_from_args, drain_output
 from qbox_monitor_manifest import monitor_plan, monitor_environment, preflight as monitor_preflight, update_runtime, prepare_qmp
+from qbox_ufs import prepare_ufs
 from qbox_dtb import DEFAULT_DTB, direct_bootargs, resolve_cpu_count
 
 
@@ -234,8 +235,9 @@ def supervise(out: Path, timeout: float, exit_after_pass: bool, *, echo_uart: bo
                         )
                     ):
                         cpus = int(plan["environment"].get("QBOX_APOLLO_NUM_CPUS", "1"))
+                        drive = "/dev/sda" if "QBOX_APOLLO_UFS_BOOT0" in plan["environment"] else "/dev/vda"
                         disk_probe = (
-                            "test -b /dev/vda && dd if=/dev/vda of=/dev/null bs=512 count=8 && "
+                            f"test -b {drive} && dd if={drive} of=/dev/null bs=4096 count=1 && "
                             if plan.get("source_rootfs") else ""
                         )
                         with (out / "linux-uart.in").open("ab") as uart_in:
@@ -490,6 +492,13 @@ def main() -> int:
         "QBOX_RDASPEN_MHU_TRACE_FILE": str(out / "qbox.log"),
         "QBOX_RDASPEN_MHU_TRACE_LIMIT": os.environ.get("QBOX_RDASPEN_MHU_TRACE_LIMIT", "256"),
     }
+    ufs = env.get("QBOXCONF_IMAGE_UFS_BOOT0")
+    if ufs:
+        capsule = required(Path(env["QBOXCONF_IMAGE_EFI_CAPSULE_DISK"]), "UFS capsule LU")
+        launch_env["QBOX_RDASPEN_EXTRA_BLK1"] = str(out / "capsule.img")
+        media = (ufs, env["QBOXCONF_IMAGE_UFS_BOOT1"], env["QBOXCONF_IMAGE_UFS_RPMB"],
+                 out, out / "state", "0")
+        launch_env.update(prepare_ufs(*media, dry_run=True))
     command = [str(executable), "-l", str(conf), "-p", f"log_level={args.log_level}"]
     # Like the full-system tmux runner, flush output promptly to its log pane.
     if shutil.which("stdbuf"):
@@ -519,6 +528,9 @@ def main() -> int:
     if not args.headless and not shutil.which("tmux"):
         raise ValueError("tmux is required; use --headless otherwise")
     out.mkdir(parents=True, exist_ok=False)
+    if ufs:
+        prepare_ufs(*media)
+        shutil.copyfile(capsule, launch_env["QBOX_RDASPEN_EXTRA_BLK1"])
     for name in ("linux-uart.log", "linux-uart.in", "qbox.log"):
         (out / name).touch()
     if args.copy_disk:
