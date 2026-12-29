@@ -121,6 +121,21 @@ def test_plan_selects_matching_images_without_writes(tmp_path, bsp):
     assert "virtio-blk-device,drive=rootfs,bus=virtio-mmio-bus.0" in plan["command"]
 
 
+def test_ufs_dtb_selects_lu0_and_preserves_virtio_net_rng(tmp_path, saturn_dtb):
+    subprocess.run(["fdtput", "-p", "-t", "s", str(saturn_dtb),
+                    "/soc/ufs@30020000", "compatible", "qemu,ufs-hci"], check=True)
+    for name in ("Image", "qemu", "nexios-image-apollo-qvp.wic"):
+        (tmp_path / name).touch()
+    args = runner.parser().parse_args([
+        "--qemu", str(tmp_path / "qemu"), "--deploy-dir", str(tmp_path)])
+    plan = runner.make_plan(args, tmp_path / "private")
+    assert plan["ufs"] and "apollo-qvp,ufs=on" in plan["command"]
+    assert "ufs-sysbus-lu,drive=rootfs,lun=0" in plan["command"]
+    assert not any("virtio-blk" in arg for arg in plan["command"])
+    assert any("netdev=net0,bus=virtio-mmio-bus.0," in arg for arg in plan["command"])
+    assert "virtio-rng-device,bus=virtio-mmio-bus.1" in plan["command"]
+
+
 def test_supervisor_rejects_disk_locked_by_other_launcher(tmp_path):
     disk = tmp_path / "rootfs.wic"
     disk.touch()

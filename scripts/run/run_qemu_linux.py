@@ -81,6 +81,14 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
                              explicit_dtb=args.dtb is not None)
     bootargs = args.bootargs or direct_bootargs(dtb, cpus, args.bsp)
     machine = "apollo-qvp" + (",i2s-dma=off" if args.i2s_mode == "pio" else "")
+    compatible = subprocess.check_output(
+        ["fdtget", "-d", "", str(dtb), "/soc/ufs@30020000", "compatible"], text=True)
+    ufs = "qemu,ufs-hci" in compatible.split()
+    if ufs:
+        machine += ",ufs=on"
+    net_bus = 0 if ufs else 1
+    disk_device = ("ufs-sysbus-lu,drive=rootfs,lun=0" if ufs else
+                   "virtio-blk-device,drive=rootfs,bus=virtio-mmio-bus.0")
     command = [str(executable), "-machine", machine, "-accel", "tcg",
                "-smp", str(cpus), "-m", args.memory, "-display", "none",
                "-chardev", "socket,id=hmp,fd=@MONITOR_FD@",
@@ -89,15 +97,15 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
                "-serial", "chardev:uart", "-kernel", str(kernel),
                *(["-initrd", str(initrd)] if initrd else []), "-append", bootargs,
                "-drive", f"if=none,id=rootfs,format=raw,file={str(out / 'rootfs.wic').replace(',', ',,')}",
-               "-device", "virtio-blk-device,drive=rootfs,bus=virtio-mmio-bus.0",
+               "-device", disk_device,
                "-netdev", args.netdev,
-               "-device", "virtio-net-device,netdev=net0,bus=virtio-mmio-bus.1,mac=52:54:00:12:34:56",
-               "-device", "virtio-rng-device,bus=virtio-mmio-bus.2"]
+               "-device", f"virtio-net-device,netdev=net0,bus=virtio-mmio-bus.{net_bus},mac=52:54:00:12:34:56",
+               "-device", f"virtio-rng-device,bus=virtio-mmio-bus.{net_bus + 1}"]
     command += ["-dtb", str(dtb)]
     return {"command": command, "environment": environment, "bsp": args.bsp,
             "boot_method": "direct-linux", "disk_path": str(out / "rootfs.wic"),
             "cpus": cpus, "source_rootfs": str(disk), "kernel": str(kernel),
-            "source_dtb": str(dtb), "bootargs": bootargs,
+            "source_dtb": str(dtb), "bootargs": bootargs, "ufs": ufs,
             "initrd": str(initrd) if initrd else None, "provider": str(provider) if not args.qemu else None,
             "layout": "Linux UART 70%; QEMU monitor and interactive shell 15% each"}
 
@@ -189,11 +197,12 @@ def _supervise(out: Path, timeout: float, exit_after_pass: bool, *, echo_uart: b
                         child.stdin.write(b"\n" if plan["bsp"] or prompt else b"root\n")
                         login_sent = True
                 if exit_after_pass and login_sent and prompt and not probe_sent:
+                    device = "/dev/sda" if plan.get("ufs") else "/dev/vda"
                     # Split the marker so the echoed command cannot satisfy it.
                     child.stdin.write((
                         "uname -a && "
                         f"test \"$(grep -c '^processor' /proc/cpuinfo)\" -eq {plan['cpus']} && "
-                        "test -b /dev/vda && dd if=/dev/vda of=/dev/null bs=512 count=8 && "
+                        f"test -b {device} && dd if={device} of=/dev/null bs=4096 count=1 && "
                         "printf 'QEMU_LINUX_%s\\n' SMOKE_DONE\n"
                     ).encode())
                     probe_sent = True
