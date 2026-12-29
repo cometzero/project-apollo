@@ -68,10 +68,19 @@ def _stage(mgr, capsule):
                 f"sync; cmp /mnt/{capsule} /boot/EFI/UpdateCapsule/{capsule}", 120)
 
 
-def _reboot(manager, banks, capsule=None, count=0):
+def _reboot(manager, banks, capsule=None, count=0, *, interrupt=False):
     offsets = {name: len(manager.read_log(name)) for name in ("ap", "secure", "rse", "si_cl0", "si_cl1")}
     deadline = time.monotonic() + max(900, manager.platform_config["boot_timeout"])
     manager._write("ap", b"reboot\n", deadline)
+    if interrupt:
+        # ExitBootServices accepts the Trial bank, so stop the second autoboot.
+        for marker, command in (("Hit any key to stop autoboot", b" "), ("=> ", b"reset\n")):
+            pattern = re.compile(r"FWU: System booting in Trial State.*" + re.escape(marker), re.S)
+            rc, text = manager._capture("ap", offsets["ap"],
+                                        lambda log: (0, log) if pattern.search(log) else None,
+                                        deadline)
+            assert rc == 0 and "ExitBootServices" not in text, text[-1500:]
+            manager._write("ap", command, deadline)
     while True:
         logs = {name: manager.read_log(name)[start:] for name, start in offsets.items()}
         ap = logs["ap"]
@@ -87,6 +96,8 @@ def _reboot(manager, banks, capsule=None, count=0):
         assert re.search(rf"FWU: Updating {count} payload\(s\).*Applying capsule {re.escape(capsule)} succeeded\."
                          r".*Reboot after firmware update\.", ap, re.S), ap[-3000:]
         states.append("Trial")
+        if interrupt:
+            states.append("Regular")
     else:
         assert "FWU: Updating" not in ap
     assert re.findall(r"FWU: System booting in (\w+) State", ap) == states, ap[-3000:]
@@ -168,3 +179,26 @@ def _update(platform_driver, mgr, record_property, partial):
         _check_regular_bank(platform_driver, bank)
         record_property(f"esrt_bank_{bank}", json.dumps(after))
         before = after
+    return payloads, after
+
+
+def _check_unchanged(before, after):
+    assert before.keys() == after.keys()
+    for guid, entry in after.items():
+        assert entry[:2] == before[guid][:2], (guid, before[guid], entry)
+
+
+def test_trial_reset_fwu(platform_driver, session_manager, record_property):
+    mgr = session_manager
+    payloads = _payloads(platform_driver, partial=False)
+    _si_builds({port: mgr.read_log(port) for port in ("si_cl0", "si_cl1")}, 1)
+    before = _esrt(mgr)
+    record_property("esrt_initial", json.dumps(before))
+    _stage(mgr, "fw.cap")
+    _reboot(mgr, [0, 1, 0], "fw.cap", len(payloads), interrupt=True)
+    after = _esrt(mgr)
+    record_property("esrt_reverted", json.dumps(after))
+    _check_unchanged(before, after)
+    _check_regular_bank(platform_driver, 0)
+    for guid in payloads.values():
+        assert after[guid][2] > before[guid][0] and after[guid][3] == 1, (guid, after[guid])
