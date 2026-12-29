@@ -282,11 +282,12 @@ class QBoxNetworkManager(BaseNetworkManager):
                     chunks.append(channel.recv(65536))
                 while channel.recv_stderr_ready() and time.monotonic() < deadline:
                     chunks.append(channel.recv_stderr(65536))
+                # The deadline watchdog also makes exit_status_ready() true.
+                if time.monotonic() >= deadline:
+                    return 124, b"".join(chunks).decode("utf-8", "replace")
                 if channel.exit_status_ready() and not channel.recv_ready() and not channel.recv_stderr_ready():
                     rc = channel.recv_exit_status()
                     return (rc if rc >= 0 else 125), b"".join(chunks).decode("utf-8", "replace")
-                if time.monotonic() >= deadline:
-                    return 124, b"".join(chunks).decode("utf-8", "replace")
                 if not transport.is_active() or not self.is_running():
                     return 125, b"".join(chunks).decode("utf-8", "replace")
                 time.sleep(min(.02, remaining()))
