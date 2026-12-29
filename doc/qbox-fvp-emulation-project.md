@@ -103,6 +103,25 @@ launcher settings and boot measurements.
 
 ## Cfg2 QVP 오류 주입 경로
 
+Cfg2의 SI GIC는 하나의 `si_gic_multiview`를 통해 CL0의 View1과 CL1의
+View2에 외부 신호를 전달한다. 두 QEMU 인스턴스의 GIC가 각각 SPI 960개,
+ESPI 1024개와 코어별 EPPI 64개를 제공한다. View0은 `GICD_IVIEWR`와
+`GICD_IVIEWRnE`로 소유권을 설정한다. 입력이 high인 상태에서 소유권을 바꾸면
+이전 GIC의 입력을 먼저 내리고 새 소유자의 입력을 올린다. 두 GIC의 enable,
+pending, active 레지스터는 각 인스턴스에 남으므로 소프트웨어는 재할당 전에
+인터럽트를 정지하고 새 View에서 수신 설정을 구성해야 한다. Monitor의
+수동 SPI 펄스는 소유권을 검사한 다음 선택한 백엔드에 직접 전달한다.
+
+Cfg2 11.32.5를 부팅 전에 정지한 상태에서 두 SI 코어의 Iris 물리 메모리
+창으로 CL1 워치독 제어·갱신 프레임(`0x2a780000`, `0x2a790000`)과
+SYSCLK 타이머 프레임(`0x2a7a0000`)을 확인했다. 각 프레임의 PIDR0는
+순서대로 `0xb1`, `0xb0`, `0xa2`였다. QVP의 CL1 WS0와 타이머는
+각각 INTID 36과 33으로 연결한다. 공통 CNTCTLBase의 CNTTIDR는 두 물리
+타이머를 나타내는 `0x11`이다. Zephyr가 사용하는 코어별 타이머 PPI는 별도다.
+`apollo-si-gic-ae`는 합성 신호로 SPI 33과 ESPI 5119의 View 변경과
+EPPI 1119의 독립적인 pending 상태를 검사한다. 이 검사만으로 CL1 펌웨어의
+타이머·워치독 만료 처리까지 확인할 수는 없다.
+
 전체 시스템에서 AP GICT는 SI CL0 INTID 348·349에 연결된다.
 SI GICT의 FHI와 ERI는 System FMU 4의 레코드 201·202를 거쳐 Root FMU의
 7번으로 전달된다. Cfg2 FVP에서 두 입력 모두 CL0에는 FMU FHI로 전달되지만
@@ -287,8 +306,9 @@ enqueue 실패 시 arming하지 않고, 일반 idle/CPU_ON·다른 agent·상위
 PPU ISR=0x20, IMR=0x1f, PWSR=0x1100으로 interrupt 발생과 OFF lock을 보였지만,
 SCP SI GIC View1 목록에는 AP PPU INTID 260–279가 없었다. 네 cluster와 16개
 core PPU의 소유권을 View1에 추가해 기존 completion ISR을 복구한다. 확장한
-native 매핑 검사는 AP GIC INTID 32–991, SI CL1 View2 및 PPU 20개 소유권의
-중복·누락 여부를 확인한다.
+현재 native 매핑 검사는 Cfg2 AP 장치와 QVP 확장 장치의 INTID 87개,
+SI CL0·CL1의 INTID 54개에서 중복과 누락을 확인한다. SI에는 PPU 20개가
+포함된다.
 정적으로 `css_scp_suspend()`를 확인하면 현재 `HW_ASSISTED_COHERENCY=1`의
 core suspend는 SCMI core 요청을 보내지 않는다. 비-HAC 경로도 core SLEEP(2)을
 인코딩하며 OFF(0)가 아니다. system suspend는 별도 SCMI SYSTEM_SUSPEND
@@ -1149,13 +1169,48 @@ handling of an invalid RPMsg descriptor followed by a successful corrected
 descriptor and doorbell. PSCI and FF-A negative semantics remain firmware-owned
 and are not synthesized in QBox.
 
+## Cfg2 GIC-720AE 동작과 검증
+
+Apollo QVP의 AP View0는 SCP가 관리한다. View1의 비보안 접근은 DS=0에서
+그룹 활성화 비트 중 EnableGrp1NS만 읽거나 변경할 수 있다. SCP가 전원을
+켜고 View를 할당한 뒤 AP만 리셋하면 PWRR과 소유권이 유지된다. 이 순서가
+깨지면 BL31에서 ProcessorSleep을 지워도 GICR_WAKER가 0x6에 머문다.
+QBox에서 ChildrenAsleep과 FLUSHR 완료는 가상 시간 한 틱 뒤에 관측된다.
+GCI의 물리 전원 지연과 스트림 오류 검출은 검증 대상에 포함되지 않는다.
+
+| 비교 항목 | Apollo FVP 11.32.5 | Apollo QVP |
+| --- | --- | --- |
+| U-Boot 비보안 GICD_CTLR | `0x10` | `0x10` |
+| Linux 비보안 GICD_CTLR | `0x12` | `0x12` |
+| Linux GICR_CTLR / GITS_CTLR | `0x1` / `0x3` | `0x3` / `0x80000001` |
+| GICD_TYPER / TYPER2 | `0x017f041e` / 0 | `0x017f041e` / 0 |
+| GICD·GICR·GITS IIDR | `0x0702143b` | `0x0702143b` |
+| GICR_TYPER CPU0 | `0x040000f7` | `0x000000b7` |
+| GITS_TYPER | `0x4bf700026f33` | `0x4b3700026f33` |
+| Linux ITS Device / Collection / vPE 엔트리 | 8 / 2 / 8바이트 | 8 / 2 / 8바이트 |
+
+Linux에서 두 모델 모두 LPI와 ITS를 활성화했다. GICR_CTLR.CES와
+GITS_CTLR.ImDe·Quiescent의 읽기 값은 다르다. QVP는
+[GIC-720AE TRM의 CES 값](gic-720ae/0124-GICR_CTLR-Redistributor-Control-Register.md)을
+유지하며 VSGI와 MPAM을 광고하지 않는다. 물리 LPI 설정 변경은 INVLPIR,
+INVALLR, SYNCR로 처리한다. Linux는 RVPEID도 DirectLPI로 표시하므로
+이 로그만으로 SETLPIR와 CLRLPIR 지원 여부를 판단할 수 없다.
+ITS의 4바이트 ITT와 8바이트 vPE 형식은 모델 내부에서 사용한다.
+vPE 테이블 주소는 36비트이며 개별 이벤트의 doorbell 변경은 지원하지 않는다.
+
+[scripts/build/run_qemu_gic720ae_qtests.sh](../scripts/build/run_qemu_gic720ae_qtests.sh)의
+`arm-gicv3-ext-range-cpuif`는 MBI로 발생한 SPI를 DPG 설정에 따라 다른 PE가
+수신하는지 검사한다. `arm-gicv4-1-direct-lpi`는 pending 상태에서 마스크
+전환과 전원 그룹 전이를 확인한다. [Cfg2 게스트 시험](../qa-tests/tests/ap/devices/test_cfg2_gic.py)은
+두 제품 이미지에서 AP MMIO와 타이머, IPI 및 실제 디스크 읽기의 SPI를 확인한다.
+
 ## Initial IP Matrix
 
 | IP / Block | Current QBox Direction | Fidelity Target | Primary Evidence |
 | --- | --- | --- | --- |
 | Cortex-A720AE Primary Compute | QEMU/libqemu CPU model with default four-core SMP and opt-in sixteen-core/four-cluster PSCI/SCMI lifecycle; AArch64-only EL0 and supported QARMA3/FGT/ECV/PAN/WFxT profile | Preserve the verified 1..16 topology and exception/timer routing; keep unsupported MTE/AMU/MPAM explicit | `.config.yaml`, FVP DTS, `arm-zena-css/documentation/overview.rst`, FVP/QBox 16-core logs |
 | DSU-120AE / DSU PMU | Aff2-shared six-counter A720AE system-register bank; four Linux PMU sources and events `0x2a`/`0x2b` are schedulable | Add traffic-driven counting and overflow SPI behavior without regressing the verified programming model | `arm-zena-css/documentation/design/components.rst`, FVP/QBox `perf stat` logs |
-| GIC-720AE / GICv3 / ITS | libqemu view-aware SPI/SGI routing, SystemC containment, GICT diagnostic IRQs and SI split-backend routing; actual A720AE view isolation and INTID 105/106 recovery tests | SI native fixture uses A720AE CPUs; SI firmware error recovery, virtual AE, physical detectors and FVP PCIe/ITS equivalence need separate evidence. | [AE follow-up](qbox-ae-followup-validation-ko.md), FVP DTS, prior F3 r5 and Task10 evidence |
+| GIC-720AE / GICv3 / ITS | AP multi-view, MBI, DPG, LPI invalidation, ITS and redistributor power control. SI physical SPI mux, ESPI and EPPI | SI LPI, VSGI, MPAM, detector timing and full virtualization remain outside coverage | [Cfg2 guest tests](../qa-tests/tests/ap/devices/test_cfg2_gic.py), [AE follow-up](qbox-ae-followup-validation-ko.md) |
 | CMN-CYPRUS | SystemC CFG2 r3p0 6x4 XP and child-node discovery graph | Preserve FVP-visible revision and topology discovery | SI0 firmware logs, FVP/QBox differential, component tests |
 | SMMUv3 | SystemC MMU-720AE profile with 52-bit internal PA walk and 32-bit SID advertisement | Maintain PCI bus, memory links, IRQs, Linux driver behavior, and FVP discovery signature | FVP DTS, Linux runtime driver probe, component tests |
 | PL011 UART | Reusable QBox UART configured as revision 3 on Apollo | Console compatibility, interrupt behavior, backend behavior, stop semantics | FVP config, QBox backend docs, Linux console logs |
