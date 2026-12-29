@@ -70,6 +70,19 @@ def test_full_system_evaluates_bindings_and_cpu_ownership():
 
 
 @requires_lua
+def test_full_system_ufs_owns_the_disk_aperture():
+    modules = topology.load_module_graph(ROOT / topology.ENTRYPOINT)
+    env = {"QBOX_APOLLO_UFS_BOOT0": "A.img", "QBOX_APOLLO_UFS_BOOT1": "B.img",
+           "QBOX_APOLLO_UFS_RPMB": "rpmb.img"}
+    graph = topology._graph(topology._evaluate(modules, environment=env), [])
+    nodes = {node["id"] for node in graph["nodes"]}
+    assert {f"platform.ap_ufs_lu_{i}" for i in range(4)} <= nodes
+    assert not any(node.startswith("platform.ap_virtioblk_") for node in nodes)
+    assert any(edge["source"] == "platform.ap_router" and edge["target"] == "platform.ap_ufs"
+               and edge["kind"] == "tlm" for edge in graph["edges"])
+
+
+@requires_lua
 def test_direction_and_nested_instance_scope(fixture_root):
     graph = topology.get_topology(fixture_root)
     nodes = {node["id"]: node for node in graph["nodes"]}
