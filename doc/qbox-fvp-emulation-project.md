@@ -80,6 +80,11 @@ Rebuild the signed firmware with the DTB when changing this mapping.
 | UFS host | `0x30070000` | 262 | 294 |
 | Virtio RNG | `0x30080000` | 263 | 295 |
 
+The QBox `ufs` component creates libqemu's `sysbus-ufs` device.
+Its child bus takes the controller ID. Each `ufs_lu` attaches as
+`ufs-lu` on that bus. Boot LU selection and the RPMB backing drive
+are Apollo extensions to the SysBus frontend.
+
 With UFS enabled, both QBox launchers create four independent 16 MiB
 sparse files under `input-images/virtio-blk{0..3}.raw` in the run directory.
 Linux can use `/dev/vda` through `/dev/vdd` without sharing writable media

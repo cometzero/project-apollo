@@ -56,7 +56,7 @@ The machine implements the following Linux-facing Apollo hardware:
 | PL011 UART | `0x1a400000` | SPI 52 |
 | Virtio block transport | `0x30020000` | SPI 257, bus `virtio-mmio-bus.0` |
 | Virtio network | `0x30060000` | SPI 261, bus `virtio-mmio-bus.1` |
-| UFS LU0 | `0x30070000` | SPI 262, `ufs-sysbus-lu` |
+| UFS LU0 | `0x30070000` | SPI 262, `ufs-lu` |
 | Virtio RNG | `0x30080000` | SPI 263, bus `virtio-mmio-bus.2` |
 | PL031 RTC | `0x300d0000` | SPI 268 |
 
