@@ -130,7 +130,7 @@ def test_ufs_dtb_selects_lu0_and_preserves_virtio_net_rng(tmp_path, saturn_dtb):
         "--qemu", str(tmp_path / "qemu"), "--deploy-dir", str(tmp_path)])
     plan = runner.make_plan(args, tmp_path / "private")
     assert plan["ufs"] and "apollo-qvp,ufs=on" in plan["command"]
-    assert "ufs-sysbus-lu,drive=rootfs,lun=0" in plan["command"]
+    assert "ufs-lu,drive=rootfs,lun=0" in plan["command"]
     assert not any("virtio-blk" in arg for arg in plan["command"])
     assert any("netdev=net0,bus=virtio-mmio-bus.1," in arg for arg in plan["command"])
     assert "virtio-rng-device,bus=virtio-mmio-bus.2" in plan["command"]

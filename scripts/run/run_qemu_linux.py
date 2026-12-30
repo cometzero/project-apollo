@@ -86,7 +86,7 @@ def make_plan(args: argparse.Namespace, out: Path) -> dict:
     ufs = "qemu,ufs-hci" in compatible.split()
     if ufs:
         machine += ",ufs=on"
-    disk_device = ("ufs-sysbus-lu,drive=rootfs,lun=0" if ufs else
+    disk_device = ("ufs-lu,drive=rootfs,lun=0" if ufs else
                    "virtio-blk-device,drive=rootfs,bus=virtio-mmio-bus.0")
     command = [str(executable), "-machine", machine, "-accel", "tcg",
                "-smp", str(cpus), "-m", args.memory, "-display", "none",
