@@ -292,15 +292,20 @@ The Yocto launcher resolves the selected WIC,
 firmware, QBox provider, native sysroot, and `.qboxconf` from the matching
 machine deploy/work directories.
 
-For QVP Baremetal, keep the WIC, `.ufs-boot0.img`, `.ufs-boot1.img`,
-`.ufs-rpmb.img`, `.ufs-capsule.img` and `.qboxconf` from the same build.
+For QVP Baremetal, `do_image_wic` creates LU0. The dependent
+[`do_image_ufs`](hsoc-stack/yocto/meta-hsoc-bsp/classes-recipe/image_types_ufs.bbclass)
+task creates both boot LUs, the RPMB seed and the media manifest.
+With `BUILD_UEFI_CAPSULE = "1"` it also runs Wic for the capsule LU.
+Keep the WIC, `.ufs-boot0.img`, `.ufs-boot1.img`, `.ufs-rpmb.img`,
+`.ufs.json`, optional `.ufs-capsule.img` and `.qboxconf` together.
 The `.ufs.json` manifest lists LU sizes and partition offsets in 4 KiB
 sectors. Use `sfdisk --sector-size 4096 --json <image>.wic` to inspect it.
 The default selector is BootLU0. To exercise BootLU1 on a private disk copy,
 run `./run_qbox_yocto.sh --ufs-boot-lu 1 --copy-disks`.
 
 The launcher keeps private RPMB state under the selected RSE state directory.
-Use a new `--rse-state-dir` for an independent device. Resetting the RSE does
+Use a new `--rse-state-dir` for an independent device or after changing
+the RPMB capacity. The launcher refuses to resize existing state. Resetting the RSE does
 not erase RPMB. Keep this directory private because the model stores the
 programmed key on the host. See [QVP UFS boot](doc/qbox-fvp-emulation-project.md#qvp-ufs-boot)
 for the firmware handoff and test scope.

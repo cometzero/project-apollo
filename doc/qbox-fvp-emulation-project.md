@@ -104,8 +104,30 @@ share that ESP and rootfs. They do not provide independent OS or firmware banks.
 | LU0 | `.wic` | 4 KiB GPT, FAT32 ESP and ext4 rootfs |
 | LU1, BootLU0 | `.ufs-boot0.img` | 4 MiB raw script area, boot ID 1 |
 | LU2, BootLU1 | `.ufs-boot1.img` | 4 MiB raw script area, boot ID 2 |
-| LU3 | `.ufs-capsule.img` | Capsule staging on a FAT16 partition |
+| LU3 | `.ufs-capsule.img` | FAT16 capsule staging when `BUILD_UEFI_CAPSULE = "1"` |
 | RPMB W-LUN `0xc4` | `.ufs-rpmb.img` | Blank seed for 512 KiB of authenticated region 0 data |
+
+The table shows the [machine defaults](../hsoc-stack/yocto/meta-hsoc-bsp/conf/machine/apollo-qvp.conf).
+Set `UFS_BOOT_LU_SIZE_MIB` per boot LU and `UFS_RPMB_SIZE_KIB` for the
+usable region in multiples of 128 KiB up to 16384 KiB. The RPMB file has
+two banks, each with a 512-byte header. Use a new state directory when
+changing capacity.
+
+The product and BSP images select `wic ufs`. Wic builds the
+[LU0 GPT](../hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-efi-disk.wks.in)
+first. The UFS task uses a separate
+[LU3 WKS](../hsoc-stack/yocto/meta-hsoc-bsp/files/wic/apollo-qvp-ufs-capsule.wks)
+with a DOS partition table, a 1 MiB offset and a 32 MiB FAT16 volume.
+Keep the FAT hidden-sector count aligned with the start LBA (256 at 4 KiB).
+Both boot LUs contain raw scripts. The manifest records each partition
+table and points to the stable image links.
+
+For a firmware update, Linux stages the capsule from LU3 on the LU0 ESP.
+U-Boot allocates the entire file before reading it. The
+[QVP defconfig](../hsoc-stack/components/primary_compute/u-boot/configs/apollo_qvp_defconfig)
+reserves a 16 MiB heap so the full capsule fits alongside EFI and device
+allocations. Check available heap if a larger payload triggers
+`Reading capsule fw.cap failed` before the update starts.
 
 The launch option `--ufs-boot-lu 0|1` selects the boot ID on startup.
 The model exposes normal RPMB commands through SCSI SECURITY PROTOCOL
