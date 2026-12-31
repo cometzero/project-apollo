@@ -1600,7 +1600,11 @@ if [[ -n "${QBOXCONF_IMAGE_UFS_BOOT0:-}${QBOXCONF_IMAGE_UFS_BOOT1:-}${QBOXCONF_I
         "${QBOXCONF_IMAGE_UFS_BOOT0}" "${QBOXCONF_IMAGE_UFS_BOOT1}" "${QBOXCONF_IMAGE_UFS_RPMB}" \
         "${OUT_DIR}" "${UFS_STATE_DIR}" "${UFS_BOOT_LU}" "${DRY_RUN}")" || die "failed to prepare UFS media"
     eval "${ufs_env}"
-    echo "Apollo UFS BootLU${UFS_BOOT_LU}, RPMB ${QBOX_APOLLO_UFS_RPMB}"
+    if [[ -n "${QBOX_APOLLO_UFS_FACTORY:-}" ]]; then
+        echo "Apollo UFS factory media ${QBOX_APOLLO_UFS_FACTORY}, boot selection from config.raw"
+    else
+        echo "Apollo UFS BootLU${UFS_BOOT_LU}, RPMB ${QBOX_APOLLO_UFS_RPMB}"
+    fi
 elif [[ -n "${UFS_BOOT_LU}" ]]; then
     die "--ufs-boot-lu requires a UFS .qboxconf"
 fi
