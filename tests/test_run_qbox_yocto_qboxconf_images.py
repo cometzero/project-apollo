@@ -375,6 +375,28 @@ def test_ufs_boot_selection_and_missing_media(tmp_path):
     assert run_script(build, args=["--ufs-boot-lu", "2"]).returncode != 0
 
 
+def test_ufs_rpmb_capacity_and_state_compatibility(tmp_path):
+    import pytest
+    from scripts.run.qbox_ufs import prepare_ufs
+
+    boot, seed = tmp_path / "boot.img", tmp_path / "seed.img"
+    boot.touch()
+    args = (boot, boot, seed, tmp_path, tmp_path / "state", "0")
+    for size in (0, 1024, 1049601, 1024 + 2 * 129 * 128 * 1024):
+        with seed.open("wb") as stream:
+            stream.truncate(size)
+        with pytest.raises(ValueError, match="invalid Apollo"):
+            prepare_ufs(*args, dry_run=True)
+    seed.write_bytes(bytes(1024 + 2 * 128 * 1024))
+    backing = Path(prepare_ufs(*args)["QBOX_APOLLO_UFS_RPMB"])
+    original = backing.read_bytes()
+    with seed.open("wb") as stream:
+        stream.truncate(1024 + 2 * 128 * 128 * 1024)
+    with pytest.raises(ValueError, match="incompatible"):
+        prepare_ufs(*args)
+    assert backing.read_bytes() == original
+
+
 def test_ufs_and_virtio_media_are_isolated_on_reuse(tmp_path):
     from scripts.run.qbox_ufs import prepare_ufs
 

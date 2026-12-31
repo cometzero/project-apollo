@@ -36,7 +36,10 @@ def prepare_ufs(boot0, boot1, rpmb, output, state, slot, dry_run=False):
                     raise ValueError(f"unsafe virtio backing: {path}")
 
     seed = Path(rpmb)
-    if not seed.is_file() or seed.stat().st_size != 1049600:
+    # QEMU stores two banks with a 512-byte header and 1..128 units each.
+    payload = seed.stat().st_size - 2 * 512 if seed.is_file() else 0
+    units, remainder = divmod(payload, 2 * 128 * 1024)
+    if remainder or not 1 <= units <= 128:
         raise ValueError(f"invalid Apollo UFS RPMB seed: {seed}")
     if not dry_run and not backing.exists():
         backing.parent.mkdir(parents=True, exist_ok=True)
