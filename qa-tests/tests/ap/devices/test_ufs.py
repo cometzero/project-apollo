@@ -46,6 +46,24 @@ def test_ufs_boot(platform_base_obj):
     print(result)
 
 
+def test_ufs_descriptors(platform_base_obj):
+    """Read the four enabled LUs via the actual Linux UFS BSG path."""
+    result = run_ap_command(platform_base_obj, (
+        """(set -e; d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; """
+        'for t in 0 1 7; do ufs-utils desc -t "$t" -p /dev/bsg/ufs-bsg0 '
+        '-D "$d/$t" >>"$d/list"; test -s "$d/$t"; done; '
+        'test "$(wc -c <"$d/1")" -eq 230; '
+        "grep -E 'bNumberLU|bLUEnable|bBootLunID|dSegmentSize|bAllocationUnitSize' "
+        '"$d/list")'
+    ), 180)
+    assert "bNumberLU = 0x4" in result
+    assert result.count("bLUEnable = 0x1") == 4
+    assert result.count("bBootLunID = 0x1") == 1
+    assert result.count("bBootLunID = 0x2") == 1
+    assert "dSegmentSize = 0x2000" in result
+    assert "bAllocationUnitSize = 0x1" in result
+
+
 @pytest.mark.parametrize("disk,base,intid", [
     ("sda", "30070000.ufs", 294),
     ("vda", "30020000.virtio", 289),
