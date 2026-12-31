@@ -24,8 +24,11 @@ section of [workflows](references/workflows.md).
 Root yocto_build.sh builds the product; --bsp selects nexios-bsp-initramfs.
 Check `build/tmp/deploy/images/<machine>/` for the selected WIC, DTB,
 firmware and launcher metadata. Cfg2 Baremetal uses machine-specific
-`files/wic/<machine>-efi-disk.wks.in` in meta-hsoc-bsp, a 256 MiB ESP
-and an ext4 root partition. Verify `boot.scr`, the EFI loader, `/Image`
+`files/wic/<machine>-efi-disk.wks.in` in meta-hsoc-bsp and an ext4
+root partition. FVP uses a 256 MiB ESP. QVP uses a 512 MiB ESP on a
+4 KiB sector WIC. Check `do_image_ufs` for BootLU0/1, the blank RPMB
+seed, optional capsule WIC and `.ufs.json` on QVP.
+Verify `boot.scr`, the EFI loader, `/Image`
 and the root PARTUUID. UKI and dm-verity are outside this boot path.
 
 Check `apollo-fvp` for `.fvpconf` and the x86_64 native Cfg2 model.
