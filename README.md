@@ -300,6 +300,8 @@ Keep the WIC, `.ufs-boot0.img`, `.ufs-boot1.img`, `.ufs-rpmb.img`,
 `.ufs.json`, optional `.ufs-capsule.img` and `.qboxconf` together.
 The `.ufs.json` manifest lists LU sizes and partition offsets in 4 KiB
 sectors. Use `sfdisk --sector-size 4096 --json <image>.wic` to inspect it.
+Yocto also emits a QVP `.ufs-plan.bin` for the
+[blank-device provisioning test](doc/ufs-factory.md).
 The default selector is BootLU0. To exercise BootLU1 on a private disk copy,
 run `./run_qbox_yocto.sh --ufs-boot-lu 1 --copy-disks`.
 

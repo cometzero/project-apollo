@@ -122,6 +122,12 @@ Keep the FAT hidden-sector count aligned with the start LBA (256 at 4 KiB).
 Both boot LUs contain raw scripts. The manifest records each partition
 table and points to the stable image links.
 
+[Factory provisioning](ufs-factory.md) uses a separate QVP session with
+empty AU-aligned drives and persistent LU metadata. The guest activates
+these slots through a Configuration Descriptor write. Normal sessions keep
+their read-only descriptor and host-selected boot ID. The factory path
+supports initial allocation only within the prepared slot sizes.
+
 For a firmware update, Linux stages the capsule from LU3 on the LU0 ESP.
 U-Boot allocates the entire file before reading it. The
 [QVP defconfig](../hsoc-stack/components/primary_compute/u-boot/configs/apollo_qvp_defconfig)
